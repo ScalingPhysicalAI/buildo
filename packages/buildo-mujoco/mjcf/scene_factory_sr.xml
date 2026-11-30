@@ -1,0 +1,4 @@
+<mujoco model="buildo_factory_sr">
+  <include file="humanoid.xml"/>
+  <include file="environments/factory_sr/scene.xml"/>
+</mujoco>

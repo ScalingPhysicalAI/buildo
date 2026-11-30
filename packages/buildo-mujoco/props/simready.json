@@ -1,0 +1,61 @@
+{
+  "_comment": "Per-asset overrides for NVIDIA SimReady assets (scripts/simready.py). `colliders` replace the root body's convex hulls where they're too coarse (open racking/shelving, conveyor frames whose hulls bury the rollers come out as solid blocks); jointed parts keep their own hulls: boxes from/to corners in meters, in the asset's recentered local frame (footprint centered on the origin, bottom at z=0, MuJoCo axes) -- measure with `scripts/simready_check.py --geometry <asset>`. `extra_colliders` (same box format) are added alongside the hulls instead, to patch seams between them. `mass` (kg) replaces density-guessed source masses.",
+
+  "rack_long_empty_a01": {
+    "colliders": [
+      { "from": [-2.0, -0.54, 0.0], "to": [-1.9, 0.54, 3.01] },
+      { "from": [1.9, -0.54, 0.0], "to": [2.0, 0.54, 3.01] },
+      { "from": [-1.9, -0.5, 0.45], "to": [1.9, 0.5, 0.51] },
+      { "from": [-1.9, -0.5, 2.46], "to": [1.9, 0.5, 2.51] },
+      { "from": [-1.9, -0.54, 1.45], "to": [1.9, -0.45, 1.53] },
+      { "from": [-1.9, 0.45, 1.45], "to": [1.9, 0.54, 1.53] }
+    ]
+  },
+  "shelve_steel_heavyDuty_a06": {
+    "colliders": [
+      { "from": [-0.46, -0.307, 0.0], "to": [-0.42, -0.267, 2.438] },
+      { "from": [0.42, -0.307, 0.0], "to": [0.46, -0.267, 2.438] },
+      { "from": [-0.46, 0.267, 0.0], "to": [-0.42, 0.307, 2.438] },
+      { "from": [0.42, 0.267, 0.0], "to": [0.46, 0.307, 2.438] },
+      { "from": [-0.46, -0.307, 0.05], "to": [0.46, 0.307, 0.08] },
+      { "from": [-0.46, -0.307, 0.61], "to": [0.46, 0.307, 0.64] },
+      { "from": [-0.46, -0.307, 1.22], "to": [0.46, 0.307, 1.25] },
+      { "from": [-0.46, -0.307, 1.83], "to": [0.46, 0.307, 1.86] },
+      { "from": [-0.46, -0.307, 2.39], "to": [0.46, 0.307, 2.42] }
+    ],
+    "mass": 60
+  },
+  "conveyor_belt_a08": {
+    "colliders": [
+      { "from": [-0.57, -1.35, 0.0], "to": [-0.45, 1.35, 0.8] },
+      { "from": [0.45, -1.35, 0.0], "to": [0.57, 1.35, 0.8] },
+      { "from": [-0.45, -1.3, 0.55], "to": [0.45, 1.3, 0.6] }
+    ]
+  },
+  "conveyor_belt_a05": {
+    "colliders": [
+      { "from": [-0.57, -1.0, 0.0], "to": [-0.45, 1.0, 0.8] },
+      { "from": [0.45, -1.0, 0.0], "to": [0.57, 1.0, 0.8] },
+      { "from": [-0.45, -0.95, 0.55], "to": [0.45, 0.95, 0.6] }
+    ]
+  },
+  "sign_wetFloor_a02": { "mass": 1.2 },
+  "computer_desktop_tower_a01": { "mass": 9 },
+  "storage_shelf_basic_b01": {
+    "colliders": [
+      { "from": [-0.256, -0.756, 0.0], "to": [-0.2, -0.7, 2.03] },
+      { "from": [0.2, -0.756, 0.0], "to": [0.256, -0.7, 2.03] },
+      { "from": [-0.256, 0.7, 0.0], "to": [-0.2, 0.756, 2.03] },
+      { "from": [0.2, 0.7, 0.0], "to": [0.256, 0.756, 2.03] },
+      { "from": [-0.256, -0.756, 0.23], "to": [0.256, 0.756, 0.26] },
+      { "from": [-0.256, -0.756, 0.64], "to": [0.256, 0.756, 0.67] },
+      { "from": [-0.256, -0.756, 1.04], "to": [0.256, 0.756, 1.07] },
+      { "from": [-0.256, -0.756, 1.45], "to": [0.256, 0.756, 1.48] },
+      { "from": [-0.256, -0.756, 1.85], "to": [0.256, 0.756, 1.88] }
+    ],
+    "mass": 60
+  },
+  "trashCan_office_gray_a03": { "mass": 2 },
+  "barrier_fence_metal_a02": { "mass": 18 },
+  "table_packing_heavyduty_c01": { "mass": 80 }
+}

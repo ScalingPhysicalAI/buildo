@@ -1,0 +1,2051 @@
+{
+ "assets": [
+  {
+   "asset": "conveyor_belt_a08",
+   "glb": "simready/conveyor_belt_a08.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_switcher3_a08",
+     "node": 97
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_switcher2_a08",
+     "node": 95
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_switcher1_a08",
+     "node": 93
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_roller39_a08",
+     "node": 91
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_roller38_a08",
+     "node": 89
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_roller37_a08",
+     "node": 87
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_roller36_a08",
+     "node": 85
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_roller35_a08",
+     "node": 83
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_roller34_a08",
+     "node": 81
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_roller33_a08",
+     "node": 79
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_roller32_a08",
+     "node": 77
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_roller31_a08",
+     "node": 75
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_roller30_a08",
+     "node": 73
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_roller29_a08",
+     "node": 71
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_roller28_a08",
+     "node": 69
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_roller27_a08",
+     "node": 67
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_roller26_a08",
+     "node": 65
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_roller25_a08",
+     "node": 63
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_roller24_a08",
+     "node": 61
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_roller23_a08",
+     "node": 59
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_roller22_a08",
+     "node": 57
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_roller21_a08",
+     "node": 55
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_roller20_a08",
+     "node": 53
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_roller19_a08",
+     "node": 51
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_roller18_a08",
+     "node": 49
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_roller17_a08",
+     "node": 47
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_roller16_a08",
+     "node": 45
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_roller15_a08",
+     "node": 43
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_roller14_a08",
+     "node": 41
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_roller13_a08",
+     "node": 39
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_roller12_a08",
+     "node": 37
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_roller11_a08",
+     "node": 35
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_roller10_a08",
+     "node": 33
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_roller09_a08",
+     "node": 31
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_roller08_a08",
+     "node": 29
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_roller07_a08",
+     "node": 27
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_roller06_a08",
+     "node": 25
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_roller05_a08",
+     "node": 23
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_roller04_a08",
+     "node": 21
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_roller03_a08",
+     "node": 19
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_roller02_a08",
+     "node": 17
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_roller01_a08",
+     "node": 15
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08",
+     "node": 13
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_button7_a08",
+     "node": 11
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_button6_a08",
+     "node": 9
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_button5_a08",
+     "node": 7
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_button4_a08",
+     "node": 5
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_button3_a08",
+     "node": 3
+    },
+    {
+     "body": "factory_sr_sr00_conveyor_belt_a08__sm_button2_a08",
+     "node": 1
+    }
+   ],
+   "root": "factory_sr_sr00_conveyor_belt_a08"
+  },
+  {
+   "asset": "conveyor_belt_a05",
+   "glb": "simready/conveyor_belt_a05.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr01_conveyor_belt_a05__sm_roller29_a05",
+     "node": 59
+    },
+    {
+     "body": "factory_sr_sr01_conveyor_belt_a05__sm_roller28_a05",
+     "node": 57
+    },
+    {
+     "body": "factory_sr_sr01_conveyor_belt_a05__sm_roller27_a05",
+     "node": 55
+    },
+    {
+     "body": "factory_sr_sr01_conveyor_belt_a05__sm_roller26_a05",
+     "node": 53
+    },
+    {
+     "body": "factory_sr_sr01_conveyor_belt_a05__sm_roller25_a05",
+     "node": 51
+    },
+    {
+     "body": "factory_sr_sr01_conveyor_belt_a05__sm_roller24_a05",
+     "node": 49
+    },
+    {
+     "body": "factory_sr_sr01_conveyor_belt_a05__sm_roller23_a05",
+     "node": 47
+    },
+    {
+     "body": "factory_sr_sr01_conveyor_belt_a05__sm_roller22_a05",
+     "node": 45
+    },
+    {
+     "body": "factory_sr_sr01_conveyor_belt_a05__sm_roller21_a05",
+     "node": 43
+    },
+    {
+     "body": "factory_sr_sr01_conveyor_belt_a05__sm_roller20_a05",
+     "node": 41
+    },
+    {
+     "body": "factory_sr_sr01_conveyor_belt_a05__sm_roller19_a05",
+     "node": 39
+    },
+    {
+     "body": "factory_sr_sr01_conveyor_belt_a05__sm_roller18_a05",
+     "node": 37
+    },
+    {
+     "body": "factory_sr_sr01_conveyor_belt_a05__sm_roller17_a05",
+     "node": 35
+    },
+    {
+     "body": "factory_sr_sr01_conveyor_belt_a05__sm_roller16_a05",
+     "node": 33
+    },
+    {
+     "body": "factory_sr_sr01_conveyor_belt_a05__sm_roller15_a05",
+     "node": 31
+    },
+    {
+     "body": "factory_sr_sr01_conveyor_belt_a05__sm_roller14_a05",
+     "node": 29
+    },
+    {
+     "body": "factory_sr_sr01_conveyor_belt_a05__sm_roller13_a05",
+     "node": 27
+    },
+    {
+     "body": "factory_sr_sr01_conveyor_belt_a05__sm_roller12_a05",
+     "node": 25
+    },
+    {
+     "body": "factory_sr_sr01_conveyor_belt_a05__sm_roller11_a05",
+     "node": 23
+    },
+    {
+     "body": "factory_sr_sr01_conveyor_belt_a05__sm_roller10_a05",
+     "node": 21
+    },
+    {
+     "body": "factory_sr_sr01_conveyor_belt_a05__sm_roller09_a05",
+     "node": 19
+    },
+    {
+     "body": "factory_sr_sr01_conveyor_belt_a05__sm_roller08_a05",
+     "node": 17
+    },
+    {
+     "body": "factory_sr_sr01_conveyor_belt_a05__sm_roller07_a05",
+     "node": 15
+    },
+    {
+     "body": "factory_sr_sr01_conveyor_belt_a05__sm_roller06_a05",
+     "node": 13
+    },
+    {
+     "body": "factory_sr_sr01_conveyor_belt_a05__sm_roller05_a05",
+     "node": 11
+    },
+    {
+     "body": "factory_sr_sr01_conveyor_belt_a05__sm_roller04_a05",
+     "node": 9
+    },
+    {
+     "body": "factory_sr_sr01_conveyor_belt_a05__sm_roller03_a05",
+     "node": 7
+    },
+    {
+     "body": "factory_sr_sr01_conveyor_belt_a05__sm_roller02_a05",
+     "node": 5
+    },
+    {
+     "body": "factory_sr_sr01_conveyor_belt_a05__sm_roller01_a05",
+     "node": 3
+    },
+    {
+     "body": "factory_sr_sr01_conveyor_belt_a05",
+     "node": 1
+    }
+   ],
+   "root": "factory_sr_sr01_conveyor_belt_a05"
+  },
+  {
+   "asset": "conveyor_belt_a08",
+   "glb": "simready/conveyor_belt_a08.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_switcher3_a08",
+     "node": 97
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_switcher2_a08",
+     "node": 95
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_switcher1_a08",
+     "node": 93
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_roller39_a08",
+     "node": 91
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_roller38_a08",
+     "node": 89
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_roller37_a08",
+     "node": 87
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_roller36_a08",
+     "node": 85
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_roller35_a08",
+     "node": 83
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_roller34_a08",
+     "node": 81
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_roller33_a08",
+     "node": 79
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_roller32_a08",
+     "node": 77
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_roller31_a08",
+     "node": 75
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_roller30_a08",
+     "node": 73
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_roller29_a08",
+     "node": 71
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_roller28_a08",
+     "node": 69
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_roller27_a08",
+     "node": 67
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_roller26_a08",
+     "node": 65
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_roller25_a08",
+     "node": 63
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_roller24_a08",
+     "node": 61
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_roller23_a08",
+     "node": 59
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_roller22_a08",
+     "node": 57
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_roller21_a08",
+     "node": 55
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_roller20_a08",
+     "node": 53
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_roller19_a08",
+     "node": 51
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_roller18_a08",
+     "node": 49
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_roller17_a08",
+     "node": 47
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_roller16_a08",
+     "node": 45
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_roller15_a08",
+     "node": 43
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_roller14_a08",
+     "node": 41
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_roller13_a08",
+     "node": 39
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_roller12_a08",
+     "node": 37
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_roller11_a08",
+     "node": 35
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_roller10_a08",
+     "node": 33
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_roller09_a08",
+     "node": 31
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_roller08_a08",
+     "node": 29
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_roller07_a08",
+     "node": 27
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_roller06_a08",
+     "node": 25
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_roller05_a08",
+     "node": 23
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_roller04_a08",
+     "node": 21
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_roller03_a08",
+     "node": 19
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_roller02_a08",
+     "node": 17
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_roller01_a08",
+     "node": 15
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08",
+     "node": 13
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_button7_a08",
+     "node": 11
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_button6_a08",
+     "node": 9
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_button5_a08",
+     "node": 7
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_button4_a08",
+     "node": 5
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_button3_a08",
+     "node": 3
+    },
+    {
+     "body": "factory_sr_sr02_conveyor_belt_a08__sm_button2_a08",
+     "node": 1
+    }
+   ],
+   "root": "factory_sr_sr02_conveyor_belt_a08"
+  },
+  {
+   "asset": "box_cardboard_c01",
+   "glb": "simready/box_cardboard_c01.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr03_box_cardboard_c01",
+     "node": 1
+    }
+   ],
+   "root": "factory_sr_sr03_box_cardboard_c01"
+  },
+  {
+   "asset": "crate_blue_a08",
+   "glb": "simready/crate_blue_a08.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr04_crate_blue_a08",
+     "node": 2
+    }
+   ],
+   "root": "factory_sr_sr04_crate_blue_a08"
+  },
+  {
+   "asset": "box_cardboard_c01",
+   "glb": "simready/box_cardboard_c01.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr05_box_cardboard_c01",
+     "node": 1
+    }
+   ],
+   "root": "factory_sr_sr05_box_cardboard_c01"
+  },
+  {
+   "asset": "box_cardboard_c01",
+   "glb": "simready/box_cardboard_c01.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr06_box_cardboard_c01",
+     "node": 1
+    }
+   ],
+   "root": "factory_sr_sr06_box_cardboard_c01"
+  },
+  {
+   "asset": "crate_blue_a08",
+   "glb": "simready/crate_blue_a08.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr07_crate_blue_a08",
+     "node": 2
+    }
+   ],
+   "root": "factory_sr_sr07_crate_blue_a08"
+  },
+  {
+   "asset": "box_cardboard_c01",
+   "glb": "simready/box_cardboard_c01.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr08_box_cardboard_c01",
+     "node": 1
+    }
+   ],
+   "root": "factory_sr_sr08_box_cardboard_c01"
+  },
+  {
+   "asset": "robotic_system_arm_b01",
+   "glb": "simready/robotic_system_arm_b01.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr09_robotic_system_arm_b01",
+     "node": 30
+    },
+    {
+     "body": "factory_sr_sr09_robotic_system_arm_b01__wheelbase_04",
+     "node": 28
+    },
+    {
+     "body": "factory_sr_sr09_robotic_system_arm_b01__wheelbase_03",
+     "node": 26
+    },
+    {
+     "body": "factory_sr_sr09_robotic_system_arm_b01__wheelbase_02",
+     "node": 24
+    },
+    {
+     "body": "factory_sr_sr09_robotic_system_arm_b01__wheelbase_01",
+     "node": 22
+    },
+    {
+     "body": "factory_sr_sr09_robotic_system_arm_b01__wheel_04",
+     "node": 20
+    },
+    {
+     "body": "factory_sr_sr09_robotic_system_arm_b01__wheel_03",
+     "node": 18
+    },
+    {
+     "body": "factory_sr_sr09_robotic_system_arm_b01__wheel_02",
+     "node": 16
+    },
+    {
+     "body": "factory_sr_sr09_robotic_system_arm_b01__wheel_01",
+     "node": 14
+    },
+    {
+     "body": "factory_sr_sr09_robotic_system_arm_b01__armshoulder_04",
+     "node": 12
+    },
+    {
+     "body": "factory_sr_sr09_robotic_system_arm_b01__armshoulder_03",
+     "node": 10
+    },
+    {
+     "body": "factory_sr_sr09_robotic_system_arm_b01__armshoulder_02",
+     "node": 8
+    },
+    {
+     "body": "factory_sr_sr09_robotic_system_arm_b01__armshoulder_01",
+     "node": 6
+    },
+    {
+     "body": "factory_sr_sr09_robotic_system_arm_b01__armheight_01",
+     "node": 4
+    },
+    {
+     "body": "factory_sr_sr09_robotic_system_arm_b01__armbase_01",
+     "node": 2
+    }
+   ],
+   "root": "factory_sr_sr09_robotic_system_arm_b01"
+  },
+  {
+   "asset": "wire_machineGuard_a04",
+   "glb": "simready/wire_machineGuard_a04.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr10_wire_machineguard_a04",
+     "node": 1
+    }
+   ],
+   "root": "factory_sr_sr10_wire_machineguard_a04"
+  },
+  {
+   "asset": "wire_machineGuard_a04",
+   "glb": "simready/wire_machineGuard_a04.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr11_wire_machineguard_a04",
+     "node": 1
+    }
+   ],
+   "root": "factory_sr_sr11_wire_machineguard_a04"
+  },
+  {
+   "asset": "wire_machineGuard_a04",
+   "glb": "simready/wire_machineGuard_a04.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr12_wire_machineguard_a04",
+     "node": 1
+    }
+   ],
+   "root": "factory_sr_sr12_wire_machineguard_a04"
+  },
+  {
+   "asset": "wire_machineGuard_a03",
+   "glb": "simready/wire_machineGuard_a03.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr13_wire_machineguard_a03",
+     "node": 1
+    }
+   ],
+   "root": "factory_sr_sr13_wire_machineguard_a03"
+  },
+  {
+   "asset": "table_packing_heavyduty_c01",
+   "glb": "simready/table_packing_heavyduty_c01.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr14_table_packing_heavyduty_c01",
+     "node": 1
+    }
+   ],
+   "root": "factory_sr_sr14_table_packing_heavyduty_c01"
+  },
+  {
+   "asset": "box_cardboard_c01",
+   "glb": "simready/box_cardboard_c01.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr15_box_cardboard_c01",
+     "node": 1
+    }
+   ],
+   "root": "factory_sr_sr15_box_cardboard_c01"
+  },
+  {
+   "asset": "crate_blue_a08",
+   "glb": "simready/crate_blue_a08.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr16_crate_blue_a08",
+     "node": 2
+    }
+   ],
+   "root": "factory_sr_sr16_crate_blue_a08"
+  },
+  {
+   "asset": "furniture_workbench_standard_e01",
+   "glb": "simready/furniture_workbench_standard_e01.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr17_furniture_workbench_standard_e01",
+     "node": 11
+    },
+    {
+     "body": "factory_sr_sr17_furniture_workbench_standard_e01__drawersd_01_obj_01",
+     "node": 9
+    },
+    {
+     "body": "factory_sr_sr17_furniture_workbench_standard_e01__drawersc_01_obj_01",
+     "node": 7
+    },
+    {
+     "body": "factory_sr_sr17_furniture_workbench_standard_e01__drawersb_01_obj_01",
+     "node": 5
+    },
+    {
+     "body": "factory_sr_sr17_furniture_workbench_standard_e01__drawersa_01_obj_01",
+     "node": 3
+    },
+    {
+     "body": "factory_sr_sr17_furniture_workbench_standard_e01__door_01_obj_01",
+     "node": 1
+    }
+   ],
+   "root": "factory_sr_sr17_furniture_workbench_standard_e01"
+  },
+  {
+   "asset": "furniture_workbench_standard_e01",
+   "glb": "simready/furniture_workbench_standard_e01.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr18_furniture_workbench_standard_e01",
+     "node": 11
+    },
+    {
+     "body": "factory_sr_sr18_furniture_workbench_standard_e01__drawersd_01_obj_01",
+     "node": 9
+    },
+    {
+     "body": "factory_sr_sr18_furniture_workbench_standard_e01__drawersc_01_obj_01",
+     "node": 7
+    },
+    {
+     "body": "factory_sr_sr18_furniture_workbench_standard_e01__drawersb_01_obj_01",
+     "node": 5
+    },
+    {
+     "body": "factory_sr_sr18_furniture_workbench_standard_e01__drawersa_01_obj_01",
+     "node": 3
+    },
+    {
+     "body": "factory_sr_sr18_furniture_workbench_standard_e01__door_01_obj_01",
+     "node": 1
+    }
+   ],
+   "root": "factory_sr_sr18_furniture_workbench_standard_e01"
+  },
+  {
+   "asset": "handTool_hammer_crossPeen_a01",
+   "glb": "simready/handTool_hammer_crossPeen_a01.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr19_handtool_hammer_crosspeen_a01",
+     "node": 1
+    }
+   ],
+   "root": "factory_sr_sr19_handtool_hammer_crosspeen_a01"
+  },
+  {
+   "asset": "handTool_wrench_combination_a01",
+   "glb": "simready/handTool_wrench_combination_a01.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr20_handtool_wrench_combination_a01",
+     "node": 1
+    }
+   ],
+   "root": "factory_sr_sr20_handtool_wrench_combination_a01"
+  },
+  {
+   "asset": "powerTool_drill_a01",
+   "glb": "simready/powerTool_drill_a01.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr21_powertool_drill_a01__selector_01",
+     "node": 9
+    },
+    {
+     "body": "factory_sr_sr21_powertool_drill_a01__chuck_01",
+     "node": 7
+    },
+    {
+     "body": "factory_sr_sr21_powertool_drill_a01__button_02",
+     "node": 5
+    },
+    {
+     "body": "factory_sr_sr21_powertool_drill_a01__button_01",
+     "node": 3
+    },
+    {
+     "body": "factory_sr_sr21_powertool_drill_a01",
+     "node": 1
+    }
+   ],
+   "root": "factory_sr_sr21_powertool_drill_a01"
+  },
+  {
+   "asset": "storage_toolbox_standard_hardCase_d01",
+   "glb": "simready/storage_toolbox_standard_hardCase_d01.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr22_storage_toolbox_standard_hardcase_d01",
+     "node": 8
+    },
+    {
+     "body": "factory_sr_sr22_storage_toolbox_standard_hardcase_d01__top_01",
+     "node": 6
+    },
+    {
+     "body": "factory_sr_sr22_storage_toolbox_standard_hardcase_d01__lock_01",
+     "node": 4
+    },
+    {
+     "body": "factory_sr_sr22_storage_toolbox_standard_hardcase_d01__hand_01",
+     "node": 2
+    }
+   ],
+   "root": "factory_sr_sr22_storage_toolbox_standard_hardcase_d01"
+  },
+  {
+   "asset": "equipment_bench_vise_a01",
+   "glb": "simready/equipment_bench_vise_a01.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr23_equipment_bench_vise_a01",
+     "node": 9
+    },
+    {
+     "body": "factory_sr_sr23_equipment_bench_vise_a01__slidingjaw_01",
+     "node": 7
+    },
+    {
+     "body": "factory_sr_sr23_equipment_bench_vise_a01__screw_01",
+     "node": 5
+    },
+    {
+     "body": "factory_sr_sr23_equipment_bench_vise_a01__handle_01",
+     "node": 3
+    },
+    {
+     "body": "factory_sr_sr23_equipment_bench_vise_a01__body_01",
+     "node": 1
+    }
+   ],
+   "root": "factory_sr_sr23_equipment_bench_vise_a01"
+  },
+  {
+   "asset": "equipment_rolling_tool_cabinet_a01",
+   "glb": "simready/equipment_rolling_tool_cabinet_a01.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr24_equipment_rolling_tool_cabinet_a01",
+     "node": 48
+    },
+    {
+     "body": "factory_sr_sr24_equipment_rolling_tool_cabinet_a01__wheelsupport_04",
+     "node": 46
+    },
+    {
+     "body": "factory_sr_sr24_equipment_rolling_tool_cabinet_a01__wheelsupport_03",
+     "node": 44
+    },
+    {
+     "body": "factory_sr_sr24_equipment_rolling_tool_cabinet_a01__wheelsupport_02",
+     "node": 42
+    },
+    {
+     "body": "factory_sr_sr24_equipment_rolling_tool_cabinet_a01__wheelsupport_01",
+     "node": 40
+    },
+    {
+     "body": "factory_sr_sr24_equipment_rolling_tool_cabinet_a01__wheel_04",
+     "node": 38
+    },
+    {
+     "body": "factory_sr_sr24_equipment_rolling_tool_cabinet_a01__wheel_03",
+     "node": 36
+    },
+    {
+     "body": "factory_sr_sr24_equipment_rolling_tool_cabinet_a01__wheel_02",
+     "node": 34
+    },
+    {
+     "body": "factory_sr_sr24_equipment_rolling_tool_cabinet_a01__wheel_01",
+     "node": 32
+    },
+    {
+     "body": "factory_sr_sr24_equipment_rolling_tool_cabinet_a01__rail_07",
+     "node": 30
+    },
+    {
+     "body": "factory_sr_sr24_equipment_rolling_tool_cabinet_a01__rail_06",
+     "node": 28
+    },
+    {
+     "body": "factory_sr_sr24_equipment_rolling_tool_cabinet_a01__rail_05",
+     "node": 26
+    },
+    {
+     "body": "factory_sr_sr24_equipment_rolling_tool_cabinet_a01__rail_04",
+     "node": 24
+    },
+    {
+     "body": "factory_sr_sr24_equipment_rolling_tool_cabinet_a01__rail_03",
+     "node": 22
+    },
+    {
+     "body": "factory_sr_sr24_equipment_rolling_tool_cabinet_a01__rail_02",
+     "node": 20
+    },
+    {
+     "body": "factory_sr_sr24_equipment_rolling_tool_cabinet_a01__rail_01",
+     "node": 18
+    },
+    {
+     "body": "factory_sr_sr24_equipment_rolling_tool_cabinet_a01__key_01",
+     "node": 16
+    },
+    {
+     "body": "factory_sr_sr24_equipment_rolling_tool_cabinet_a01__drawer_07",
+     "node": 14
+    },
+    {
+     "body": "factory_sr_sr24_equipment_rolling_tool_cabinet_a01__drawer_06",
+     "node": 12
+    },
+    {
+     "body": "factory_sr_sr24_equipment_rolling_tool_cabinet_a01__drawer_05",
+     "node": 10
+    },
+    {
+     "body": "factory_sr_sr24_equipment_rolling_tool_cabinet_a01__drawer_04",
+     "node": 8
+    },
+    {
+     "body": "factory_sr_sr24_equipment_rolling_tool_cabinet_a01__drawer_03",
+     "node": 6
+    },
+    {
+     "body": "factory_sr_sr24_equipment_rolling_tool_cabinet_a01__drawer_02",
+     "node": 4
+    },
+    {
+     "body": "factory_sr_sr24_equipment_rolling_tool_cabinet_a01__drawer_01",
+     "node": 2
+    }
+   ],
+   "root": "factory_sr_sr24_equipment_rolling_tool_cabinet_a01"
+  },
+  {
+   "asset": "equipment_rolling_workstation_cabinet_c01",
+   "glb": "simready/equipment_rolling_workstation_cabinet_c01.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr25_equipment_rolling_workstation_cabinet_c01",
+     "node": 19
+    },
+    {
+     "body": "factory_sr_sr25_equipment_rolling_workstation_cabinet_c01__wheelsuppport_02",
+     "node": 17
+    },
+    {
+     "body": "factory_sr_sr25_equipment_rolling_workstation_cabinet_c01__wheelsuppport_01",
+     "node": 15
+    },
+    {
+     "body": "factory_sr_sr25_equipment_rolling_workstation_cabinet_c01__wheel_04",
+     "node": 13
+    },
+    {
+     "body": "factory_sr_sr25_equipment_rolling_workstation_cabinet_c01__wheel_03",
+     "node": 11
+    },
+    {
+     "body": "factory_sr_sr25_equipment_rolling_workstation_cabinet_c01__wheel_02",
+     "node": 9
+    },
+    {
+     "body": "factory_sr_sr25_equipment_rolling_workstation_cabinet_c01__wheel_01",
+     "node": 7
+    },
+    {
+     "body": "factory_sr_sr25_equipment_rolling_workstation_cabinet_c01__drawer_01",
+     "node": 5
+    },
+    {
+     "body": "factory_sr_sr25_equipment_rolling_workstation_cabinet_c01__door_02",
+     "node": 3
+    },
+    {
+     "body": "factory_sr_sr25_equipment_rolling_workstation_cabinet_c01__door_01",
+     "node": 1
+    }
+   ],
+   "root": "factory_sr_sr25_equipment_rolling_workstation_cabinet_c01"
+  },
+  {
+   "asset": "equipment_liftTable_scissorMobile_a01",
+   "glb": "simready/equipment_liftTable_scissorMobile_a01.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr26_equipment_lifttable_scissormobile_a01",
+     "node": 26
+    },
+    {
+     "body": "factory_sr_sr26_equipment_lifttable_scissormobile_a01__wheel_04",
+     "node": 24
+    },
+    {
+     "body": "factory_sr_sr26_equipment_lifttable_scissormobile_a01__wheel_03",
+     "node": 22
+    },
+    {
+     "body": "factory_sr_sr26_equipment_lifttable_scissormobile_a01__tire_04",
+     "node": 20
+    },
+    {
+     "body": "factory_sr_sr26_equipment_lifttable_scissormobile_a01__tire_03",
+     "node": 18
+    },
+    {
+     "body": "factory_sr_sr26_equipment_lifttable_scissormobile_a01__tire_02",
+     "node": 16
+    },
+    {
+     "body": "factory_sr_sr26_equipment_lifttable_scissormobile_a01__tire_01",
+     "node": 14
+    },
+    {
+     "body": "factory_sr_sr26_equipment_lifttable_scissormobile_a01__switch_01",
+     "node": 12
+    },
+    {
+     "body": "factory_sr_sr26_equipment_lifttable_scissormobile_a01__lock_02",
+     "node": 10
+    },
+    {
+     "body": "factory_sr_sr26_equipment_lifttable_scissormobile_a01__lock_01",
+     "node": 8
+    },
+    {
+     "body": "factory_sr_sr26_equipment_lifttable_scissormobile_a01__button_03",
+     "node": 6
+    },
+    {
+     "body": "factory_sr_sr26_equipment_lifttable_scissormobile_a01__button_02",
+     "node": 4
+    },
+    {
+     "body": "factory_sr_sr26_equipment_lifttable_scissormobile_a01__button_01",
+     "node": 2
+    }
+   ],
+   "root": "factory_sr_sr26_equipment_lifttable_scissormobile_a01"
+  },
+  {
+   "asset": "trashCan_wheeled_green_a01",
+   "glb": "simready/trashCan_wheeled_green_a01.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr27_trashcan_wheeled_green_a01__sm_wheel2_a01",
+     "node": 7
+    },
+    {
+     "body": "factory_sr_sr27_trashcan_wheeled_green_a01__sm_wheel1_a01",
+     "node": 5
+    },
+    {
+     "body": "factory_sr_sr27_trashcan_wheeled_green_a01__sm_lid_a01",
+     "node": 3
+    },
+    {
+     "body": "factory_sr_sr27_trashcan_wheeled_green_a01",
+     "node": 1
+    }
+   ],
+   "root": "factory_sr_sr27_trashcan_wheeled_green_a01"
+  },
+  {
+   "asset": "shelve_steel_heavyDuty_a06",
+   "glb": "simready/shelve_steel_heavyDuty_a06.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr28_shelve_steel_heavyduty_a06",
+     "node": 1
+    }
+   ],
+   "root": "factory_sr_sr28_shelve_steel_heavyduty_a06"
+  },
+  {
+   "asset": "shelve_steel_heavyDuty_a06",
+   "glb": "simready/shelve_steel_heavyDuty_a06.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr29_shelve_steel_heavyduty_a06",
+     "node": 1
+    }
+   ],
+   "root": "factory_sr_sr29_shelve_steel_heavyduty_a06"
+  },
+  {
+   "asset": "crate_blue_a08",
+   "glb": "simready/crate_blue_a08.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr30_crate_blue_a08",
+     "node": 2
+    }
+   ],
+   "root": "factory_sr_sr30_crate_blue_a08"
+  },
+  {
+   "asset": "crate_blue_a08",
+   "glb": "simready/crate_blue_a08.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr31_crate_blue_a08",
+     "node": 2
+    }
+   ],
+   "root": "factory_sr_sr31_crate_blue_a08"
+  },
+  {
+   "asset": "box_cardboard_c01",
+   "glb": "simready/box_cardboard_c01.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr32_box_cardboard_c01",
+     "node": 1
+    }
+   ],
+   "root": "factory_sr_sr32_box_cardboard_c01"
+  },
+  {
+   "asset": "drum_plastic_blue_a02",
+   "glb": "simready/drum_plastic_blue_a02.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr33_drum_plastic_blue_a02__sm_drumlid_a02",
+     "node": 3
+    },
+    {
+     "body": "factory_sr_sr33_drum_plastic_blue_a02",
+     "node": 1
+    }
+   ],
+   "root": "factory_sr_sr33_drum_plastic_blue_a02"
+  },
+  {
+   "asset": "drum_plastic_blue_a02",
+   "glb": "simready/drum_plastic_blue_a02.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr34_drum_plastic_blue_a02__sm_drumlid_a02",
+     "node": 3
+    },
+    {
+     "body": "factory_sr_sr34_drum_plastic_blue_a02",
+     "node": 1
+    }
+   ],
+   "root": "factory_sr_sr34_drum_plastic_blue_a02"
+  },
+  {
+   "asset": "pallet_a01",
+   "glb": "simready/pallet_a01.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr35_pallet_a01",
+     "node": 1
+    }
+   ],
+   "root": "factory_sr_sr35_pallet_a01"
+  },
+  {
+   "asset": "box_cardboard_a01",
+   "glb": "simready/box_cardboard_a01.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr36_box_cardboard_a01",
+     "node": 1
+    }
+   ],
+   "root": "factory_sr_sr36_box_cardboard_a01"
+  },
+  {
+   "asset": "box_cardboard_b01",
+   "glb": "simready/box_cardboard_b01.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr37_box_cardboard_b01",
+     "node": 1
+    }
+   ],
+   "root": "factory_sr_sr37_box_cardboard_b01"
+  },
+  {
+   "asset": "pallet_a01",
+   "glb": "simready/pallet_a01.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr38_pallet_a01",
+     "node": 1
+    }
+   ],
+   "root": "factory_sr_sr38_pallet_a01"
+  },
+  {
+   "asset": "crate_plywood_a04",
+   "glb": "simready/crate_plywood_a04.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr39_crate_plywood_a04",
+     "node": 1
+    }
+   ],
+   "root": "factory_sr_sr39_crate_plywood_a04"
+  },
+  {
+   "asset": "powerTool_welding_station_c01",
+   "glb": "simready/powerTool_welding_station_c01.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr40_powertool_welding_station_c01",
+     "node": 30
+    },
+    {
+     "body": "factory_sr_sr40_powertool_welding_station_c01__wheelbase_02",
+     "node": 28
+    },
+    {
+     "body": "factory_sr_sr40_powertool_welding_station_c01__wheelbase_01",
+     "node": 26
+    },
+    {
+     "body": "factory_sr_sr40_powertool_welding_station_c01__wheel_04",
+     "node": 24
+    },
+    {
+     "body": "factory_sr_sr40_powertool_welding_station_c01__wheel_03",
+     "node": 22
+    },
+    {
+     "body": "factory_sr_sr40_powertool_welding_station_c01__wheel_02",
+     "node": 20
+    },
+    {
+     "body": "factory_sr_sr40_powertool_welding_station_c01__wheel_01",
+     "node": 18
+    },
+    {
+     "body": "factory_sr_sr40_powertool_welding_station_c01__switch_01",
+     "node": 16
+    },
+    {
+     "body": "factory_sr_sr40_powertool_welding_station_c01__knob_02",
+     "node": 14
+    },
+    {
+     "body": "factory_sr_sr40_powertool_welding_station_c01__knob_01",
+     "node": 12
+    },
+    {
+     "body": "factory_sr_sr40_powertool_welding_station_c01__button_05",
+     "node": 10
+    },
+    {
+     "body": "factory_sr_sr40_powertool_welding_station_c01__button_04",
+     "node": 8
+    },
+    {
+     "body": "factory_sr_sr40_powertool_welding_station_c01__button_03",
+     "node": 6
+    },
+    {
+     "body": "factory_sr_sr40_powertool_welding_station_c01__button_02",
+     "node": 4
+    },
+    {
+     "body": "factory_sr_sr40_powertool_welding_station_c01__button_01",
+     "node": 2
+    }
+   ],
+   "root": "factory_sr_sr40_powertool_welding_station_c01"
+  },
+  {
+   "asset": "fireProtection_extinguisher_portable_b01",
+   "glb": "simready/fireProtection_extinguisher_portable_b01.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr41_fireprotection_extinguisher_portable_b01",
+     "node": 4
+    },
+    {
+     "body": "factory_sr_sr41_fireprotection_extinguisher_portable_b01__glass_01",
+     "node": 2
+    }
+   ],
+   "root": "factory_sr_sr41_fireprotection_extinguisher_portable_b01"
+  },
+  {
+   "asset": "fireProtection_extinguisher_portable_b01",
+   "glb": "simready/fireProtection_extinguisher_portable_b01.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr42_fireprotection_extinguisher_portable_b01",
+     "node": 4
+    },
+    {
+     "body": "factory_sr_sr42_fireprotection_extinguisher_portable_b01__glass_01",
+     "node": 2
+    }
+   ],
+   "root": "factory_sr_sr42_fireprotection_extinguisher_portable_b01"
+  },
+  {
+   "asset": "sign_wetFloor_a02",
+   "glb": "simready/sign_wetFloor_a02.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr43_sign_wetfloor_a02",
+     "node": 1
+    }
+   ],
+   "root": "factory_sr_sr43_sign_wetfloor_a02"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr44_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "factory_sr_sr44_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr45_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "factory_sr_sr45_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr46_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "factory_sr_sr46_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "factory_sr_sr47_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "factory_sr_sr47_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "old_drill_press",
+   "glb": "polyhaven/old_drill_press.glb",
+   "bodies": [],
+   "root": "factory_sr_m00_old_drill_press"
+  }
+ ],
+ "surfaces": {
+  "floor": {
+   "tile": 4.0,
+   "maps": {
+    "color": "textures/concrete_floor_worn_001/color_1k.jpg",
+    "normal": "textures/concrete_floor_worn_001/normal_1k.jpg",
+    "arm": "textures/concrete_floor_worn_001/arm_1k.jpg"
+   }
+  },
+  "walls": {
+   "tile": 3.0,
+   "maps": {
+    "color": "textures/concrete_wall_004/color_1k.jpg",
+    "normal": "textures/concrete_wall_004/normal_1k.jpg",
+    "arm": "textures/concrete_wall_004/arm_1k.jpg"
+   }
+  }
+ },
+ "materials": [
+  {
+   "match": "^factory_sr_cnc_glass",
+   "color": [
+    0.75,
+    0.85,
+    0.9
+   ],
+   "roughness": 0.05,
+   "metalness": 0,
+   "opacity": 0.22,
+   "envIntensity": 1.2,
+   "castShadow": false
+  },
+  {
+   "match": "^factory_sr_cnc_screen",
+   "color": [
+    0.1,
+    0.3,
+    0.5
+   ],
+   "emissive": [
+    0.25,
+    0.6,
+    0.9
+   ],
+   "roughness": 0.2
+  },
+  {
+   "match": "^factory_sr_cnc_light_green",
+   "color": [
+    0.1,
+    0.9,
+    0.2
+   ],
+   "emissive": [
+    0.1,
+    1.0,
+    0.25
+   ],
+   "castShadow": false
+  },
+  {
+   "match": "^factory_sr_cnc_light_",
+   "roughness": 0.3,
+   "castShadow": false
+  },
+  {
+   "match": "^factory_sr_cnc_(steel|work|handle)",
+   "metalness": 1,
+   "roughness": 0.28,
+   "envIntensity": 1.0
+  },
+  {
+   "match": "^factory_sr_cnc_body",
+   "color": [
+    0.2,
+    0.21,
+    0.22
+   ],
+   "metalness": 0.25,
+   "roughness": 0.42,
+   "envIntensity": 0.9
+  },
+  {
+   "match": "^factory_sr_cnc_(base|trim|panel)",
+   "metalness": 0.25,
+   "roughness": 0.42,
+   "envIntensity": 0.9
+  },
+  {
+   "match": "^factory_sr_cnc_stripe",
+   "roughness": 0.4
+  },
+  {
+   "match": "^factory_sr_drill_stand",
+   "color": [
+    0.05,
+    0.1,
+    0.065
+   ],
+   "metalness": 0.4,
+   "roughness": 0.5
+  }
+ ],
+ "machines": [
+  {
+   "kind": "spin",
+   "joints": [
+    {
+     "joint": "factory_sr_sr00_conveyor_belt_a08__sm_roller16_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr00_conveyor_belt_a08__sm_roller06_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr00_conveyor_belt_a08__sm_roller10_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr00_conveyor_belt_a08__sm_roller08_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr00_conveyor_belt_a08__sm_roller23_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr00_conveyor_belt_a08__sm_roller17_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr00_conveyor_belt_a08__sm_roller29_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr00_conveyor_belt_a08__sm_roller38_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr00_conveyor_belt_a08__sm_roller04_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr00_conveyor_belt_a08__sm_roller07_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr00_conveyor_belt_a08__sm_roller34_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr00_conveyor_belt_a08__sm_roller26_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr00_conveyor_belt_a08__sm_roller28_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr00_conveyor_belt_a08__sm_roller21_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr00_conveyor_belt_a08__sm_roller05_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr00_conveyor_belt_a08__sm_roller22_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr00_conveyor_belt_a08__sm_roller13_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr00_conveyor_belt_a08__sm_roller24_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr00_conveyor_belt_a08__sm_roller19_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr00_conveyor_belt_a08__sm_roller11_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr00_conveyor_belt_a08__sm_roller02_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr00_conveyor_belt_a08__sm_roller20_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr00_conveyor_belt_a08__sm_roller25_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr00_conveyor_belt_a08__sm_roller01_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr00_conveyor_belt_a08__sm_roller32_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr00_conveyor_belt_a08__sm_roller33_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr00_conveyor_belt_a08__sm_roller36_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr00_conveyor_belt_a08__sm_roller35_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr00_conveyor_belt_a08__sm_roller27_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr00_conveyor_belt_a08__sm_roller39_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr00_conveyor_belt_a08__sm_roller12_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr00_conveyor_belt_a08__sm_roller03_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr00_conveyor_belt_a08__sm_roller14_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr00_conveyor_belt_a08__sm_roller15_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr00_conveyor_belt_a08__sm_roller31_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr00_conveyor_belt_a08__sm_roller09_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr00_conveyor_belt_a08__sm_roller30_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr00_conveyor_belt_a08__sm_roller37_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr00_conveyor_belt_a08__sm_roller18_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr01_conveyor_belt_a05__sm_roller07_a05_joint",
+     "speed": -12.01
+    },
+    {
+     "joint": "factory_sr_sr01_conveyor_belt_a05__sm_roller25_a05_joint",
+     "speed": -12.01
+    },
+    {
+     "joint": "factory_sr_sr01_conveyor_belt_a05__sm_roller15_a05_joint",
+     "speed": -12.01
+    },
+    {
+     "joint": "factory_sr_sr01_conveyor_belt_a05__sm_roller28_a05_joint",
+     "speed": -12.01
+    },
+    {
+     "joint": "factory_sr_sr01_conveyor_belt_a05__sm_roller12_a05_joint",
+     "speed": -12.01
+    },
+    {
+     "joint": "factory_sr_sr01_conveyor_belt_a05__sm_roller26_a05_joint",
+     "speed": -12.01
+    },
+    {
+     "joint": "factory_sr_sr01_conveyor_belt_a05__sm_roller21_a05_joint",
+     "speed": -12.01
+    },
+    {
+     "joint": "factory_sr_sr01_conveyor_belt_a05__sm_roller04_a05_joint",
+     "speed": -12.01
+    },
+    {
+     "joint": "factory_sr_sr01_conveyor_belt_a05__sm_roller14_a05_joint",
+     "speed": -12.01
+    },
+    {
+     "joint": "factory_sr_sr01_conveyor_belt_a05__sm_roller08_a05_joint",
+     "speed": -12.01
+    },
+    {
+     "joint": "factory_sr_sr01_conveyor_belt_a05__sm_roller20_a05_joint",
+     "speed": -12.01
+    },
+    {
+     "joint": "factory_sr_sr01_conveyor_belt_a05__sm_roller13_a05_joint",
+     "speed": -12.01
+    },
+    {
+     "joint": "factory_sr_sr01_conveyor_belt_a05__sm_roller10_a05_joint",
+     "speed": -12.01
+    },
+    {
+     "joint": "factory_sr_sr01_conveyor_belt_a05__sm_roller01_a05_joint",
+     "speed": -12.0
+    },
+    {
+     "joint": "factory_sr_sr01_conveyor_belt_a05__sm_roller05_a05_joint",
+     "speed": -12.01
+    },
+    {
+     "joint": "factory_sr_sr01_conveyor_belt_a05__sm_roller29_a05_joint",
+     "speed": -12.01
+    },
+    {
+     "joint": "factory_sr_sr01_conveyor_belt_a05__sm_roller03_a05_joint",
+     "speed": -12.01
+    },
+    {
+     "joint": "factory_sr_sr01_conveyor_belt_a05__sm_roller11_a05_joint",
+     "speed": -12.01
+    },
+    {
+     "joint": "factory_sr_sr01_conveyor_belt_a05__sm_roller24_a05_joint",
+     "speed": -12.01
+    },
+    {
+     "joint": "factory_sr_sr01_conveyor_belt_a05__sm_roller19_a05_joint",
+     "speed": -12.01
+    },
+    {
+     "joint": "factory_sr_sr01_conveyor_belt_a05__sm_roller09_a05_joint",
+     "speed": -12.01
+    },
+    {
+     "joint": "factory_sr_sr01_conveyor_belt_a05__sm_roller27_a05_joint",
+     "speed": -12.01
+    },
+    {
+     "joint": "factory_sr_sr01_conveyor_belt_a05__sm_roller02_a05_joint",
+     "speed": -12.014
+    },
+    {
+     "joint": "factory_sr_sr01_conveyor_belt_a05__sm_roller16_a05_joint",
+     "speed": -12.01
+    },
+    {
+     "joint": "factory_sr_sr01_conveyor_belt_a05__sm_roller17_a05_joint",
+     "speed": -12.01
+    },
+    {
+     "joint": "factory_sr_sr01_conveyor_belt_a05__sm_roller18_a05_joint",
+     "speed": -12.01
+    },
+    {
+     "joint": "factory_sr_sr01_conveyor_belt_a05__sm_roller22_a05_joint",
+     "speed": -12.01
+    },
+    {
+     "joint": "factory_sr_sr01_conveyor_belt_a05__sm_roller06_a05_joint",
+     "speed": -12.01
+    },
+    {
+     "joint": "factory_sr_sr01_conveyor_belt_a05__sm_roller23_a05_joint",
+     "speed": -12.01
+    },
+    {
+     "joint": "factory_sr_sr02_conveyor_belt_a08__sm_roller16_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr02_conveyor_belt_a08__sm_roller06_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr02_conveyor_belt_a08__sm_roller10_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr02_conveyor_belt_a08__sm_roller08_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr02_conveyor_belt_a08__sm_roller23_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr02_conveyor_belt_a08__sm_roller17_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr02_conveyor_belt_a08__sm_roller29_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr02_conveyor_belt_a08__sm_roller38_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr02_conveyor_belt_a08__sm_roller04_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr02_conveyor_belt_a08__sm_roller07_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr02_conveyor_belt_a08__sm_roller34_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr02_conveyor_belt_a08__sm_roller26_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr02_conveyor_belt_a08__sm_roller28_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr02_conveyor_belt_a08__sm_roller21_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr02_conveyor_belt_a08__sm_roller05_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr02_conveyor_belt_a08__sm_roller22_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr02_conveyor_belt_a08__sm_roller13_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr02_conveyor_belt_a08__sm_roller24_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr02_conveyor_belt_a08__sm_roller19_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr02_conveyor_belt_a08__sm_roller11_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr02_conveyor_belt_a08__sm_roller02_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr02_conveyor_belt_a08__sm_roller20_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr02_conveyor_belt_a08__sm_roller25_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr02_conveyor_belt_a08__sm_roller01_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr02_conveyor_belt_a08__sm_roller32_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr02_conveyor_belt_a08__sm_roller33_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr02_conveyor_belt_a08__sm_roller36_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr02_conveyor_belt_a08__sm_roller35_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr02_conveyor_belt_a08__sm_roller27_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr02_conveyor_belt_a08__sm_roller39_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr02_conveyor_belt_a08__sm_roller12_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr02_conveyor_belt_a08__sm_roller03_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr02_conveyor_belt_a08__sm_roller14_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr02_conveyor_belt_a08__sm_roller15_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr02_conveyor_belt_a08__sm_roller31_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr02_conveyor_belt_a08__sm_roller09_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr02_conveyor_belt_a08__sm_roller30_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr02_conveyor_belt_a08__sm_roller37_a08_joint",
+     "speed": -12.008
+    },
+    {
+     "joint": "factory_sr_sr02_conveyor_belt_a08__sm_roller18_a08_joint",
+     "speed": -12.008
+    }
+   ]
+  },
+  {
+   "kind": "feed",
+   "bodies": [
+    "factory_sr_sr03_box_cardboard_c01",
+    "factory_sr_sr04_crate_blue_a08",
+    "factory_sr_sr05_box_cardboard_c01",
+    "factory_sr_sr06_box_cardboard_c01",
+    "factory_sr_sr07_crate_blue_a08",
+    "factory_sr_sr08_box_cardboard_c01"
+   ],
+   "spawn": [
+    -5.6,
+    3.2,
+    0.78
+   ],
+   "yaw": 0.0,
+   "sink": {
+    "min": [
+     1.3,
+     1.9
+    ],
+    "max": [
+     2.85,
+     4.5
+    ],
+    "below": 0.5
+   },
+   "clearance": 0.45
+  },
+  {
+   "kind": "cycle",
+   "period": 14,
+   "joints": [
+    "factory_sr_sr09_robotic_system_arm_b01__armbase_01_joint",
+    "factory_sr_sr09_robotic_system_arm_b01__armheight_01_joint",
+    "factory_sr_sr09_robotic_system_arm_b01__armshoulder_01_joint",
+    "factory_sr_sr09_robotic_system_arm_b01__armshoulder_02_joint",
+    "factory_sr_sr09_robotic_system_arm_b01__armshoulder_03_joint",
+    "factory_sr_sr09_robotic_system_arm_b01__armshoulder_04_joint"
+   ],
+   "keys": [
+    [
+     0.0,
+     0.05,
+     0.25,
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     1.1,
+     0.18,
+     0.7,
+     0.6,
+     0.9,
+     1.2
+    ],
+    [
+     0.4,
+     0.1,
+     0.4,
+     -0.4,
+     0.0,
+     -0.8
+    ],
+    [
+     -0.9,
+     0.15,
+     0.8,
+     0.5,
+     -0.9,
+     0.6
+    ]
+   ]
+  }
+ ]
+}

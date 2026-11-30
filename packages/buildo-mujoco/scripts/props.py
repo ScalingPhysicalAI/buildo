@@ -605,14 +605,16 @@ def emit(placements: list[Placement]) -> tuple[list[str], list[str]]:
     return asset_xml(list(used.values())), bodies
 
 
-def settle_check(composite_path: pathlib.Path, placements: list[Placement], seconds: float = 2.0) -> None:
+def settle_check(composite_path: pathlib.Path, placements: list[Placement], seconds: float = 2.0, extra_movable=()) -> None:
     """Steps the composed scene (robot idle at its spawn) and reports movable
     props that don't come to rest where they were placed. Raises if anything
-    flies off -- that means overlapping colliders, not a placement nit."""
+    flies off -- that means overlapping colliders, not a placement nit.
+    `extra_movable`: more free body names to watch (SimReady placements)."""
     model = mujoco.MjModel.from_xml_path(str(composite_path))
     data = mujoco.MjData(model)
     mujoco.mj_forward(model, data)
     ids = {p.name: mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, p.name) for p in placements if p.movable}
+    ids.update({n: mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, n) for n in extra_movable})
     start = {n: data.xpos[b].copy() for n, b in ids.items()}
     for _ in range(int(seconds / model.opt.timestep)):
         mujoco.mj_step(model, data)

@@ -9,3 +9,4 @@ pillow
 scipy
 fast-simplification
 certifi
+meshoptimizer
