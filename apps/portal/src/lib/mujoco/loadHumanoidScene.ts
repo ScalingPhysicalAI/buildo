@@ -215,6 +215,15 @@ export function buildSceneFromModel(mujoco: Mujoco, model: MjModel): BuiltScene 
   const baseLinkSplitGeometries: Record<string, { top: THREE.BufferGeometry; rest: THREE.BufferGeometry }> = {};
   const lights: THREE.Light[] = [];
 
+  // Every body gets a group, including collider-only ones: environment
+  // visuals (environmentVisuals.ts) parent their glb meshes to them by name.
+  for (let b = 0; b < model.nbody; b++) {
+    const group = new THREE.Group() as THREE.Group & { bodyID: number };
+    group.name = decodeName(namesArray, textDecoder, model.name_bodyadr[b]);
+    group.bodyID = b;
+    bodies[b] = group;
+  }
+
   for (let g = 0; g < model.ngeom; g++) {
     if (!(model.geom_group[g] < 3)) continue; // hide collision-only geoms (group 3+), same as `simulate`
 
@@ -225,13 +234,6 @@ export function buildSceneFromModel(mujoco: Mujoco, model: MjModel): BuiltScene 
       type === mujoco.mjtGeom.mjGEOM_MESH.value
         ? decodeName(namesArray, textDecoder, model.name_meshadr[model.geom_dataid[g]])
         : bodies[b]?.name ?? "";
-
-    if (!(b in bodies)) {
-      const group = new THREE.Group() as THREE.Group & { bodyID: number };
-      group.name = decodeName(namesArray, textDecoder, model.name_bodyadr[b]);
-      group.bodyID = b;
-      bodies[b] = group;
-    }
 
     let geometry: THREE.BufferGeometry = new THREE.SphereGeometry(size[0] * 0.5);
     let planeWidth = 0;
@@ -413,6 +415,7 @@ export function buildSceneFromModel(mujoco: Mujoco, model: MjModel): BuiltScene 
         });
 
     const mesh = new THREE.Mesh(geometry, material);
+    mesh.name = decodeName(namesArray, textDecoder, model.name_geomadr[g]);
     mesh.castShadow = type !== mujoco.mjtGeom.mjGEOM_PLANE.value;
     mesh.receiveShadow = true;
     (mesh as unknown as { bodyID: number }).bodyID = b;
@@ -430,13 +433,8 @@ export function buildSceneFromModel(mujoco: Mujoco, model: MjModel): BuiltScene 
     root.add(new THREE.DirectionalLight(0xffffff, 1.5));
   }
 
-  for (let b = 0; b < model.nbody; b++) {
-    if (b === 0 || !bodies[0]) {
-      root.add(bodies[b] ?? new THREE.Group());
-    } else if (bodies[b]) {
-      bodies[0].add(bodies[b]);
-    }
-  }
+  root.add(bodies[0]);
+  for (let b = 1; b < model.nbody; b++) bodies[0].add(bodies[b]);
 
   return { root, bodies, lights };
 }
