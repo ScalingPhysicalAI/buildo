@@ -76,6 +76,107 @@ def fetch_polyhaven_model(asset_id: str) -> tuple[pathlib.Path, dict]:
     return gltf_path, json.loads(info_path.read_text())
 
 
+def export_polyhaven_glb(asset_id: str, dest: pathlib.Path) -> pathlib.Path:
+    """Packs the cached .gltf (external .bin + textures) into one self-contained .glb,
+    so the portal can render a Poly Haven model with its own textures."""
+    gltf_path, _ = fetch_polyhaven_model(asset_id)
+    doc = json.loads(gltf_path.read_text())
+    blob = bytearray()
+
+    def append(data: bytes) -> int:
+        offset = len(blob)
+        blob.extend(data)
+        blob.extend(b"\0" * (-len(blob) % 4))
+        return offset
+
+    old_buffers = [(gltf_path.parent / b["uri"]).read_bytes() for b in doc["buffers"]]
+    starts = [append(data) for data in old_buffers]
+    for view in doc["bufferViews"]:
+        view["byteOffset"] = view.get("byteOffset", 0) + starts[view["buffer"]]
+        view["buffer"] = 0
+    for image in doc.get("images", []):
+        if "uri" not in image:
+            continue
+        uri = image.pop("uri")
+        data = (gltf_path.parent / uri).read_bytes()
+        doc["bufferViews"].append({"buffer": 0, "byteOffset": append(data), "byteLength": len(data)})
+        image["bufferView"] = len(doc["bufferViews"]) - 1
+        image["mimeType"] = "image/png" if uri.lower().endswith(".png") else "image/jpeg"
+    doc["buffers"] = [{"byteLength": len(blob)}]
+    chunk = json.dumps(doc, separators=(",", ":")).encode()
+    chunk += b" " * (-len(chunk) % 4)
+    total = 12 + 8 + len(chunk) + 8 + len(blob)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with open(dest, "wb") as f:
+        f.write(b"glTF" + (2).to_bytes(4, "little") + total.to_bytes(4, "little"))
+        f.write(len(chunk).to_bytes(4, "little") + b"JSON" + chunk)
+        f.write(len(blob).to_bytes(4, "little") + b"BIN\0" + bytes(blob))
+    return dest
+
+
+TEXTURE_MAPS = {"color": "Diffuse", "normal": "nor_gl", "arm": "arm"}  # arm = AO / roughness / metalness
+
+
+def fetch_polyhaven_texture(texture_id: str, dest_dir: pathlib.Path, resolution: str = "1k") -> dict[str, str]:
+    """Copies a Poly Haven texture's color/normal/ARM maps (jpg) into dest_dir/<id>/,
+    downloading into the cache first. Returns {map: file name}."""
+    cache = CACHE_DIR.parent / "polyhaven_textures" / texture_id
+    files = None
+    out = {}
+    for key, ph_key in TEXTURE_MAPS.items():
+        name = f"{key}_{resolution}.jpg"
+        cached = cache / name
+        if not cached.exists():
+            files = files or _fetch_json(f"{POLYHAVEN_API}/files/{texture_id}")
+            _download(files[ph_key][resolution]["jpg"]["url"], cached)
+        target = dest_dir / texture_id / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if not target.exists() or target.stat().st_size != cached.stat().st_size:
+            shutil.copyfile(cached, target)
+        out[key] = name
+    return out
+
+
+AMBIENTCG_DOWNLOAD = "https://ambientcg.com/get?file={id}_1K-JPG.zip"
+
+
+def fetch_ambientcg_texture(texture_id: str, dest_dir: pathlib.Path) -> dict[str, str]:
+    """Same output as fetch_polyhaven_texture (color/normal/ARM jpgs in dest_dir/<id>/) for an
+    ambientCG material (CC0). ambientCG ships separate AO/roughness maps, so the ARM map is
+    packed here (no AO map -> white; metalness 0)."""
+    import io
+    import zipfile
+
+    from PIL import Image
+
+    cache = CACHE_DIR.parent / "ambientcg_textures" / texture_id
+    names = {key: f"{key}_1k.jpg" for key in TEXTURE_MAPS}
+    if not all((cache / n).exists() for n in names.values()):
+        with _open(AMBIENTCG_DOWNLOAD.format(id=texture_id)) as res:
+            archive = zipfile.ZipFile(io.BytesIO(res.read()))
+
+        def image(suffix: str) -> Image.Image | None:
+            match = [n for n in archive.namelist() if n.endswith(f"_{suffix}.jpg")]
+            return Image.open(archive.open(match[0])) if match else None
+
+        color, normal, rough = image("Color"), image("NormalGL"), image("Roughness")
+        if color is None or normal is None or rough is None:
+            raise SystemExit(f"ambientCG {texture_id}: archive lacks Color/NormalGL/Roughness maps")
+        ao = image("AmbientOcclusion")
+        rough = rough.convert("L")
+        ao = ao.convert("L").resize(rough.size) if ao else Image.new("L", rough.size, 255)
+        cache.mkdir(parents=True, exist_ok=True)
+        color.convert("RGB").save(cache / names["color"], quality=92)
+        normal.convert("RGB").save(cache / names["normal"], quality=92)
+        Image.merge("RGB", (ao, rough, Image.new("L", rough.size, 0))).save(cache / names["arm"], quality=92)
+    for name in names.values():
+        target = dest_dir / texture_id / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if not target.exists() or target.stat().st_size != (cache / name).stat().st_size:
+            shutil.copyfile(cache / name, target)
+    return names
+
+
 # --- Mesh conversion -------------------------------------------------------
 
 def _srgb_to_linear(c: np.ndarray) -> np.ndarray:
@@ -140,6 +241,7 @@ class ImportedModel:
         lo, hi = all_verts.min(axis=0), all_verts.max(axis=0)
         offset = np.array([-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -lo[2]])
         self.size = hi - lo  # (x width, y depth, z height) before yaw
+        self.offset = offset  # glTF (converted to Z-up) -> recentered frame
 
         self.parts: list[tuple[str, trimesh.Trimesh, np.ndarray]] = []
         for i, (key, meshes) in enumerate(parts):

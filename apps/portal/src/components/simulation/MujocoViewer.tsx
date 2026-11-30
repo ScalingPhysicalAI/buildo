@@ -6,7 +6,23 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import clsx from "clsx";
 
 import { buildSceneFromModel, getBodyAxisXY, getPosition, getQuaternion, applySpawn, loadHumanoidModel } from "@/lib/mujoco/loadHumanoidScene";
-import { DEFAULT_ENVIRONMENT_ID, ENVIRONMENTS, getEnvironment, type SimEnvironment } from "@/lib/mujoco/environments";
+import { DEFAULT_ENVIRONMENT_ID, DEFAULT_LIGHT_RIG, ENVIRONMENTS, getEnvironment, type SimEnvironment } from "@/lib/mujoco/environments";
+import {
+  applyMaterials,
+  applySurfaces,
+  attachEnvironmentVisuals,
+  environmentMap,
+  loadEnvironmentVisuals,
+} from "@/lib/mujoco/environmentVisuals";
+import { createMachineDriver, type MachineDriver } from "@/lib/mujoco/machines";
+import {
+  QUALITY_STORAGE_KEY,
+  createQualityController,
+  readQualitySetting,
+  type QualityController,
+  type QualitySetting,
+  type RenderQuality,
+} from "@/lib/mujoco/renderQuality";
 import { loadPropCatalog, propIdForBody, withAddedProps, type AddedProp, type PropCatalogEntry } from "@/lib/mujoco/propCatalog";
 import { EnvironmentUploadPanel } from "./EnvironmentUploadPanel";
 import { ObjectEditor, type ObjectEditorApi, type SceneObjectInfo, type Vec3 as EditorVec3 } from "./ObjectEditor";
@@ -689,6 +705,23 @@ export function MujocoViewer({ interactive = false, className, initialEnvironmen
   const [view, setView] = useState<ViewMode>("orbit");
   const [showGuide, setShowGuide] = useState(true);
   const [workflowChoice, setWorkflowChoice] = useState("");
+  // Render quality tier (renderQuality.ts), only for PBR environments. The
+  // setting persists across visits; `activeQuality` is what's in effect
+  // (auto may have dropped to standard), null for rooms without tiers.
+  const [qualitySetting, setQualitySetting] = useState<QualitySetting>("auto");
+  const [activeQuality, setActiveQuality] = useState<RenderQuality | null>(null);
+  // null until the first PBR room loads and reads the stored setting.
+  const qualitySettingRef = useRef<QualitySetting | null>(null);
+  const qualityRef = useRef<QualityController | null>(null);
+  const changeQuality = (setting: QualitySetting) => {
+    qualitySettingRef.current = setting;
+    setQualitySetting(setting);
+    window.localStorage.setItem(QUALITY_STORAGE_KEY, setting);
+    const controller = qualityRef.current;
+    if (!controller) return;
+    controller.configure(setting);
+    setActiveQuality(controller.active);
+  };
   const pausedRef = useRef(paused);
   const viewRef = useRef(view);
   const resetRef = useRef<() => void>(() => {});
@@ -780,10 +813,11 @@ export function MujocoViewer({ interactive = false, className, initialEnvironmen
       // contact shadows the way the reference renders have, instead of the
       // flat, shadowless look this had before. Ambient/hemisphere still
       // carry most of the fill so shadows read as soft, not harsh.
-      scene.add(new THREE.AmbientLight(0xfff4e6, 0.65));
-      scene.add(new THREE.HemisphereLight(0xf7f0df, 0xcfc9ba, 0.6));
+      const rig = env.lighting.rig ?? DEFAULT_LIGHT_RIG;
+      scene.add(new THREE.AmbientLight(0xfff4e6, rig.ambient));
+      scene.add(new THREE.HemisphereLight(0xf7f0df, 0xcfc9ba, rig.hemisphere));
 
-      const topLight = new THREE.DirectionalLight(0xfff1d6, 1.5);
+      const topLight = new THREE.DirectionalLight(0xfff1d6, rig.key);
       topLight.position.set(1, 8, 3);
       topLight.target.position.set(...env.lighting.focus);
       topLight.castShadow = true;
@@ -808,7 +842,7 @@ export function MujocoViewer({ interactive = false, className, initialEnvironmen
       topLight.shadow.blurSamples = 16;
       scene.add(topLight, topLight.target);
 
-      const fillLight = new THREE.DirectionalLight(0xcfe0ff, 0.4);
+      const fillLight = new THREE.DirectionalLight(0xcfe0ff, rig.fill);
       fillLight.position.set(-5, 6, -5);
       fillLight.target.position.set(...env.lighting.focus);
       fillLight.castShadow = false;
@@ -827,14 +861,47 @@ export function MujocoViewer({ interactive = false, className, initialEnvironmen
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.05;
+      renderer.toneMappingExposure = rig.exposure;
       container.appendChild(renderer.domElement);
+
+      let machines: MachineDriver | null = null;
+      if (env.visuals) {
+        const envMap = environmentMap(renderer);
+        const visuals = await loadEnvironmentVisuals(env.visuals);
+        if (disposed) return;
+        if (visuals.machines?.length) machines = createMachineDriver(mujoco, model, visuals.machines);
+        const groupByName = new Map<string, THREE.Object3D>(Object.values(bodies).map((g: THREE.Object3D) => [g.name, g]));
+        await Promise.all([
+          attachEnvironmentVisuals(visuals, groupByName, envMap, () => disposed),
+          applySurfaces(visuals.surfaces, root, envMap),
+          visuals.materials ? applyMaterials(visuals.materials, root, envMap) : null,
+        ]);
+        if (disposed) return;
+      }
+
+      if (env.visuals && qualitySettingRef.current === null) {
+        qualitySettingRef.current = readQualitySetting();
+        setQualitySetting(qualitySettingRef.current);
+      }
+      const quality = env.visuals
+        ? createQualityController({
+            renderer,
+            scene,
+            camera,
+            keyLight: topLight,
+            setting: qualitySettingRef.current ?? "auto",
+            onDowngrade: () => setActiveQuality("standard"),
+          })
+        : null;
+      qualityRef.current = quality;
+      setActiveQuality(quality?.active ?? null);
 
       const resize = () => {
         if (!renderer) return;
         const w = container.clientWidth || 1;
         const h = container.clientHeight || 1;
-        renderer.setSize(w, h);
+        if (quality) quality.setSize(w, h);
+        else renderer.setSize(w, h);
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
       };
@@ -1066,6 +1133,9 @@ export function MujocoViewer({ interactive = false, className, initialEnvironmen
         if (type !== HINGE_JOINT && type !== SLIDE_JOINT) continue;
         const body = model.jnt_bodyid[j];
         if (model.body_rootid[body] === robotRootBody || model.body_geomnum[body] === 0) continue;
+        // Unlimited joints (empty range) are wheels and casters, not doors or
+        // drawers. jnt_limited itself is a bool array the WASM build can't bind.
+        if (!(model.jnt_range[j * 2] < model.jnt_range[j * 2 + 1])) continue;
         ARTICULATED_PARTS.push({
           body,
           joint: j,
@@ -1540,16 +1610,23 @@ export function MujocoViewer({ interactive = false, className, initialEnvironmen
       };
       const partsOf = (b: number) => ARTICULATED_PARTS.filter((p) => model.body_rootid[p.body] === b);
       const BOX_GEOM = mujoco.mjtGeom.mjGEOM_BOX.value;
-      // Free objects whose center is inside a part's box geoms' bounds (in the part's
+      const MESH_GEOM = mujoco.mjtGeom.mjGEOM_MESH.value;
+      // Free objects whose center is inside a part's box/mesh geoms' bounds (in the part's
       // frame at `pos`/`quat`), with a little headroom for things sticking out of a drawer.
       const contentsOf = (p: ArticulatedPart, pos: Vec3Tuple, quat: QuatTuple) => {
         const lo = [Infinity, Infinity, Infinity];
         const hi = [-Infinity, -Infinity, -Infinity];
         for (let g = p.geomAdr; g < p.geomAdr + p.geomNum; g++) {
-          if (model.geom_type[g] !== BOX_GEOM) continue;
-          for (let i = 0; i < 3; i++) {
-            lo[i] = Math.min(lo[i], model.geom_pos[g * 3 + i] - model.geom_size[g * 3 + i]);
-            hi[i] = Math.max(hi[i], model.geom_pos[g * 3 + i] + model.geom_size[g * 3 + i]);
+          const type = model.geom_type[g];
+          if (type !== BOX_GEOM && type !== MESH_GEOM) continue;
+          const gq: QuatTuple = [model.geom_quat[g * 4], model.geom_quat[g * 4 + 1], model.geom_quat[g * 4 + 2], model.geom_quat[g * 4 + 3]];
+          for (let corner = 0; corner < 8; corner++) {
+            const local = [0, 1, 2].map((i) => model.geom_aabb[g * 6 + i] + ((corner >> i) & 1 ? 1 : -1) * model.geom_aabb[g * 6 + 3 + i]);
+            const r = quatRotate(gq, [local[0], local[1], local[2]]);
+            for (let i = 0; i < 3; i++) {
+              lo[i] = Math.min(lo[i], model.geom_pos[g * 3 + i] + r[i]);
+              hi[i] = Math.max(hi[i], model.geom_pos[g * 3 + i] + r[i]);
+            }
           }
         }
         if (!(lo[0] < hi[0])) return [];
@@ -1868,6 +1945,12 @@ export function MujocoViewer({ interactive = false, className, initialEnvironmen
       let lastFrameTime: number | null = null;
       let lastView: ViewMode = "orbit";
 
+      if (quality) {
+        await quality.warmUp();
+        if (disposed) return;
+      }
+
+      let lastFrameAt = 0;
       renderer.setAnimationLoop((now: number) => {
         if (disposed || !renderer) return;
         // Orbit controls own the camera only in "Center Stage"; every
@@ -2519,6 +2602,7 @@ export function MujocoViewer({ interactive = false, className, initialEnvironmen
               pickPhaseElapsedS += dtS;
             }
 
+            machines?.beforeStep(data, (b) => b === rightHeldBody || b === leftHeldBody);
             mujoco.mj_step(model, data);
 
             // Kinematically pin the right hand's fingers to fingerTarget
@@ -2660,7 +2744,13 @@ export function MujocoViewer({ interactive = false, className, initialEnvironmen
           camera.lookAt(fppLookAt);
         }
 
-        renderer.render(scene, camera);
+        if (quality) {
+          if (lastFrameAt > 0) quality.sample(now - lastFrameAt);
+          lastFrameAt = now;
+          quality.render();
+        } else {
+          renderer.render(scene, camera);
+        }
       });
 
       setStatus("ready");
@@ -2677,6 +2767,8 @@ export function MujocoViewer({ interactive = false, className, initialEnvironmen
       removeKeyListeners?.();
       controls?.dispose();
       renderer?.setAnimationLoop(null);
+      qualityRef.current?.dispose();
+      qualityRef.current = null;
       if (renderer) {
         const canvas = renderer.domElement;
         renderer.dispose();
@@ -2771,6 +2863,27 @@ export function MujocoViewer({ interactive = false, className, initialEnvironmen
           Upload your own…
         </option>
       </select>
+      {activeQuality && (
+        <select
+          value={qualitySetting}
+          title="Render quality: High adds ambient occlusion and sharper shadows; Standard suits laptops"
+          onChange={(e) => {
+            e.target.blur();
+            changeQuality(e.target.value as QualitySetting);
+          }}
+          className={clsx(buttonClass, "appearance-none pr-8")}
+        >
+          <option value="auto" className="bg-panel text-off-white">
+            Quality: Auto ({activeQuality === "high" ? "High" : "Standard"})
+          </option>
+          <option value="high" className="bg-panel text-off-white">
+            Quality: High
+          </option>
+          <option value="standard" className="bg-panel text-off-white">
+            Quality: Standard
+          </option>
+        </select>
+      )}
       <button onClick={() => setPaused((p) => !p)} className={buttonClass}>
         {paused ? "Resume" : "Pause"}
       </button>

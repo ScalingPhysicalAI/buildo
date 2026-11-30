@@ -18,6 +18,16 @@ export interface CameraPreset {
   lookAt: Vec3;
 }
 
+export interface LightRig {
+  ambient: number;
+  hemisphere: number;
+  key: number;
+  fill: number;
+  exposure: number;
+}
+
+export const DEFAULT_LIGHT_RIG: LightRig = { ambient: 0.65, hemisphere: 0.6, key: 1.5, fill: 0.4, exposure: 1.05 };
+
 /** Scripted workflows that depend on a specific room layout (prop positions, park points). */
 export type WorkflowId = "serveCoffee";
 
@@ -44,8 +54,12 @@ export interface SimEnvironment {
     focus: Vec3;
     /** Half-width/half-depth of the key light's orthographic shadow frustum; must cover the room. */
     shadowHalfExtent: [number, number];
+    /** Light intensities; defaults suit the flat-colored rooms. PBR rooms lean on the env map instead of ambient fill. */
+    rig?: LightRig;
   };
   workflows: WorkflowId[];
+  /** Render-only textured models and surfaces (lib/mujoco/environmentVisuals.ts), relative to /mujoco/scene/. */
+  visuals?: string;
 }
 
 // Kitchen framing values were measured against the imported kitchen's real
@@ -119,7 +133,96 @@ const WAREHOUSE: SimEnvironment = {
   workflows: [],
 };
 
-export const ENVIRONMENTS: SimEnvironment[] = [KITCHEN, OFFICE, WAREHOUSE];
+// Same room as WAREHOUSE, furnished with NVIDIA SimReady assets (CC BY 4.0,
+// see environments/warehouse_sr/CREDITS.md): textured glb visuals, convex-hull
+// colliders, and articulated parts (cabinet drawers, cart wheels, pallet jack).
+const WAREHOUSE_SR: SimEnvironment = {
+  ...WAREHOUSE,
+  id: "warehouse_sr",
+  name: "Warehouse (SimReady)",
+  description: "Photoreal distribution warehouse: racking with pallets, a staging area, packing station, and movable carts and boxes.",
+  sceneFile: "environments/warehouse_sr/scene.xml",
+  background: "#bfc3c7",
+  lighting: {
+    ...WAREHOUSE.lighting,
+    rig: { ambient: 0.12, hemisphere: 0.35, key: 2.4, fill: 0.35, exposure: 0.95 },
+  },
+  visuals: "environments/warehouse_sr/visuals.json",
+};
+
+// Same room and framing as OFFICE, furnished with SimReady assets.
+const OFFICE_SR: SimEnvironment = {
+  ...OFFICE,
+  id: "office_sr",
+  name: "Office (SimReady)",
+  description: "Photoreal open-plan office: desk pods with monitors, a meeting table, filing cabinets, shelving, and a lounge.",
+  sceneFile: "environments/office_sr/scene.xml",
+  background: "#e4e1db",
+  // Below the hanging lamps (2.5-2.8m).
+  camera: {
+    orbitPosition: [3.8, 2.1, 3.0],
+    orbitTarget: [-0.4, 0.6, -0.6],
+    corners: [
+      { pos: [3.9, 2.2, 3.0], lookAt: [0, 0.7, 0] },
+      { pos: [-3.9, 2.2, 3.0], lookAt: [0, 0.7, 0] },
+      { pos: [-3.9, 2.2, -3.0], lookAt: [0, 0.7, 0] },
+      { pos: [3.9, 2.2, -3.0], lookAt: [0, 0.7, 0] },
+    ],
+  },
+  lighting: {
+    ...OFFICE.lighting,
+    rig: { ambient: 0.2, hemisphere: 0.45, key: 2.0, fill: 0.4, exposure: 1.0 },
+  },
+  visuals: "environments/office_sr/visuals.json",
+};
+
+// KITCHEN itself -- same MJCF, props, and serveCoffee workflow -- with PBR
+// materials (wood, marble, tile, steel, glass) over its flat-colored meshes;
+// SimReady has no counterpart for this furnished room. Textures are CC0, see
+// environments/kitchen_sr/CREDITS.md.
+const KITCHEN_SR: SimEnvironment = {
+  ...KITCHEN,
+  id: "kitchen_sr",
+  name: "Home — Kitchen (SimReady)",
+  description: "Photoreal version of the home kitchen: walnut cabinets, marble island, tiled backsplash, and a coffee cup to serve.",
+  lighting: {
+    ...KITCHEN.lighting,
+    rig: { ambient: 0.25, hemisphere: 0.45, key: 2.2, fill: 0.45, exposure: 1.0 },
+  },
+  visuals: "environments/kitchen_sr/visuals.json",
+};
+
+// SimReady-only (no flat-colored counterpart). Room x -7..7 / y -5..5, 5m
+// walls. The conveyor line, its feed, and the robot arm cell are scripted by
+// the visuals' `machines` (lib/mujoco/machines.ts).
+const FACTORY_SR: SimEnvironment = {
+  id: "factory_sr",
+  name: "Factory (SimReady)",
+  description: "Photoreal light-assembly floor: a running conveyor line, a robot arm cell, workbenches with tools, and storage.",
+  sceneFile: "environments/factory_sr/scene.xml",
+  background: "#c3c5c8",
+  spawn: { x: 0, y: 0 },
+  camera: {
+    orbitPosition: [5.4, 3.1, 4.6],
+    orbitTarget: [-0.5, 0.7, -1.4],
+    // Below the LED frames (3.94m), which would otherwise fill the foreground.
+    corners: [
+      { pos: [6.4, 3.3, 4.6], lookAt: [0, 0.8, 0] },
+      { pos: [-6.4, 3.3, 4.6], lookAt: [0, 0.8, 0] },
+      { pos: [-6.4, 3.3, -4.6], lookAt: [0, 0.8, 0] },
+      { pos: [6.4, 3.3, -4.6], lookAt: [0, 0.8, 0] },
+    ],
+  },
+  lighting: {
+    focus: [0, 0.6, 0],
+    shadowHalfExtent: [8, 6],
+    rig: { ambient: 0.12, hemisphere: 0.35, key: 2.4, fill: 0.35, exposure: 0.95 },
+  },
+  workflows: [],
+  visuals: "environments/factory_sr/visuals.json",
+};
+
+export const ENVIRONMENTS: SimEnvironment[] = [KITCHEN, KITCHEN_SR, OFFICE, OFFICE_SR, WAREHOUSE, WAREHOUSE_SR, FACTORY_SR];
 
 export const DEFAULT_ENVIRONMENT_ID = KITCHEN.id;
 
