@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "../../components/Button";
-import { Row, Section, STATE_LABEL } from "../../components/DebugPanels";
+import { CopyLogsButton, Row, Section, STATE_LABEL } from "../../components/DebugPanels";
 import { GlassesVideoPanel } from "../../components/GlassesVideoPanel";
 import { GloveHandView } from "../../components/GloveHandView";
 import { isLikelyGlasses, type Device } from "../../lib/ble/nordic-uart-link";
@@ -15,7 +15,7 @@ import { uploadEpisodeZip } from "../../lib/glasses/episode-upload";
 import type { SessionState } from "../../lib/glasses/glasses-session";
 import type { EpisodeEventMessage, HelloMessage, PeerMessage, StatusMessage } from "../../lib/glasses/protocol";
 import type { RawRtpPacket } from "../../lib/glasses/rtsp-client";
-import type { GloveSessionState } from "../../lib/gloves/glove-session";
+import type { GloveSession, GloveSessionState } from "../../lib/gloves/glove-session";
 import { GLOVE_STATE_LABEL } from "../../lib/gloves/glove-session";
 import type {
   HelloMessage as GloveHelloMessage,
@@ -29,13 +29,83 @@ import { colors, fonts, radii, spacing } from "../../theme";
 
 const SCAN_DURATION_MS = 15000;
 
+// One glove's own connection/live state, written once and used for both
+// sides -- they're otherwise fully independent (separate BLE connections,
+// separate Wi-Fi joins), never sharing state the way a single old "gloves"
+// section used to imply. Doesn't touch the episode recorder -- see the
+// left glove's own extra wiring below for why only one side feeds it today.
+function useGloveDebugState(glove: GloveSession, pushLog: (line: string) => void) {
+  const [state, setState] = useState<GloveSessionState>(() => glove.state);
+  const [hello, setHello] = useState<GloveHelloMessage | null>(null);
+  const [status, setStatus] = useState<GloveStatusMessage | null>(null);
+  const [packetCount, setPacketCount] = useState(0);
+
+  useEffect(() => {
+    const unsubState = glove.on("state", ({ state }) => {
+      // Deliberately doesn't clear hello/status/packetCount on any state
+      // change (e.g. leaving "streaming" on stop) -- recorded data must
+      // stay visible until it's actually been uploaded, not get zeroed
+      // out the moment recording ends or the connection blips. Nothing
+      // in this hook resets these; a fresh count only starts on a full
+      // app reload.
+      setState(state);
+    });
+    const unsubLog = glove.on("log", ({ line }) => pushLog(line));
+    const unsubHello = glove.link.on("hello", setHello);
+    const unsubStatus = glove.link.on("status", setStatus);
+    const unsubRawPacket = glove.link.on("rawPacket", () => setPacketCount((c) => c + 1));
+
+    return () => {
+      unsubState();
+      unsubLog();
+      unsubHello();
+      unsubStatus();
+      unsubRawPacket();
+    };
+  }, [glove, pushLog]);
+
+  return { state, hello, status, packetCount };
+}
+
+function GloveLiveStateRows({
+  hello,
+  status,
+  packetCount,
+}: {
+  hello: GloveHelloMessage | null;
+  status: GloveStatusMessage | null;
+  packetCount: number;
+}) {
+  return (
+    <>
+      {hello ? (
+        <>
+          <Row label="Firmware" value={hello.fw} />
+          <Row label="Wi-Fi" value={`${hello.wifi.connected} / ssid=${hello.wifi.ssid ?? "?"}`} />
+          <Row label="Reconnected" value={String(hello.reconnected)} />
+        </>
+      ) : (
+        <Text style={styles.sectionHint}>No hello yet.</Text>
+      )}
+      {status ? (
+        <>
+          <Row label="Wi-Fi RSSI" value={status.wifi.rssi != null ? `${status.wifi.rssi} dBm` : "?"} />
+          <Row label="Data sent / dropped / replayed" value={`${status.data.sent} / ${status.data.dropped} / ${status.data.replay_dropped}`} />
+        </>
+      ) : null}
+      <Row label="Packets received (data channel)" value={String(packetCount)} />
+    </>
+  );
+}
+
 export default function GlassesDebugScreen() {
   const insets = useSafeAreaInsets();
   // Shares the one app-wide GlassesSession from DeviceProvider -- don't
   // construct a second one here, it'll double-bind the TCP servers.
   const devices = useDevices();
   const session = devices.glassesSession;
-  const gloves = devices.glovesSession;
+  const leftGlove = devices.leftGloveSession;
+  const rightGlove = devices.rightGloveSession;
   const { catalog, recordUpload } = useSkills();
   const recorderRef = useRef<EpisodeRecorder | null>(null);
   const lastDurationSecRef = useRef<number | undefined>(undefined);
@@ -76,16 +146,15 @@ export default function GlassesDebugScreen() {
   const [leftPacketCount, setLeftPacketCount] = useState(0);
   const [rightPacketCount, setRightPacketCount] = useState(0);
 
-  const [gloveState, setGloveState] = useState<GloveSessionState>(() => gloves.state);
-  const [gloveHello, setGloveHello] = useState<GloveHelloMessage | null>(null);
-  const [gloveStatus, setGloveStatus] = useState<GloveStatusMessage | null>(null);
-  const [glovePacketCount, setGlovePacketCount] = useState(0);
   const [gloveDemoMode, setGloveDemoMode] = useState(false);
   const [dummyGlovePacket, setDummyGlovePacket] = useState<WireHandPacket | null>(null);
 
   const pushLog = useCallback((line: string) => {
     setLog((prev) => [`${new Date().toLocaleTimeString()}  ${line}`, ...prev].slice(0, 80));
   }, []);
+
+  const leftGloveState = useGloveDebugState(leftGlove, pushLog);
+  const rightGloveState = useGloveDebugState(rightGlove, pushLog);
 
   // Stable identity -- GlassesVideoPanel's own RTSP-connect effect re-runs
   // whenever onRawPacket's identity changes, same reason the Skill
@@ -105,8 +174,22 @@ export default function GlassesDebugScreen() {
     // DeviceProvider, since this is the one shared, app-wide session.
     const unsubState = session.on("state", ({ state }) => {
       setSessionState((prev) => {
-        // Clear stale data when leaving "recording" for any reason.
-        if (prev === "recording" && state !== "recording") {
+        // Clear stale data whenever leaving an active Wi-Fi session, not
+        // just "recording" -- this listener is always subscribed (debug
+        // screen's own Start Episode button has nothing to do with it), so
+        // if the LAST active session was actually started from the Test
+        // screen ("testing", never "recording" from this screen's point of
+        // view), the old `prev === "recording"` check never fired and
+        // hello/peerRtsp just sat there forever holding that session's RTSP
+        // URL. The next time BLE connects (or fails to, same as now) and
+        // this panel re-renders, it tries to reconnect to that dead
+        // board/hotspot -- which can genuinely finish a TCP connect against
+        // whatever's left of the old network state and then hang, which is
+        // exactly what an "RTSP OPTIONS: timed out" error with no fresh
+        // hello in between looks like.
+        const wasActive = prev === "recording" || prev === "testing" || prev === "starting_wifi";
+        const isActive = state === "recording" || state === "testing" || state === "starting_wifi";
+        if (wasActive && !isActive) {
           setHello(null);
           setStatus(null);
           setPeerRtsp(null);
@@ -120,7 +203,12 @@ export default function GlassesDebugScreen() {
       setGatewayIp(session.gatewayIp);
     });
     const unsubLog = session.on("log", ({ line }) => pushLog(line));
+    // See glasses-stream.tsx's identical comment on its own hello/peer
+    // listeners -- same stale-gatewayIp race applies here too (leftRtsp
+    // below is derived straight from `hello`, so it goes non-null at the
+    // exact same moment), just less likely to be hit by luck of timing.
     const unsubHello = session.link.on("hello", (h) => {
+      setGatewayIp(session.gatewayIp);
       setHello(h);
       recorderRef.current?.setHello(h);
     });
@@ -128,7 +216,10 @@ export default function GlassesDebugScreen() {
       setStatus(s);
       recorderRef.current?.setStatus(s);
     });
-    const unsubPeer = session.link.on("peer", (p: PeerMessage) => setPeerRtsp(p.rtsp));
+    const unsubPeer = session.link.on("peer", (p: PeerMessage) => {
+      setGatewayIp(session.gatewayIp);
+      setPeerRtsp(p.rtsp);
+    });
     const unsubEpisode = session.link.on("episodeEvent", (e: EpisodeEventMessage) => pushLog(`episode: ${e.event}`));
     const unsubDataHello = session.link.on("dataHello", (d) => recorderRef.current?.addDataHello(d));
     // Counts every data-channel line (hello/marker/frame-or-encrypted) --
@@ -153,41 +244,27 @@ export default function GlassesDebugScreen() {
     };
   }, [session, pushLog]);
 
-  // Entirely separate from the glasses effect above, on purpose -- this
-  // screen's glove wiring must never risk touching glasses' own listeners.
+  // The generic connection/live state for both gloves is handled by
+  // useGloveDebugState() above (called once per side). This is just the
+  // episode recorder's own extra wiring on top of that -- each glove feeds
+  // its own side (see episode-storage.ts), so both end up in their own
+  // file instead of one overwriting or interleaving with the other.
   useEffect(() => {
-    const unsubState = gloves.on("state", ({ state }) => {
-      setGloveState((prev) => {
-        if (prev === "streaming" && state !== "streaming") {
-          setGloveHello(null);
-          setGloveStatus(null);
-          setGlovePacketCount(0);
-        }
-        return state;
-      });
-    });
-    const unsubLog = gloves.on("log", ({ line }) => pushLog(line));
-    const unsubHello = gloves.link.on("hello", (h) => {
-      setGloveHello(h);
-      recorderRef.current?.setGloveHello(h);
-    });
-    const unsubStatus = gloves.link.on("status", setGloveStatus);
+    const unsubLeftHello = leftGlove.link.on("hello", (h) => recorderRef.current?.setGloveHello("left", h));
+    const unsubRightHello = rightGlove.link.on("hello", (h) => recorderRef.current?.setGloveHello("right", h));
     // Bytes 16-317 are encrypted (DATA_ENCRYPTION.md) -- this app has no key,
     // so unlike the old plaintext path, there's nothing to decode and show
     // live here. Store the raw frame for later server-side decrypt instead.
-    const unsubRawPacket = gloves.link.on("rawPacket", (p) => {
-      setGlovePacketCount((c) => c + 1);
-      recorderRef.current?.saveGloveFrame(p.frame);
-    });
+    const unsubLeftPacket = leftGlove.link.on("rawPacket", (p) => recorderRef.current?.saveGloveFrame("left", p.frame));
+    const unsubRightPacket = rightGlove.link.on("rawPacket", (p) => recorderRef.current?.saveGloveFrame("right", p.frame));
 
     return () => {
-      unsubState();
-      unsubLog();
-      unsubHello();
-      unsubStatus();
-      unsubRawPacket();
+      unsubLeftHello();
+      unsubRightHello();
+      unsubLeftPacket();
+      unsubRightPacket();
     };
-  }, [gloves, pushLog]);
+  }, [leftGlove, rightGlove]);
 
   // Preview-only: generates synthetic packets in the exact shape a real
   // glove sends, so the hand rig below can be demoed/tested with no
@@ -211,6 +288,15 @@ export default function GlassesDebugScreen() {
     setUploadError(null);
     setCommandBusy("start");
     setUserWantsRecording(true);
+    // A previous recording that finished but was never uploaded (hasRecording
+    // still true from last time) would otherwise just sit there, orphaned --
+    // recorderRef below gets reassigned to the new episode with nothing ever
+    // deleting the old one's directory on disk. Wipe it before starting the
+    // new one, same as pressing "Delete recording" would.
+    if (recorderRef.current) {
+      recorderRef.current.delete();
+      recorderRef.current = null;
+    }
     recorderRef.current = new EpisodeRecorder({
       episodeName,
       environment: environmentInput || "debug",
@@ -219,15 +305,15 @@ export default function GlassesDebugScreen() {
     });
     setHasRecording(false);
 
-    // Glasses and gloves start independently now -- for testing the glove
-    // data path alone, gloves no longer needs glasses connected too (and
-    // vice versa). Each gets its own try/catch so one failing, or simply
-    // not being BLE-ready, never blocks the other.
+    // Glasses and both gloves start independently now -- each gets its
+    // own try/catch so one failing, or simply not being BLE-ready, never
+    // blocks any of the others.
     const glassesReady = sessionState === "ble_ready";
-    const glovesReady = gloveState === "ble_ready";
+    const leftReady = leftGloveState.state === "ble_ready";
+    const rightReady = rightGloveState.state === "ble_ready";
 
-    if (!glassesReady && !glovesReady) {
-      setRecordingError("Neither glasses nor gloves are connected (BLE ready) -- connect at least one first.");
+    if (!glassesReady && !leftReady && !rightReady) {
+      setRecordingError("Nothing is connected (BLE ready) -- connect the glasses and/or at least one glove first.");
       setUserWantsRecording(false);
       setCommandBusy(null);
       return;
@@ -240,13 +326,18 @@ export default function GlassesDebugScreen() {
         setRecordingError(err instanceof Error ? err.message : String(err));
       }
     } else {
-      pushLog("glasses: not connected -- skipping (gloves-only start)");
+      pushLog("glasses: not connected -- skipping");
     }
     setCommandBusy(null);
 
-    if (glovesReady) {
-      gloves.startRecording(episodeName).catch((err) => {
-        pushLog(`gloves: failed to start Wi-Fi (${err instanceof Error ? err.message : String(err)})`);
+    if (leftReady) {
+      leftGlove.startRecording(episodeName).catch((err) => {
+        pushLog(`left glove: failed to start Wi-Fi (${err instanceof Error ? err.message : String(err)})`);
+      });
+    }
+    if (rightReady) {
+      rightGlove.startRecording(episodeName).catch((err) => {
+        pushLog(`right glove: failed to start Wi-Fi (${err instanceof Error ? err.message : String(err)})`);
       });
     }
   }
@@ -276,9 +367,14 @@ export default function GlassesDebugScreen() {
 
     // Independent of glasses' own stop above -- best-effort, never throws
     // into it. Not gated on glasses having been started at all.
-    if (gloveState === "streaming" || gloveState === "starting_wifi") {
-      gloves.stopRecording(episodeName).catch((err) => {
-        pushLog(`gloves: failed to stop cleanly (${err instanceof Error ? err.message : String(err)})`);
+    if (leftGloveState.state === "streaming" || leftGloveState.state === "starting_wifi") {
+      leftGlove.stopRecording(episodeName).catch((err) => {
+        pushLog(`left glove: failed to stop cleanly (${err instanceof Error ? err.message : String(err)})`);
+      });
+    }
+    if (rightGloveState.state === "streaming" || rightGloveState.state === "starting_wifi") {
+      rightGlove.stopRecording(episodeName).catch((err) => {
+        pushLog(`right glove: failed to stop cleanly (${err instanceof Error ? err.message : String(err)})`);
       });
     }
   }
@@ -312,6 +408,17 @@ export default function GlassesDebugScreen() {
     } finally {
       setUploadBusy(false);
     }
+  }
+
+  // For a finished recording the user has decided not to upload -- frees
+  // the space now instead of leaving it to the next Start press (which
+  // cleans up silently) or forever if Start never comes.
+  function onDeleteRecording() {
+    recorderRef.current?.delete();
+    recorderRef.current = null;
+    setHasRecording(false);
+    setUploadError(null);
+    pushLog("recording: deleted local data (not uploaded)");
   }
 
   async function runCommand(name: string, fn: () => Promise<unknown>) {
@@ -393,20 +500,25 @@ export default function GlassesDebugScreen() {
 
   // connectBleManually() never throws (same as glasses' own version) --
   // failures surface as a "log" line, already routed into pushLog above.
-  async function onGloveConnectBle() {
-    await gloves.connectBleManually();
+  async function onLeftGloveConnectBle() {
+    await leftGlove.connectBleManually();
   }
-
-  async function onGloveDisconnectBle() {
-    await gloves.disconnectBleManually();
+  async function onLeftGloveDisconnectBle() {
+    await leftGlove.disconnectBleManually();
+  }
+  async function onRightGloveConnectBle() {
+    await rightGlove.connectBleManually();
+  }
+  async function onRightGloveDisconnectBle() {
+    await rightGlove.disconnectBleManually();
   }
 
   const isRecording = sessionState === "recording";
-  // Either device being BLE-ready is enough to enable Start now -- gloves
-  // can be tested on its own, without glasses connected at all. Used to be
+  // Any device being BLE-ready is enough to enable Start now -- any one of
+  // glasses/left glove/right glove can be tested on its own. Used to be
   // gated on glasses alone, which left the button disabled with gloves-only
   // connected even though onStartRecording() itself already handles that.
-  const canStart = sessionState === "ble_ready" || gloveState === "ble_ready";
+  const canStart = sessionState === "ble_ready" || leftGloveState.state === "ble_ready" || rightGloveState.state === "ble_ready";
   const leftRtsp = hello?.rtsp ?? null;
 
   return (
@@ -449,24 +561,42 @@ export default function GlassesDebugScreen() {
       </Section>
 
       <Section title="Gloves connection">
-        <Row label="State" value={GLOVE_STATE_LABEL[gloveState]} />
         <Text style={styles.sectionHint}>
-          Same manual-only BLE as glasses above -- connect once before recording. &ldquo;Start recording&rdquo; below
-          brings both glasses and the gloves onto the same Wi-Fi hotspot together, if the gloves are connected here.
+          Same manual-only BLE as glasses above -- connect once before recording. Each glove is its own independent
+          connection (per PROTOCOL.md&apos;s left/right update) -- connect either or both. &ldquo;Start recording&rdquo;
+          below brings glasses and whichever gloves are connected onto the same Wi-Fi hotspot together.
         </Text>
+        <Row label="Left" value={GLOVE_STATE_LABEL[leftGloveState.state]} />
         <View style={styles.commandRow}>
           <Button
-            label={gloveState === "connecting_ble" ? "Connecting…" : "Connect BLE"}
-            loading={gloveState === "connecting_ble"}
-            disabled={gloveState === "ble_ready" || gloveState === "streaming" || gloveState === "starting_wifi"}
-            onPress={onGloveConnectBle}
+            label={leftGloveState.state === "connecting_ble" ? "Connecting…" : "Connect BLE"}
+            loading={leftGloveState.state === "connecting_ble"}
+            disabled={leftGloveState.state === "ble_ready" || leftGloveState.state === "streaming" || leftGloveState.state === "starting_wifi"}
+            onPress={onLeftGloveConnectBle}
             style={styles.commandBtn}
           />
           <Button
             label="Disconnect BLE"
             variant="secondary"
-            disabled={gloveState === "streaming" || gloveState === "starting_wifi"}
-            onPress={onGloveDisconnectBle}
+            disabled={leftGloveState.state === "streaming" || leftGloveState.state === "starting_wifi"}
+            onPress={onLeftGloveDisconnectBle}
+            style={styles.commandBtn}
+          />
+        </View>
+        <Row label="Right" value={GLOVE_STATE_LABEL[rightGloveState.state]} />
+        <View style={styles.commandRow}>
+          <Button
+            label={rightGloveState.state === "connecting_ble" ? "Connecting…" : "Connect BLE"}
+            loading={rightGloveState.state === "connecting_ble"}
+            disabled={rightGloveState.state === "ble_ready" || rightGloveState.state === "streaming" || rightGloveState.state === "starting_wifi"}
+            onPress={onRightGloveConnectBle}
+            style={styles.commandBtn}
+          />
+          <Button
+            label="Disconnect BLE"
+            variant="secondary"
+            disabled={rightGloveState.state === "streaming" || rightGloveState.state === "starting_wifi"}
+            onPress={onRightGloveDisconnectBle}
             style={styles.commandBtn}
           />
         </View>
@@ -556,6 +686,15 @@ export default function GlassesDebugScreen() {
           onPress={onUpload}
           style={{ marginTop: spacing.sm }}
         />
+        {hasRecording && !uploadBusy ? (
+          <Button
+            label="Delete recording (not uploaded)"
+            variant="danger"
+            disabled={userWantsRecording}
+            onPress={onDeleteRecording}
+            style={{ marginTop: spacing.sm }}
+          />
+        ) : null}
         {uploadError ? <Text style={styles.errorText}>{uploadError}</Text> : null}
       </Section>
 
@@ -647,25 +786,10 @@ export default function GlassesDebugScreen() {
       </Section>
 
       <Section title="Gloves live state">
-        {gloveHello ? (
-          <>
-            <Row label="Firmware" value={gloveHello.fw} />
-            <Row label="Wi-Fi" value={`${gloveHello.wifi.connected} / ssid=${gloveHello.wifi.ssid ?? "?"}`} />
-            <Row label="Reconnected" value={String(gloveHello.reconnected)} />
-          </>
-        ) : (
-          <Text style={styles.sectionHint}>No hello yet.</Text>
-        )}
-        {gloveStatus ? (
-          <>
-            <Row label="Wi-Fi RSSI" value={gloveStatus.wifi.rssi != null ? `${gloveStatus.wifi.rssi} dBm` : "?"} />
-            <Row
-              label="Data sent / dropped / replayed"
-              value={`${gloveStatus.data.sent} / ${gloveStatus.data.dropped} / ${gloveStatus.data.replay_dropped}`}
-            />
-          </>
-        ) : null}
-        <Row label="Packets received (data channel)" value={String(glovePacketCount)} />
+        <Text style={styles.sectionHint}>Left</Text>
+        <GloveLiveStateRows hello={leftGloveState.hello} status={leftGloveState.status} packetCount={leftGloveState.packetCount} />
+        <Text style={[styles.sectionHint, { marginTop: spacing.md }]}>Right</Text>
+        <GloveLiveStateRows hello={rightGloveState.hello} status={rightGloveState.status} packetCount={rightGloveState.packetCount} />
       </Section>
 
       <Section title="Gloves hand view">
@@ -681,9 +805,10 @@ export default function GlassesDebugScreen() {
           <>
             <Text style={styles.errorText}>Showing synthetic dummy data -- not from a real glove. Preview only.</Text>
             <Text style={styles.sectionHint}>
-              Only one physical glove exists today -- both hands below are driven from the same dummy stream (the
-              left is just a mirror image) so the hand design can be previewed for both sides ahead of a second
-              glove. Once real gloves connect, each will show here the same way, one real hand per glove.
+              Both hands below are driven from the same synthetic stream (the left is just a mirror image) -- this
+              is a rendering preview only, unrelated to which real glove(s) are actually connected above. On this
+              screen, recording&apos;s real glove data is encrypted end to end, so there&apos;s no live real hand to show
+              here even once both gloves are connected -- see &ldquo;Test connection&rdquo; for that.
             </Text>
             <View style={styles.handsRow}>
               <View style={styles.handsCol}>
@@ -704,7 +829,9 @@ export default function GlassesDebugScreen() {
             </Text>
             <View style={styles.glovePreviewBox}>
               <Text style={styles.glovePreviewHint}>
-                {glovePacketCount > 0 ? `${glovePacketCount} encrypted frames received -- no preview available` : "Waiting for the first frame…"}
+                {leftGloveState.packetCount + rightGloveState.packetCount > 0
+                  ? `${leftGloveState.packetCount + rightGloveState.packetCount} encrypted frames received -- no preview available`
+                  : "Waiting for the first frame…"}
               </Text>
             </View>
           </>
@@ -813,6 +940,7 @@ export default function GlassesDebugScreen() {
       </Section>
 
       <Section title="Log">
+        <CopyLogsButton lines={log} />
         {log.length === 0 ? <Text style={styles.sectionHint}>Nothing yet.</Text> : null}
         {log.map((line, i) => (
           <Text key={i} style={styles.logLine}>
