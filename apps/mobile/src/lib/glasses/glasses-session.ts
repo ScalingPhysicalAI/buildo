@@ -43,6 +43,7 @@ export type SessionState =
   | "ble_disconnected" // manually disconnected via disconnectBleManually(); auto-reconnect paused
   | "starting_wifi" // hotspot up, credentials sent, waiting for the board to join + say hello
   | "recording"
+  | "testing" // live, unsaved Test session (see startTest()) -- same Wi-Fi/hotspot shape as recording, never produces an upload
   | "stopping";
 
 type Listener<T> = (payload: T) => void;
@@ -73,6 +74,31 @@ interface SessionEvents {
 
 const WIFI_JOIN_TIMEOUT_MS = 25000; // board auto-retries for ~30s before giving up (PROTOCOL_GLASSES.md)
 
+// The glasses board's own Test session is HARD-CAPPED at 40s by its own
+// firmware (PROTOCOL.md: "the board stops by itself after 40s" -- repeating
+// `test` while one is already running doesn't extend it either). The
+// product wants a live Test screen that behaves like it runs for a full 5
+// minutes the way the glove's own Test session genuinely does -- the only
+// way to deliver that without touching firmware is to chain multiple 40s
+// windows back to back from the app side, re-arming on every `test_done`
+// until this many ms have elapsed since the user first pressed Start. The
+// Wi-Fi/hotspot/TCP command link stays up the whole time (test_done only
+// ends the VIDEO arm, not the join -- see PROTOCOL.md), so each re-arm is
+// just another `test` command on the existing connection, not a full
+// hotspot/credentials/hello cycle.
+const GLASSES_TEST_RENEW_WINDOW_MS = 5 * 60 * 1000;
+
+// Firmware before 0.10 doesn't know the `test` command at all and replies
+// with a generic "unknown command" error -- distinct from the test command
+// being understood but refused (busy/no_encryption_key), which should show
+// a different message (per the Test session spec).
+export class TestUnsupportedError extends Error {
+  constructor() {
+    super("This board's firmware doesn't support the test session yet -- update it to try this.");
+    this.name = "TestUnsupportedError";
+  }
+}
+
 export class GlassesSession extends TinyEmitter<SessionEvents> {
   // Exposed directly -- the debug screen attaches its own listeners here for
   // hello/status/frame/peer/episodeEvent, so this class doesn't need to
@@ -87,6 +113,12 @@ export class GlassesSession extends TinyEmitter<SessionEvents> {
   // connect out the hotspot's interface specifically. See rtsp-client.ts's
   // constructor comment for why that's required at all.
   private hotspotGatewayIp: string | null = null;
+
+  // Set when the user presses Start Test, to the moment the chained
+  // re-arming in handleTestDone() below should stop and actually end the
+  // session instead of starting another 40s window. null the rest of the
+  // time, including between a real episode and a later Test.
+  private testRenewDeadline: number | null = null;
 
   // Confirmed from the HW team's own device logs (2026-10-21): this board's
   // BLE connection drops the instant Wi-Fi comes up (ble=off right after
@@ -110,7 +142,7 @@ export class GlassesSession extends TinyEmitter<SessionEvents> {
       }
     });
     this.link.on("connectionStateChange", ({ connected }) => {
-      if (!connected && (this._state === "recording" || this._state === "starting_wifi")) {
+      if (!connected && (this._state === "recording" || this._state === "testing" || this._state === "starting_wifi")) {
         // This used to just log and otherwise do nothing, which left the
         // session stuck showing "Recording" forever with frozen stale data
         // if the link ever actually died mid-episode -- exactly what the
@@ -125,6 +157,52 @@ export class GlassesSession extends TinyEmitter<SessionEvents> {
         this.returnToBleReady().catch(() => undefined);
       }
     });
+    // The board's own graceful end-of-40s-Test signal -- distinct from the
+    // connectionStateChange handler above, which only fires on a genuine
+    // link loss. Without this, the session had NO reaction to test_done at
+    // all (unlike GloveSession's identical listener): `_state` just stayed
+    // "testing" forever after the board's own 40s elapsed, showing a
+    // frozen last frame with no indication anything had stopped -- exactly
+    // the "ran continuously for 5 min but the stream was stuck" report.
+    this.link.on("episodeEvent", (e) => {
+      if (e.reason === "test_done" && this._state === "testing") {
+        this.handleTestDone();
+      }
+    });
+  }
+
+  private handleTestDone() {
+    const deadline = this.testRenewDeadline;
+    if (deadline !== null && Date.now() < deadline) {
+      this.emit("log", { line: "session: test window ended -- re-arming for another ~40s (5-minute target not reached yet)" });
+      this.renewTest(deadline);
+      return;
+    }
+    this.emit("log", { line: "session: test fully ended -- back to normal" });
+    this.testRenewDeadline = null;
+    this.returnToBleReady().catch(() => undefined);
+  }
+
+  // Just another `test` command on the already-live connection -- see
+  // GLASSES_TEST_RENEW_WINDOW_MS's comment for why no hotspot/credentials/
+  // hello step belongs here. Mirrors startTest()'s own ack-retry timing
+  // (camera warm-up can take ~5s) but isn't abortable the way startTest()
+  // is -- stopTest() clears testRenewDeadline first, so a re-arm that's
+  // already in flight when Cancel is pressed just won't schedule another
+  // one on top of stopTest()'s own cleanup.
+  private async renewTest(deadline: number) {
+    let ack = await this.link.sendCommand({ cmd: "test" }, 10000);
+    if (!ack) ack = await this.link.sendCommand({ cmd: "test" }, 15000);
+    if (this.testRenewDeadline !== deadline) return; // stopTest()/a new session took over meanwhile
+    if (!ack?.ok) {
+      this.emit("log", {
+        line: `session: test re-arm failed (${ack ? ack.error ?? "unknown reason" : "no ack from the board"}) -- ending the test`,
+      });
+      this.testRenewDeadline = null;
+      await this.returnToBleReady();
+      return;
+    }
+    this.currentEpisode = (ack.episode as { name?: string } | undefined)?.name ?? "test";
   }
 
   get state(): SessionState {
@@ -192,6 +270,21 @@ export class GlassesSession extends TinyEmitter<SessionEvents> {
     this.setState("ble_disconnected");
   }
 
+  // Last-resort recovery for a connect that keeps timing out even though
+  // the board shows up in a scan (the classic stuck-Android-BLE-stack
+  // failure -- see NordicUartLink.resetSharedBleStack's own comment).
+  // Refuses outside "ble_disconnected"/"idle": the native BLE client this
+  // tears down and recreates is shared with both gloves, so this must
+  // never run while glasses (or, from the caller's side, a glove) might
+  // actually be connected.
+  async resetBleManually(): Promise<void> {
+    if (this._state !== "ble_disconnected" && this._state !== "idle") {
+      throw new Error(`Can't reset Bluetooth from state "${this._state}".`);
+    }
+    this.emit("log", { line: "session: resetting Bluetooth…" });
+    await this.link.resetBle();
+  }
+
   // -- The actual recording flow: BLE-idle -> Wi-Fi -> episode -> BLE-idle --
 
   // Startup (hotspot -> BLE creds -> wait for hello -> video/sync/start) can
@@ -216,7 +309,7 @@ export class GlassesSession extends TinyEmitter<SessionEvents> {
       promise,
       abort: () => {
         signal.aborted = true;
-        reject(new Error("recording start was cancelled"));
+        reject(new Error("cancelled")); // shared by startRecording() and startTest() -- deliberately generic
       },
     };
     this.pendingAbort = signal;
@@ -317,6 +410,93 @@ export class GlassesSession extends TinyEmitter<SessionEvents> {
     }
   }
 
+  // -- Test session: live, unsaved sanity check (Test session spec) -------
+  //
+  // Same Wi-Fi/hotspot shape as startRecording() (hotspot -> BLE creds ->
+  // wait for hello) but sends `test` instead of the video/sync/start
+  // sequence, and never produces a recording to upload. hello/peer still
+  // arrive as the normal "hello"/"peer" events (same ones startRecording
+  // callers already use) -- the caller renders leftRtsp/rightRtsp into its
+  // own video components as soon as those land, same as it already does
+  // for a real recording; this method only owns the command-channel side.
+  async startTest(): Promise<{ seconds: number; warnings: string[] }> {
+    if (this._state !== "ble_ready") {
+      throw new Error(`Can't start a test from state "${this._state}" -- wait for "ble_ready" first.`);
+    }
+    const abort = this.beginAbortable();
+    this.setState("starting_wifi");
+    activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => undefined);
+    try {
+      const reservation = await this.raceAbort(this.link.startHotspot(), abort);
+      this.hotspotGatewayIp = reservation.gatewayIp;
+      await this.raceAbort(this.link.setWifiCredentials(reservation.ssid, reservation.password), abort);
+      await this.raceAbort(this.waitForHello(WIFI_JOIN_TIMEOUT_MS), abort);
+
+      // A beat for the caller's own hello/peer listeners to open the RTSP
+      // streams (Test session spec: "open video first") before `test`
+      // actually arms the cameras -- not a hard sync point (the caller owns
+      // those sockets, not this session), just enough slack that RTSP SETUP
+      // is normally well underway by the time the board starts sending
+      // test frames, which itself takes ~5s of camera warm-up regardless.
+      await sleep(1500);
+
+      // Ack can take ~5s (camera warm-up); retry once if nothing within
+      // 10s -- a repeat doesn't restart the board's own clock.
+      let ack = await this.raceAbort(this.link.sendCommand({ cmd: "test" }, 10000), abort);
+      if (!ack) {
+        this.emit("log", { line: "session: test ack took >10s -- retrying once (won't restart the board's own timer)" });
+        ack = await this.raceAbort(this.link.sendCommand({ cmd: "test" }, 15000), abort);
+      }
+      if (!ack?.ok) {
+        if (!ack) throw new Error("test: no ack from the board");
+        if (/unknown/i.test(ack.error ?? "")) throw new TestUnsupportedError();
+        throw new Error(`test rejected: ${ack.error ?? "unknown reason"}`);
+      }
+      this.currentEpisode = (ack.episode as { name?: string } | undefined)?.name ?? "test";
+      this.testRenewDeadline = Date.now() + GLASSES_TEST_RENEW_WINDOW_MS;
+      this.setState("testing");
+      // The board's own ack says 40 (ack.seconds) -- true for a single
+      // window, but misleading now that handleTestDone()/renewTest() chain
+      // windows together behind the caller's back. Report the real target
+      // this session is actually good for, not the firmware's own
+      // per-window number, so a shared countdown (Test screen: whichever
+      // device's startTest() resolves first sets it) shows ~5 minutes
+      // instead of going stale at 0 after the first 40s while still
+      // actually streaming.
+      return { seconds: GLASSES_TEST_RENEW_WINDOW_MS / 1000, warnings: ack.warnings ?? [] };
+    } catch (err) {
+      if (abort.aborted) {
+        this.link.stopHotspot().catch(() => undefined);
+        throw err;
+      }
+      this.emit("log", {
+        line: `session: startTest failed (${err instanceof Error ? err.message : String(err)}) -- stopping hotspot, back to BLE`,
+      });
+      await this.returnToBleReady();
+      throw err;
+    } finally {
+      if (this.pendingAbort === abort) this.pendingAbort = null;
+    }
+  }
+
+  // Cancel button / screen-leave path (Test session spec step 6): same
+  // cleanup shape as stopRecording(), but `stop` carries no episode name
+  // (the spec's own cancel example is bare {"cmd":"stop"}) and this never
+  // runs from "recording", only "testing".
+  async stopTest(): Promise<void> {
+    if (this._state !== "testing" && this._state !== "starting_wifi") return;
+    // Clears it BEFORE anything async below -- an in-flight renewTest()
+    // checks this exact field before acting on its own ack, so this is
+    // what stops a re-arm that was already on the wire from reviving the
+    // session right after this function just finished ending it.
+    this.testRenewDeadline = null;
+    this.pendingAbort?.abort();
+    this.setState("stopping");
+    this.emit("log", { line: "session: stop (test)" });
+    await this.link.sendCommand({ cmd: "stop" }, 5000);
+    await this.returnToBleReady();
+  }
+
   async stopRecording(episodeName: string): Promise<void> {
     if (this._state === "idle" || this._state === "connecting_ble" || this._state === "ble_ready" || this._state === "stopping") {
       return; // nothing in flight to stop
@@ -360,16 +540,41 @@ export class GlassesSession extends TinyEmitter<SessionEvents> {
   private async returnToBleReady(): Promise<void> {
     this.currentEpisode = null;
     this.hotspotGatewayIp = null;
+    this.testRenewDeadline = null;
     deactivateKeepAwake(KEEP_AWAKE_TAG);
 
-    if (this.link.isConnected) {
+    // Gated on hasCommandSocket, not isConnected -- see that getter's own
+    // comment. The underlying write still goes through sendCommand()'s own
+    // "no socket" check either way, so this only changes whether we bother
+    // trying at all.
+    if (this.link.hasCommandSocket) {
       // A deliberate 1s gap after stop's ack, not sent back-to-back --
       // forget_wifi is refused while the board still considers itself
       // "recording", and an ack alone doesn't guarantee its internal state
       // has fully settled back to idle yet.
       await sleep(1000);
       this.emit("log", { line: "session: forget_wifi" });
-      await this.link.sendCommand({ cmd: "forget_wifi" }, 3000);
+      const ack = await this.link.sendCommand({ cmd: "forget_wifi" }, 3000);
+      if (!ack?.ok) {
+        this.emit("log", {
+          line: `session: forget_wifi ${ack ? `rejected (${ack.error ?? "unknown reason"})` : "got no ack"} -- dropping the hotspot anyway`,
+        });
+      }
+    } else if (this.link.isBleConnected) {
+      // The Wi-Fi/TCP join never came up at all (e.g. it timed out) -- no
+      // command socket to send forget_wifi over, but BLE is still
+      // connected, so use that instead (see GlassesLink.forgetWifiBle's
+      // own comment). Without this, the hotspot gets released below while
+      // the board still holds the credentials it was just given and keeps
+      // retrying them in the background indefinitely.
+      this.emit("log", { line: "session: forget_wifi (over BLE -- Wi-Fi/TCP never came up)" });
+      try {
+        await this.link.forgetWifiBle();
+      } catch (err) {
+        this.emit("log", {
+          line: `session: forget_wifi over BLE failed (${err instanceof Error ? err.message : String(err)}) -- dropping the hotspot anyway`,
+        });
+      }
     }
     await this.link.stopHotspot().catch(() => undefined);
 

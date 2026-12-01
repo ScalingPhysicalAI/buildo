@@ -19,9 +19,23 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 
 import { GloveLink } from "./glove-link";
 import { DeviceNotFoundError, type Device } from "../ble/nordic-uart-link";
-import type { AckMessage, GloveCommand } from "./protocol";
+import type { AckMessage, GloveCommand, GloveSide } from "./protocol";
 
-const KEEP_AWAKE_TAG = "gloves-wifi-session";
+// Per-side, NOT a single shared literal -- expo-keep-awake tracks active
+// tags as a set, and activate/deactivate calls for the SAME tag string
+// collapse together regardless of which caller made them. A single shared
+// "gloves-wifi-session" tag meant the left and right GloveSession instances
+// (two independent lifetimes, each with its own activate/deactivate calls
+// below) were silently sharing one lock: whichever side's session ended or
+// failed FIRST called deactivateKeepAwake() for that exact string, which
+// released it globally -- including out from under the OTHER side's still-
+// live, still-streaming session, letting the phone sleep and (per this
+// file's own and GlassesSession's identical comment on why this lock
+// exists at all) take the Wi-Fi hotspot down with it. Keyed by side so
+// each glove's lock is genuinely its own.
+function keepAwakeTag(side: GloveSide): string {
+  return `gloves-wifi-session-${side}`;
+}
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -34,6 +48,7 @@ export type GloveSessionState =
   | "ble_disconnected"
   | "starting_wifi"
   | "streaming"
+  | "testing" // live, unsaved Test session (see startTest()) -- plain 302-byte frames instead of encrypted 318
   | "stopping";
 
 export const GLOVE_STATE_LABEL: Record<GloveSessionState, string> = {
@@ -43,6 +58,7 @@ export const GLOVE_STATE_LABEL: Record<GloveSessionState, string> = {
   ble_disconnected: "Disconnected (manual) -- press Connect BLE",
   starting_wifi: "Starting Wi-Fi…",
   streaming: "Streaming (Wi-Fi active)",
+  testing: "Test session (live, unsaved)",
   stopping: "Stopping…",
 };
 
@@ -76,7 +92,8 @@ interface SessionEvents {
 const WIFI_JOIN_TIMEOUT_MS = 25000;
 
 export class GloveSession extends TinyEmitter<SessionEvents> {
-  readonly link = new GloveLink();
+  readonly side: GloveSide;
+  readonly link: GloveLink;
 
   private _state: GloveSessionState = "idle";
   private destroyed = false;
@@ -84,19 +101,33 @@ export class GloveSession extends TinyEmitter<SessionEvents> {
 
   private pendingAbort: { aborted: boolean; promise: Promise<never>; abort: () => void } | null = null;
 
-  constructor() {
+  constructor(side: GloveSide) {
     super();
+    this.side = side;
+    this.link = new GloveLink(side);
     this.link.on("log", ({ line }) => this.emit("log", { line }));
     this.link.on("bleDisconnected", () => {
       this.emit("log", { line: "glove session: BLE disconnected" });
-      if (this._state !== "streaming" && this._state !== "starting_wifi" && this._state !== "stopping") {
+      if (this._state !== "streaming" && this._state !== "testing" && this._state !== "starting_wifi" && this._state !== "stopping") {
         this.setState("ble_disconnected");
       }
     });
     this.link.on("connectionStateChange", ({ connected }) => {
-      if (!connected && (this._state === "streaming" || this._state === "starting_wifi")) {
+      if (!connected && (this._state === "streaming" || this._state === "testing" || this._state === "starting_wifi")) {
         this.emit("log", { line: "glove session: Wi-Fi/TCP link dropped unexpectedly -- cleaning up" });
         this.pendingAbort?.abort();
+        this.returnToBleReady().catch(() => undefined);
+      }
+    });
+    // The link itself already self-corrects testActive (the frame-size
+    // flag) on test_done -- this is the session-level state machine's own
+    // matching reaction, so "testing" doesn't just sit there forever once
+    // the board ends the test on its own (the normal, 40s-timeout case,
+    // as opposed to the user pressing Cancel, which goes through
+    // stopTest() instead and never needs this).
+    this.link.on("episodeEvent", (e) => {
+      if (e.reason === "test_done" && this._state === "testing") {
+        this.emit("log", { line: "glove session: test_done -- back to normal" });
         this.returnToBleReady().catch(() => undefined);
       }
     });
@@ -147,6 +178,16 @@ export class GloveSession extends TinyEmitter<SessionEvents> {
     this.setState("ble_disconnected");
   }
 
+  // See GlassesSession.resetBleManually's identical comment -- same shared
+  // native BLE client, same recovery, same guard.
+  async resetBleManually(): Promise<void> {
+    if (this._state !== "ble_disconnected" && this._state !== "idle") {
+      throw new Error(`Can't reset Bluetooth from state "${this._state}".`);
+    }
+    this.emit("log", { line: "glove session: resetting Bluetooth…" });
+    await this.link.resetBle();
+  }
+
   private beginAbortable(): { aborted: boolean; promise: Promise<never>; abort: () => void } {
     let reject!: (err: Error) => void;
     const promise = new Promise<never>((_, rej) => {
@@ -180,16 +221,38 @@ export class GloveSession extends TinyEmitter<SessionEvents> {
     }
     const abort = this.beginAbortable();
     this.setState("starting_wifi");
-    activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => undefined);
+    activateKeepAwakeAsync(keepAwakeTag(this.side)).catch(() => undefined);
     try {
       const reservation = await this.raceAbort(this.link.startHotspot(), abort);
-      // No app_ip: the phone is the gateway, and PROTOCOL_GLOVES_UPDATED.md
-      // says to skip this entirely in that case -- the glove auto-targets
-      // the Wi-Fi gateway on its own (same reasoning as glasses' own
-      // startRecording()).
+      // Explicitly clear any app_ip override before every join, rather than
+      // assuming "no override was ever set" (PROTOCOL_GLOVES_UPDATED.md
+      // §5: an explicit override is sticky -- it survives a reboot and is
+      // NOT cleared by sending `wifi` alone, unlike glasses, where every
+      // `wifi` command replaces the app IP for you). A glove that was ever
+      // bench-tested with a real app_ip (e.g. via the laptop dashboard tool,
+      // which always clears it first for exactly this reason) keeps
+      // targeting that stale address forever otherwise: it joins this
+      // phone's hotspot fine, but its hello/data go to the old receiver,
+      // which from the app's side looks identical to "glove never said
+      // hello" -- the real bug behind that symptom.
+      await this.raceAbort(this.link.setAppIp(null), abort);
       await this.raceAbort(this.link.setWifiCredentials(reservation.ssid, reservation.password), abort);
       await this.raceAbort(this.waitForHello(WIFI_JOIN_TIMEOUT_MS), abort);
-      const ack = await this.raceAbort(this.link.sendCommand({ cmd: "start", episode: episodeName }), abort);
+      let ack = await this.raceAbort(this.link.sendCommand({ cmd: "start", episode: episodeName }), abort);
+      if (ack && !ack.ok && ack.error === "busy") {
+        // Same recovery as startTest() below -- PROTOCOL.md §3.5: "start"
+        // while a DIFFERENT episode is already active fails "busy" and
+        // names which one, left over from a previous session whose own
+        // `stop` never landed. Stop that specific episode (stop is refused
+        // as "bad_episode" if the name doesn't match what's actually
+        // running, so a bare stop isn't safe here the way it is for a
+        // test) and retry once, rather than surfacing "busy" as something
+        // the user has no way to act on.
+        const stuckEpisode = typeof ack.episode === "string" ? ack.episode : undefined;
+        this.emit("log", { line: `glove session: start rejected (busy${stuckEpisode ? `, stuck on "${stuckEpisode}"` : ""}) -- stopping it and retrying once` });
+        await this.raceAbort(this.link.sendCommand({ cmd: "stop", episode: stuckEpisode }, 5000), abort);
+        ack = await this.raceAbort(this.link.sendCommand({ cmd: "start", episode: episodeName }), abort);
+      }
       if (!ack?.ok) {
         if (ack) throw new Error(`start rejected: ${ack.error ?? "unknown reason"}`);
         throw new Error("start: no ack from the glove");
@@ -222,6 +285,77 @@ export class GloveSession extends TinyEmitter<SessionEvents> {
     await this.returnToBleReady();
   }
 
+  // -- Test session: live, unsaved sanity check -- same Wi-Fi/hotspot shape
+  // as startRecording() but sends `test` instead of `start`, and switches
+  // the data channel to plain (unencrypted) 302-byte frames for its
+  // duration -- see GloveLink.setTestActive()'s own comment.
+  async startTest(): Promise<{ seconds: number }> {
+    if (this._state !== "ble_ready") {
+      throw new Error(`Can't start a test from state "${this._state}" -- wait for "ble_ready" first.`);
+    }
+    const abort = this.beginAbortable();
+    this.setState("starting_wifi");
+    activateKeepAwakeAsync(keepAwakeTag(this.side)).catch(() => undefined);
+    try {
+      const reservation = await this.raceAbort(this.link.startHotspot(), abort);
+      // See startRecording()'s identical call for why this always runs.
+      await this.raceAbort(this.link.setAppIp(null), abort);
+      await this.raceAbort(this.link.setWifiCredentials(reservation.ssid, reservation.password), abort);
+      await this.raceAbort(this.waitForHello(WIFI_JOIN_TIMEOUT_MS), abort);
+      let ack = await this.raceAbort(this.link.sendCommand({ cmd: "test" }), abort);
+      if (ack && !ack.ok && ack.error === "busy") {
+        // PROTOCOL.md (gloves) §3.6.5: "test" is refused "busy" whenever
+        // the board still considers a real episode (`start`) active --
+        // which happens whenever a PREVIOUS session's own `stop` never
+        // landed (e.g. a mid-episode disconnect, same as the "no ack
+        // within Nms -- dropping the hotspot anyway" lines already logged
+        // elsewhere in this file). The doc's own remedy is "stop it
+        // first": `stop` is documented idempotent/safe to send even when
+        // nothing (or something else) is running, so there's no real risk
+        // in always trying it here and retrying once rather than just
+        // giving up and surfacing "busy" as if it meant something the user
+        // can act on.
+        this.emit("log", { line: "glove session: test rejected (busy) -- sending stop and retrying once" });
+        await this.raceAbort(this.link.sendCommand({ cmd: "stop" }, 5000), abort);
+        ack = await this.raceAbort(this.link.sendCommand({ cmd: "test" }), abort);
+      }
+      if (!ack?.ok) {
+        if (ack) throw new Error(`test rejected: ${ack.error ?? "unknown reason"}`);
+        throw new Error("test: no ack from the glove");
+      }
+      this.currentEpisode = (ack.episode as { name?: string } | undefined)?.name ?? "glove_test";
+      this.link.setTestActive(true);
+      this.setState("testing");
+      return { seconds: ack.seconds ?? 40 };
+    } catch (err) {
+      if (abort.aborted) {
+        this.link.stopHotspot().catch(() => undefined);
+        return { seconds: 0 };
+      }
+      this.emit("log", {
+        line: `glove session: starting test failed (${err instanceof Error ? err.message : String(err)}) -- releasing hotspot, back to BLE`,
+      });
+      await this.returnToBleReady();
+      throw err;
+    } finally {
+      if (this.pendingAbort === abort) this.pendingAbort = null;
+    }
+  }
+
+  // Cancel button / screen-leave path -- bare {"cmd":"stop"}, no episode
+  // name, same as glasses' own stopTest(). The link's own test_done
+  // handling won't fire here (there's no such push on an app-initiated
+  // stop), so this -- not the episodeEvent listener above -- is what ends
+  // test mode in this path.
+  async stopTest(): Promise<void> {
+    if (this._state !== "testing" && this._state !== "starting_wifi") return;
+    this.pendingAbort?.abort();
+    this.setState("stopping");
+    this.emit("log", { line: "glove session: stop (test)" });
+    await this.link.sendCommand({ cmd: "stop" }, 5000);
+    await this.returnToBleReady();
+  }
+
   // Sends `forget_wifi` so the glove gets a real, acked handoff back to BLE
   // advertising, same as glasses -- not just silently killing the AP and
   // waiting an unspecified amount of time for the glove to notice on its
@@ -232,7 +366,8 @@ export class GloveSession extends TinyEmitter<SessionEvents> {
   // insurance given the two protocols otherwise behave identically here.
   private async returnToBleReady(): Promise<void> {
     this.currentEpisode = null;
-    deactivateKeepAwake(KEEP_AWAKE_TAG);
+    this.link.setTestActive(false); // belt-and-suspenders -- the link already self-corrects this on test_done
+    deactivateKeepAwake(keepAwakeTag(this.side));
 
     // Gated on hasCommandSocket, not isConnected: isConnected is a 6s
     // heartbeat heuristic that can already read false (no status/hello
@@ -307,10 +442,10 @@ export class GloveSession extends TinyEmitter<SessionEvents> {
   // it (which looks identical to a crash from the glove's point of view).
   destroy() {
     this.destroyed = true;
-    deactivateKeepAwake(KEEP_AWAKE_TAG);
+    deactivateKeepAwake(keepAwakeTag(this.side));
     this.pendingAbort?.abort();
 
-    const wasActive = this._state === "streaming" || this._state === "starting_wifi";
+    const wasActive = this._state === "streaming" || this._state === "testing" || this._state === "starting_wifi";
     if (wasActive && this.currentEpisode) {
       const episode = this.currentEpisode;
       this.emit("log", { line: `glove session: destroy() while active -- sending stop(${episode}) + forget_wifi before tearing down` });
