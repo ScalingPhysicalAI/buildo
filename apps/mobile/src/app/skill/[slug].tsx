@@ -17,7 +17,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "../../components/Button";
-import { Row, Section, STATE_LABEL } from "../../components/DebugPanels";
+import { CopyLogsButton, Row, Section, STATE_LABEL } from "../../components/DebugPanels";
 import { GlassesVideoPanel } from "../../components/GlassesVideoPanel";
 import { Alert } from "../../lib/alert";
 import { useDevices } from "../../lib/device-context";
@@ -27,6 +27,7 @@ import { uploadEpisodeZip } from "../../lib/glasses/episode-upload";
 import type { SessionState } from "../../lib/glasses/glasses-session";
 import type { HelloMessage, PeerMessage, StatusMessage } from "../../lib/glasses/protocol";
 import type { RawRtpPacket } from "../../lib/glasses/rtsp-client";
+import type { GloveSessionState } from "../../lib/gloves/glove-session";
 import { getDisplayStatus } from "../../lib/skill-status";
 import { useSkills } from "../../lib/skills-context";
 import { colors, fonts, radii, spacing } from "../../theme";
@@ -56,12 +57,13 @@ const CONNECTING_LABEL: Record<SessionState, string> = {
   ble_disconnected: "Bluetooth disconnected",
   starting_wifi: "Starting Wi-Fi + glasses camera…",
   recording: "Streaming",
+  testing: "Test session",
   stopping: "Stopping…",
 };
 
 // Paid skills must record at least this long before Stop is allowed.
 // TEMP: shortened from the real 2 minutes (120s) for testing.
-const MIN_PAID_RECORDING_SECONDS = 10;
+const MIN_RECORDING_SECONDS = 10;
 
 export default function SkillDetailScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
@@ -82,6 +84,8 @@ export default function SkillDetailScreen() {
   const [status, setStatus] = useState<StatusMessage | null>(null);
   const [peerRtsp, setPeerRtsp] = useState<string | null>(null);
   const [logs, setLogs] = useState<string[]>([]);
+  const [leftGloveState, setLeftGloveState] = useState<GloveSessionState>(devices.leftGloveSession.state);
+  const [rightGloveState, setRightGloveState] = useState<GloveSessionState>(devices.rightGloveSession.state);
 
   const pushLog = useCallback((line: string) => {
     setLogs((prev) => [`${new Date().toLocaleTimeString()}  ${line}`, ...prev].slice(0, 40));
@@ -127,7 +131,38 @@ export default function SkillDetailScreen() {
     };
   }, [phase, devices.glassesSession, pushLog]);
 
+  // Each glove is its own independent connection -- feeds the recorder
+  // under its own side (see episode-storage.ts) so left and right end up
+  // in their own files, never interleaved or dropped on the floor the way
+  // this screen used to (it recorded glasses only, despite its own copy
+  // below claiming "glasses + gloves").
+  useEffect(() => {
+    if (phase !== "recording") return;
+    const left = devices.leftGloveSession;
+    const right = devices.rightGloveSession;
+    const unsubLeftState = left.on("state", ({ state }) => setLeftGloveState(state));
+    const unsubRightState = right.on("state", ({ state }) => setRightGloveState(state));
+    const unsubLeftLog = left.on("log", ({ line }) => pushLog(`left glove: ${line}`));
+    const unsubRightLog = right.on("log", ({ line }) => pushLog(`right glove: ${line}`));
+    const unsubLeftHello = left.link.on("hello", (h) => recorderRef.current?.setGloveHello("left", h));
+    const unsubRightHello = right.link.on("hello", (h) => recorderRef.current?.setGloveHello("right", h));
+    const unsubLeftPacket = left.link.on("rawPacket", (p) => recorderRef.current?.saveGloveFrame("left", p.frame));
+    const unsubRightPacket = right.link.on("rawPacket", (p) => recorderRef.current?.saveGloveFrame("right", p.frame));
+    return () => {
+      unsubLeftState();
+      unsubRightState();
+      unsubLeftLog();
+      unsubRightLog();
+      unsubLeftHello();
+      unsubRightHello();
+      unsubLeftPacket();
+      unsubRightPacket();
+    };
+  }, [phase, devices.leftGloveSession, devices.rightGloveSession, pushLog]);
+
   const isLive = sessionState === "recording";
+  const leftGloveLive = leftGloveState === "streaming";
+  const rightGloveLive = rightGloveState === "streaming";
 
   useEffect(() => {
     if (!isLive) return;
@@ -154,7 +189,7 @@ export default function SkillDetailScreen() {
   if (!entry) return <Redirect href="/(app)/train" />;
 
   const displayStatus = getDisplayStatus(entry.collection);
-  const minRecordingSeconds = entry.reward > 0 ? MIN_PAID_RECORDING_SECONDS : 0;
+  const minRecordingSeconds = MIN_RECORDING_SECONDS;
   const canStop = elapsed >= minRecordingSeconds;
 
   async function handleStartRecording() {
@@ -185,6 +220,20 @@ export default function SkillDetailScreen() {
     } catch (err) {
       setPhase("instructions");
       Alert.alert("Couldn't start recording", err instanceof Error ? err.message : "Check your glasses and try again.");
+      return;
+    }
+    // Each glove starts independently of glasses and of each other -- one
+    // being unready or failing to start must never block the others, same
+    // reasoning as glasses-debug.tsx's own onStartRecording().
+    if (devices.leftGloveSession.state === "ble_ready") {
+      devices.leftGloveSession.startRecording(episodeName).catch((err) => {
+        pushLog(`left glove: failed to start Wi-Fi (${err instanceof Error ? err.message : String(err)})`);
+      });
+    }
+    if (devices.rightGloveSession.state === "ble_ready") {
+      devices.rightGloveSession.startRecording(episodeName).catch((err) => {
+        pushLog(`right glove: failed to start Wi-Fi (${err instanceof Error ? err.message : String(err)})`);
+      });
     }
   }
 
@@ -193,6 +242,12 @@ export default function SkillDetailScreen() {
     const episodeName = episodeRef.current;
     if (episodeName) {
       devices.glassesSession.stopRecording(episodeName).catch(() => undefined);
+      if (leftGloveState === "streaming" || leftGloveState === "starting_wifi") {
+        devices.leftGloveSession.stopRecording(episodeName).catch(() => undefined);
+      }
+      if (rightGloveState === "streaming" || rightGloveState === "starting_wifi") {
+        devices.rightGloveSession.stopRecording(episodeName).catch(() => undefined);
+      }
     }
     recorderRef.current?.finish();
     setPhase("review");
@@ -248,9 +303,9 @@ export default function SkillDetailScreen() {
               </Text>
             </View>
             <View style={styles.liveBadge}>
-              <Hand size={14} color={isLive ? colors.recording : colors.textMuted} />
-              <Text style={[styles.liveBadgeText, !isLive && styles.liveBadgeTextPaused]}>
-                {isLive ? "Streaming" : "Connecting…"}
+              <Hand size={14} color={leftGloveLive || rightGloveLive ? colors.recording : colors.textMuted} />
+              <Text style={[styles.liveBadgeText, !(leftGloveLive || rightGloveLive) && styles.liveBadgeTextPaused]}>
+                {leftGloveLive && rightGloveLive ? "Streaming (L+R)" : leftGloveLive ? "Streaming (L)" : rightGloveLive ? "Streaming (R)" : "Connecting…"}
               </Text>
             </View>
           </View>
@@ -307,7 +362,7 @@ export default function SkillDetailScreen() {
           </View>
           <Text style={styles.cameraHint}>
             {!canStop
-              ? `Keep recording — ${minRecordingSeconds - elapsed}s more for the reward to count`
+              ? `Keep recording — ${minRecordingSeconds - elapsed}s more`
               : "Tap stop when you're done"}
           </Text>
         </View>
@@ -315,6 +370,7 @@ export default function SkillDetailScreen() {
         <View style={styles.debugMirror}>
           {logs.length > 0 ? (
             <View style={styles.logPanel}>
+              <CopyLogsButton lines={logs} />
               <ScrollView contentContainerStyle={{ gap: 2 }}>
                 {logs.map((line, i) => (
                   <Text key={i} style={styles.logLine}>
