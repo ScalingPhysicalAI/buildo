@@ -78,6 +78,16 @@ export class RtspJpegClient {
   private keepaliveTimer: ReturnType<typeof setInterval> | null = null;
   private stopped = false;
 
+  // From the SETUP response's own Transport header -- the board tags every
+  // RTP packet's ssrc (bytes 8-11) as either this value (the normal,
+  // encrypted stream) or this value XORed with 1 (an unencrypted Test
+  // session packet, Test session spec's "Routing video by SSRC"). null
+  // means the Transport header had no ssrc param at all (older firmware,
+  // predates the test command) -- handleRtpPacket then has nothing to
+  // route by and treats every packet as the normal stream, exactly as
+  // before this existed.
+  private setupSsrc: number | null = null;
+
   // Reassembly state for the frame currently in progress. Fragments are
   // keyed by their RFC 2435 `fragmentOffset`, not pushed in arrival order --
   // UDP can reorder or drop packets, and silently concatenating whatever
@@ -169,7 +179,15 @@ export class RtspJpegClient {
     });
     this.tcp.setEncoding("utf8");
     this.tcp.on("data", (data) => this.handleTcpData(typeof data === "string" ? data : data.toString("utf8")));
-    this.tcp.on("error", (err) => this.onLog(`RTSP: TCP error: ${err.message}`));
+    // react-native-tcp-socket forwards the native error AS-IS (its own
+    // Socket.js: `this.emit('error', evt.error)`) -- often a plain string
+    // from the Android side, not an Error instance, so `err.message` here
+    // silently evaluated to undefined and this log line was useless for
+    // diagnosing exactly the kind of bind failure it most needed to show
+    // (confirmed: a device log read "RTSP: TCP error: undefined" for a
+    // failure the UI's own catch, using this same safe pattern, correctly
+    // displayed as "bind failed: EADDRNOTAVAIL ...").
+    this.tcp.on("error", (err) => this.onLog(`RTSP: TCP error: ${err instanceof Error ? err.message : String(err)}`));
 
     await this.waitForConnect();
     await this.request("OPTIONS", this.url);
@@ -181,7 +199,12 @@ export class RtspJpegClient {
     const sessionHeader = setupResponse.headers.session;
     this.session = sessionHeader ? sessionHeader.split(";")[0].trim() : null;
     if (!this.session) throw new Error("RTSP SETUP didn't return a Session header");
-    this.onLog(`RTSP: session ${this.session}, transport: ${setupResponse.headers.transport ?? "?"}`);
+    const ssrcMatch = /ssrc=([0-9a-fA-F]+)/.exec(setupResponse.headers.transport ?? "");
+    this.setupSsrc = ssrcMatch ? Number.parseInt(ssrcMatch[1], 16) : null;
+    this.onLog(
+      `RTSP: session ${this.session}, transport: ${setupResponse.headers.transport ?? "?"}` +
+        (this.setupSsrc != null ? ` (ssrc=${this.setupSsrc.toString(16)})` : "")
+    );
 
     const playResponse = await this.request("PLAY", this.url, { Session: this.session });
     // New SRTP keys get derived from this per PLAY (test_enc.py: "each PLAY
@@ -263,7 +286,19 @@ export class RtspJpegClient {
       this.cseq += 1;
       const seq = this.cseq;
       const lines = [`${method} ${url} RTSP/1.0`, `CSeq: ${seq}`, ...Object.entries(headers).map(([k, v]) => `${k}: ${v}`), "", ""];
-      const timer = setTimeout(() => reject(new Error(`RTSP ${method}: timed out`)), 5000);
+      // 5s was too tight specifically for OPTIONS, the very first request on
+      // a fresh connection: the Test screen opens TWO of these at once (left
+      // master + right slave), both negotiating RTSP and warming up cameras
+      // over the same 2.4GHz hotspot at the same time, and the second one's
+      // first response can genuinely land a couple seconds later than that
+      // under real contention -- confirmed from a device log showing the
+      // stream itself arriving fine moments after an "RTSP OPTIONS: timed
+      // out" on the other panel. DESCRIBE/SETUP/PLAY/keepalive all reuse
+      // this same timeout and have never shown the same symptom, so only
+      // OPTIONS gets the longer allowance rather than loosening every
+      // request's budget.
+      const timeoutMs = method === "OPTIONS" ? 12000 : 5000;
+      const timer = setTimeout(() => reject(new Error(`RTSP ${method}: timed out`)), timeoutMs);
 
       this.pendingResponses.push((text) => {
         clearTimeout(timer);
@@ -276,21 +311,40 @@ export class RtspJpegClient {
   }
 
   private handleRtpPacket(packet: Buffer) {
-    // Every UDP datagram, unconditionally, before any of the parsing below.
-    this.onRawPacket?.({ packet, encHeader: this.currentEncHeader });
-
-    // Raw-capture mode (onRawPacket provided) means the payload is
-    // encrypted and this app has no key -- running the JPEG path below
-    // against it would just fail on every single packet (SRTP only
-    // encrypts the payload, not the RTP header, so it still parses as
-    // structurally valid RTP, it's the JPEG content inside that's opaque),
-    // flooding the log with "frame had no fragment-0 info" /
-    // "incomplete frame" for no reason. Skip it entirely in that case;
-    // it still runs exactly as before for an onFrame-only (unencrypted)
-    // caller.
-    if (this.onRawPacket) return;
-
     const header = parseRtpHeader(packet);
+
+    // Test session packets (Test session spec's "Routing video by SSRC"):
+    // ssrc = setupSsrc XOR 1, always unencrypted RTP/JPEG, meant to be
+    // depacketized and shown live via onFrame, never saved. Everything
+    // else (ssrc = setupSsrc itself, or no setupSsrc known at all) is the
+    // normal stream -- raw-captured via onRawPacket exactly as before,
+    // since outside a test it's always encrypted and this app has no key.
+    // Both callbacks can be set on the same client now: one RTSP
+    // connection serves recording (onRawPacket) and, when a test is
+    // active, live preview (onFrame) without needing a second connection
+    // or any "mode" flag here -- the board's own ssrc tagging is enough.
+    const isTestPacket = this.setupSsrc != null && header != null && header.ssrc === (this.setupSsrc ^ 1);
+
+    if (!isTestPacket) {
+      // Every non-test UDP datagram, unconditionally, before any JPEG
+      // parsing below -- raw-capture mode's whole point is to never decode.
+      this.onRawPacket?.({ packet, encHeader: this.currentEncHeader });
+      // No onFrame fallback once raw-capture mode is on: running the JPEG
+      // path against SRTP-encrypted payloads (SRTP only encrypts the
+      // payload, not the RTP header, so it still parses as structurally
+      // valid RTP -- it's the JPEG content inside that's opaque) would just
+      // fail on every packet and flood the log for no reason.
+      if (this.onRawPacket) return;
+      // No onRawPacket either, but setupSsrc IS known and this genuinely
+      // isn't a test packet (e.g. a stray normal-stream packet arriving
+      // during an onFrame-only Test session client) -- per "save unchanged
+      // for the server, never parse", there's nothing to parse here even
+      // though there's also nothing to save it to. Only an onFrame-only
+      // caller with setupSsrc still null (old, pre-test firmware with no
+      // ssrc tagging and no encryption at all) should still fall through.
+      if (this.setupSsrc != null) return;
+    }
+
     if (!header || header.payloadType !== 26) return; // 26 = JPEG, per the spec
     // .slice(), not .subarray() -- see rtp-jpeg.ts's comment on the same
     // issue: Hermes's TypedArray subarray() doesn't preserve the Buffer
