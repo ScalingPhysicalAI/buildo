@@ -129,6 +129,19 @@ class LocalHotspotModule : Module() {
     }
 
     try {
+      // A 2.4GHz-forcing attempt lived here briefly (startLocalOnlyHotspot
+      // WithConfiguration + SoftApConfiguration.setChannels, chasing a
+      // hypothesis that some phones default this hotspot to 5GHz and the
+      // board can't join it at all). Reverted: on a Pixel 6a it reproduced,
+      // twice in a row, a WORSE failure -- the board got a real DHCP lease
+      // (BLE's own "got-ip" events confirmed it) but its TCP connection to
+      // the phone's command-port listener never arrived at all (confirmed
+      // by a log line added right at that listener's accept() that never
+      // once fired across either attempt). That's the configured-hotspot
+      // code path doing something to inbound reachability on this device
+      // that the plain call below never did in the entire rest of this
+      // project's testing -- not worth it for a band theory that was never
+      // actually confirmed as a real failure cause in the first place.
       wifiManager.startLocalOnlyHotspot(callback, null)
     } catch (e: SecurityException) {
       // Apps targeting API 33+ need NEARBY_WIFI_DEVICES here, not just
@@ -171,23 +184,39 @@ class LocalHotspotModule : Module() {
   // interface it creates is conventionally 192.168.49.1 (the same range
   // WiFi Direct uses), but that has drifted on some OEM builds, so this
   // looks for the actual AP/P2P interface first and only falls back to the
-  // documented default if nothing matches.
+  // documented default if nothing matches by name.
+  //
+  // That hardcoded default used to be the ONLY fallback, which is exactly
+  // the bug a device log caught directly: this returned "192.168.49.1"
+  // (the hardcoded value, not anything actually read off an interface --
+  // no "ap"/"wlan1"/"swlan"-prefixed interface matched that run, on that
+  // Android version/OEM), the app dutifully told the RTSP client to bind
+  // its outbound connection to that exact address, and the bind failed
+  // with "EADDRNOTAVAIL: Cannot assign requested address" because the
+  // phone genuinely didn't have that IP on ANY interface at the time --
+  // it's a guess, not a value confirmed to exist. Now it keeps a second
+  // candidate while scanning: the first REAL, currently-present private
+  // (192.168.x.x -- LocalOnlyHotspot's own conventional range) address on
+  // any interface, prefix match or not. A real address that's merely an
+  // imperfect guess at *which* interface is the hotspot still binds fine;
+  // a hardcoded string that doesn't exist on the device never can.
   private fun findGatewayIp(): String {
     val apInterfacePrefixes = listOf("ap", "wlan1", "swlan")
+    var realAddressFallback: String? = null
     try {
       for (iface in Collections.list(NetworkInterface.getNetworkInterfaces())) {
         val name = iface.name.lowercase()
-        if (apInterfacePrefixes.none { name.startsWith(it) }) continue
         for (addr in Collections.list(iface.inetAddresses)) {
-          if (!addr.isLoopbackAddress && addr.hostAddress?.contains(":") == false) {
-            return addr.hostAddress ?: DEFAULT_GATEWAY_IP
-          }
+          if (addr.isLoopbackAddress || addr.hostAddress?.contains(":") == true) continue
+          val ip = addr.hostAddress ?: continue
+          if (apInterfacePrefixes.any { name.startsWith(it) }) return ip
+          if (realAddressFallback == null && ip.startsWith("192.168.")) realAddressFallback = ip
         }
       }
     } catch (_: Exception) {
-      // fall through to default
+      // fall through to the fallbacks below
     }
-    return DEFAULT_GATEWAY_IP
+    return realAddressFallback ?: DEFAULT_GATEWAY_IP
   }
 
   companion object {
