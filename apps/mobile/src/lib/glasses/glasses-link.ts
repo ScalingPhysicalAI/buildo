@@ -75,7 +75,7 @@ interface GlassesLinkEvents {
 }
 
 export class GlassesLink extends TinyEmitter<GlassesLinkEvents> {
-  private ble = new NordicUartLink();
+  private ble = new NordicUartLink(undefined, (line) => this.log(line));
   private bleUnsub: (() => void) | null = null;
   private bleDisconnectUnsub: (() => void) | null = null;
 
@@ -170,11 +170,20 @@ export class GlassesLink extends TinyEmitter<GlassesLinkEvents> {
     this.wireBleWifiEvents();
   }
 
+  // See GloveLink's identical field/comment -- throttles this specific
+  // repeating line (the board pushes it continuously while BLE stays
+  // connected) without touching the bleWifiEvent emit every push still gets.
+  private lastLoggedWifiEvent: string | null = null;
+
   private wireBleWifiEvents() {
     this.bleUnsub?.();
     this.bleUnsub = this.ble.onMessage((message) => {
       if (message.type === "wifi") {
-        this.log(`BLE: wifi event=${message.event} status=${message.status ?? ""}`);
+        const key = `${message.event}:${message.status ?? ""}`;
+        if (key !== this.lastLoggedWifiEvent) {
+          this.lastLoggedWifiEvent = key;
+          this.log(`BLE: wifi event=${message.event} status=${message.status ?? ""}`);
+        }
         this.emit("bleWifiEvent", message);
       }
     });
@@ -193,6 +202,21 @@ export class GlassesLink extends TinyEmitter<GlassesLinkEvents> {
   async setWifiCredentials(ssid: string, key: string): Promise<void> {
     this.log(`BLE: sending wifi credentials (ssid="${ssid}")`);
     await this.sendBleCommand({ cmd: "wifi", ssid, key });
+  }
+
+  // Fallback for when the TCP command channel never came up at all (e.g.
+  // the Wi-Fi join itself timed out) -- sendCommand()'s own forget_wifi
+  // can't reach the board with no socket to write to, but forget_wifi is
+  // also available over BLE (PROTOCOL_GLASSES.md: "send forget_wifi over
+  // TCP, or over BLE if still connected") and BLE is still connected in
+  // exactly this case (the board only stops advertising once ITS Wi-Fi
+  // join *succeeds*, which it never did here). Without this, a failed join
+  // leaves the board holding credentials it was just given and nothing
+  // ever tells it to stop retrying them. Mirrors GloveLink's own
+  // forgetWifiBle(), added there for the identical reason.
+  async forgetWifiBle(): Promise<void> {
+    this.log("BLE: sending forget_wifi");
+    await this.sendBleCommand({ cmd: "forget_wifi" });
   }
 
   // Fallback path only -- omitting `app_ip` tells the glasses to use the
@@ -234,6 +258,15 @@ export class GlassesLink extends TinyEmitter<GlassesLinkEvents> {
 
   get isBleConnected(): boolean {
     return this.ble.isConnected;
+  }
+
+  // See NordicUartLink.resetSharedBleStack's own comment -- last-resort
+  // recovery when a connect keeps timing out even though the board shows
+  // up in a scan. Shared across every board link in the app (it's the one
+  // native BLE client), so the caller is responsible for making sure
+  // nothing else is actually connected first.
+  async resetBle(): Promise<void> {
+    await NordicUartLink.resetSharedBleStack();
   }
 
   // -- TCP: command channel (5010) + data channel (5005) -------------------
@@ -304,6 +337,26 @@ export class GlassesLink extends TinyEmitter<GlassesLinkEvents> {
     return this.connected;
   }
 
+  // Distinct from isConnected: that's a liveness *heuristic* (no status for
+  // STATUS_TIMEOUT_MS -- see the watchdog below), which can read false
+  // while the TCP command socket is still physically open (a status
+  // message just happened to be late/dropped, e.g. right as the board is
+  // winding down two video streams at the end of an episode). Whether
+  // there's an actual socket to write to is a separate, simpler fact --
+  // used by GlassesSession.returnToBleReady() to decide whether it's even
+  // worth trying forget_wifi, rather than trusting the heartbeat to gate a
+  // one-shot command it only gets to send once per stop. Mirrors
+  // GloveLink's own hasCommandSocket, added there for the exact same
+  // reason -- gating this on isConnected was observed silently skipping
+  // forget_wifi whenever the heartbeat happened to be stale right when
+  // Stop was pressed, which then left the board to fall back to BLE on its
+  // own detection instead of a clean, acked handoff, and the very next
+  // automatic reconnect attempt in returnToBleReady() would sometimes race
+  // that fallback and time out.
+  get hasCommandSocket(): boolean {
+    return this.commandSocket !== null;
+  }
+
   // `initialData` is whatever the shared command port already buffered
   // from this socket while identifying it as glasses (at minimum, the
   // `hello` line it read to make that call) -- must be processed exactly
@@ -312,6 +365,11 @@ export class GlassesLink extends TinyEmitter<GlassesLinkEvents> {
     const previous = this.commandSocket;
     this.commandSocket = socket;
     if (previous) this.safeSocketOp("command", () => previous.destroy());
+    // See GloveLink.handleCommandConnection's identical comment -- gives
+    // this new connection a fresh STATUS_TIMEOUT_MS window from now,
+    // instead of leaving the watchdog judge it against a stale timestamp
+    // from whatever connection came before it.
+    this.lastStatusAt = Date.now();
     this.commandBuffer = "";
     socket.setEncoding("utf8");
     this.log("TCP command: glasses connected");
@@ -339,8 +397,14 @@ export class GlassesLink extends TinyEmitter<GlassesLinkEvents> {
   }
 
   private consumeCommandChunk(chunk: string) {
-    // Raw, unconditional -- proves what actually hit the socket, not just what the board claims to have sent.
-    this.log(`TCP command: recv ${chunk.length}B: ${JSON.stringify(chunk).slice(0, 300)}`);
+    // Used to log every raw chunk here unconditionally, to prove data was
+    // really hitting the socket during an earlier investigation -- removed
+    // now that that's settled (confirmed by handleCommandLine's own event
+    // logs below, which fire correctly). It was actively misleading: a
+    // single status/episode JSON message (800B-1600B) routinely arrives
+    // split across multiple TCP reads, so each one showed up as its own
+    // log line looking like a truncated/broken message, when the real,
+    // reassembled line it belonged to parsed just fine.
     this.commandBuffer += chunk;
     let newlineIndex: number;
     while ((newlineIndex = this.commandBuffer.indexOf("\n")) !== -1) {

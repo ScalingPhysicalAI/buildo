@@ -1,10 +1,13 @@
-// GloveLink: BLE setup and the Wi-Fi handoff to the haptic glove, per
-// PROTOCOL_GLOVE.md. The command channel (TCP 5010) is a port shared with
-// glasses -- see shared-command-port.ts's own comment for why that has to
-// be a single shared listener rather than a second server on the same
-// port. The data channel (TCP 5008, fixed-size binary packets) is this
-// link's own, unshared server -- no port conflict with glasses' data
-// channel (5005).
+// GloveLink: BLE setup and the Wi-Fi handoff to one haptic glove, per
+// PROTOCOL.md. Two physical gloves exist (left/right), told apart by BLE
+// name ("Glove-L"/"Glove-R") and by `side` in hello/info -- each GloveLink
+// instance owns exactly one side, constructed with it. The command channel
+// (TCP 5010) and the data channel (TCP 5008) are both ports shared across
+// every board -- see shared-command-port.ts's and shared-glove-data-port.ts's
+// own comments for why those have to be single shared listeners rather than
+// each link binding its own server (a second glove would otherwise either
+// double-bind the data port outright, or silently steal the command port's
+// single "glove" registration out from under the first one).
 import TcpSocket from "react-native-tcp-socket";
 import { Buffer } from "buffer";
 
@@ -12,18 +15,25 @@ import { withScanLock } from "../ble/scan-lock";
 import { NordicUartLink, type Device } from "../ble/nordic-uart-link";
 import { acquireHotspot, releaseHotspot } from "../shared-hotspot";
 import { sharedCommandPort, type CommandDeviceKind } from "../shared-command-port";
+import { sharedGloveDataPort } from "../shared-glove-data-port";
 import { type LocalHotspotReservation } from "../glasses/hotspot";
 import {
   buildCommandLine,
   GLOVE_WIRE_FRAME_SIZE,
   isGloveWifiEvent,
+  logicalImu,
   parseCommandLine,
+  parseWireHandPacket,
   readUInt64LE,
+  WIRE_HAND_PACKET_SIZE,
   type AckMessage,
   type CommandChannelMessage,
+  type EpisodeMessage,
   type GloveCommand,
+  type GloveSide,
   type HelloMessage,
   type StatusMessage,
+  type WireHandPacket,
 } from "./protocol";
 
 // Bytes 16-317 are AES-CTR ciphertext + a 16-byte HMAC tag (DATA_ENCRYPTION.md)
@@ -36,9 +46,15 @@ export interface RawGlovePacket {
   frame: Buffer;
 }
 
-export const GLOVE_BLE_DEVICE_NAME = "Glove";
-export const GLOVE_DATA_PORT = 5008;
-const THIS_DEVICE: CommandDeviceKind = "glove";
+// "Glove-L" / "Glove-R" -- see gloveBleName()/commandKind() below for how
+// a GloveLink's own `side` maps to its exact BLE name and shared-port
+// routing key.
+export function gloveBleName(side: GloveSide): string {
+  return side === "left" ? "Glove-L" : "Glove-R";
+}
+function commandKind(side: GloveSide): CommandDeviceKind {
+  return side === "left" ? "glove-left" : "glove-right";
+}
 
 type TcpSocketInstance = InstanceType<typeof TcpSocket.Socket>;
 type Listener<T> = (payload: T) => void;
@@ -65,6 +81,12 @@ interface GloveLinkEvents {
   status: StatusMessage;
   commandMessage: CommandChannelMessage;
   rawPacket: RawGlovePacket;
+  // Live, fully-decoded WireHandPacket -- only ever fires during an active
+  // Test session, when data-channel frames are plain 302 bytes instead of
+  // the normal encrypted 318 (see DATA_ENCRYPTION.md / testActive below).
+  // Never saved or forwarded anywhere, purely for a live preview.
+  testPacket: WireHandPacket;
+  episodeEvent: EpisodeMessage;
   connectionStateChange: { connected: boolean };
   bleDisconnected: Record<string, never>;
 }
@@ -72,16 +94,23 @@ interface GloveLinkEvents {
 const STATUS_TIMEOUT_MS = 6000; // same heartbeat window glasses uses -- no protocol-specified value for this
 
 export class GloveLink extends TinyEmitter<GloveLinkEvents> {
-  private ble = new NordicUartLink();
+  readonly side: GloveSide;
+  private ble = new NordicUartLink(undefined, (line) => this.log(line));
   private bleUnsub: (() => void) | null = null;
   private bleDisconnectUnsub: (() => void) | null = null;
 
   private unregisterCommandPort: (() => void) | null = null;
-  private dataServer: InstanceType<typeof TcpSocket.Server> | null = null;
+  private unregisterDataPort: (() => void) | null = null;
   private commandSocket: TcpSocketInstance | null = null;
   private dataSocket: TcpSocketInstance | null = null;
   private commandBuffer = "";
   private dataBuffer: Buffer = Buffer.alloc(0);
+  // Test session only: data-channel frames are plain WireHandPackets (302
+  // bytes), not the normal encrypted ones (318) -- see DATA_ENCRYPTION.md's
+  // "firmware itself has no 'encryption disabled' mode" note, which is why
+  // this has to be tracked explicitly rather than inferred per-packet the
+  // way glasses' SSRC tagging allows.
+  private testActive = false;
 
   private commandSeq = 0;
   private pendingAcks = new Map<number, { timer: ReturnType<typeof setTimeout>; resolve: (ack: AckMessage | null) => void }>();
@@ -94,8 +123,16 @@ export class GloveLink extends TinyEmitter<GloveLinkEvents> {
   private dataBootId: number | null = null;
   private dataAckTimer: ReturnType<typeof setInterval> | null = null;
   private dataAckWarned = false;
+  // Diagnostic counters for handleFrameBytes's throttled replay-rate log.
+  private diagReplayCount = 0;
+  private diagReplayLoggedAt = 0;
 
   private hotspotAcquired = false;
+
+  constructor(side: GloveSide) {
+    super();
+    this.side = side;
+  }
 
   private log(line: string) {
     this.emit("log", { line });
@@ -128,13 +165,15 @@ export class GloveLink extends TinyEmitter<GloveLinkEvents> {
     this.log("Hotspot: released");
   }
 
-  // -- BLE setup (Nordic UART, "Glove") -------------------------------------
+  // -- BLE setup (Nordic UART, "Glove-L"/"Glove-R") -------------------------
 
   async connectBle(timeoutMs = 10000): Promise<void> {
-    this.log(`BLE: scanning for "${GLOVE_BLE_DEVICE_NAME}"…`);
-    await withScanLock(() => this.ble.connectByName(GLOVE_BLE_DEVICE_NAME, timeoutMs));
+    const name = gloveBleName(this.side);
+    this.log(`BLE: scanning for "${name}"…`);
+    await withScanLock(() => this.ble.connectByName(name, timeoutMs));
     this.log("BLE: connected");
     this.wireBleWifiEvents();
+    await this.verifyConnectedSide();
   }
 
   async startBleScan(onDevice: (device: Device) => void): Promise<void> {
@@ -151,7 +190,32 @@ export class GloveLink extends TinyEmitter<GloveLinkEvents> {
     await withScanLock(() => this.ble.connectToDevice(device));
     this.log("BLE: connected");
     this.wireBleWifiEvents();
+    await this.verifyConnectedSide();
   }
+
+  // Belt-and-suspenders on top of scanning for the exact name: ask the
+  // board itself which side it is and disconnect rather than silently
+  // sending Wi-Fi credentials to the wrong physical glove if it ever
+  // disagrees with the name it advertised (a stale/misconfigured board,
+  // for instance). Doesn't throw on an older firmware that omits `side`
+  // entirely -- nothing to check against in that case.
+  private async verifyConnectedSide(): Promise<void> {
+    const info = await this.getBleInfo().catch(() => null);
+    const reportedSide = info?.side;
+    if (reportedSide && reportedSide !== this.side) {
+      await this.ble.disconnect().catch(() => undefined);
+      throw new Error(`Connected to the wrong glove: expected "${this.side}", the board itself says "${reportedSide}".`);
+    }
+  }
+
+  // Last logged "wifi event=..." line (not the last one EMITTED -- every
+  // push still reaches bleWifiEvent listeners) -- the glove pushes this
+  // periodically for as long as BLE stays connected, identical status
+  // repeated over and over while nothing's actually changing, which was
+  // burying the handful of log lines that actually matter (connect
+  // attempts, errors) under a wall of repeats. Logged again the moment
+  // either field actually changes.
+  private lastLoggedWifiEvent: string | null = null;
 
   private wireBleWifiEvents() {
     this.bleUnsub?.();
@@ -159,7 +223,11 @@ export class GloveLink extends TinyEmitter<GloveLinkEvents> {
       if (isGloveWifiEvent(message)) {
         // ssid is only ever present on a "status" push, per
         // PROTOCOL_GLOVES_UPDATED.md §2.4 -- "down"/"up" carry none.
-        this.log(`BLE: wifi event=${message.event} ssid=${message.ssid ?? ""}`);
+        const key = `${message.event}:${message.ssid ?? ""}`;
+        if (key !== this.lastLoggedWifiEvent) {
+          this.lastLoggedWifiEvent = key;
+          this.log(`BLE: wifi event=${message.event} ssid=${message.ssid ?? ""}`);
+        }
         this.emit("bleWifiEvent", { event: message.event, ssid: message.ssid ?? null });
       }
     });
@@ -193,12 +261,11 @@ export class GloveLink extends TinyEmitter<GloveLinkEvents> {
     await this.sendBleCommand({ cmd: "forget_wifi" });
   }
 
-  // Not called from the normal hotspot flow -- PROTOCOL_GLOVES_UPDATED.md
-  // says to omit app_ip entirely when the glove is joining the phone's own
-  // hotspot (the gateway IS the phone already). Kept for the one case where
-  // it's still needed: a receiver that isn't the gateway, e.g. a bench-test
-  // rig on a shared network. Omit `ip` (or pass null) to clear a previously
-  // set override and fall back to auto-targeting the gateway.
+  // Called with `ip` omitted (null) at the start of every normal hotspot
+  // join (glove-session.ts), to defensively clear any sticky override --
+  // see the comment there for why that can't just be assumed clear. Pass a
+  // real `ip` only for the one case where this glove's receiver genuinely
+  // isn't the gateway, e.g. a bench-test rig on a shared network.
   async setAppIp(ip?: string | null): Promise<void> {
     this.log(`BLE: sending app_ip=${ip ?? "(clear override)"}`);
     await this.sendBleCommand({ cmd: "app_ip", ip });
@@ -238,22 +305,34 @@ export class GloveLink extends TinyEmitter<GloveLinkEvents> {
     return this.ble.isConnected;
   }
 
+  // See NordicUartLink.resetSharedBleStack's own comment -- last-resort
+  // recovery when a connect keeps timing out even though the board shows
+  // up in a scan. Shared across every board link in the app (it's the one
+  // native BLE client), so the caller is responsible for making sure
+  // nothing else is actually connected first.
+  async resetBle(): Promise<void> {
+    await NordicUartLink.resetSharedBleStack();
+  }
+
   // -- TCP: command channel (shared port 5010) + data channel (5008) -------
 
   startTcp() {
-    if (this.unregisterCommandPort || this.dataServer) {
+    if (this.unregisterCommandPort || this.unregisterDataPort) {
       this.log("TCP: startTcp() called again while already listening -- ignoring");
       return;
     }
 
     this.unregisterCommandPort = sharedCommandPort.register(
-      THIS_DEVICE,
+      commandKind(this.side),
       (socket, initialData) => this.handleCommandConnection(socket, initialData),
       (line) => this.log(line)
     );
 
-    this.dataServer = TcpSocket.createServer((socket) => this.handleDataConnection(socket));
-    this.dataServer.listen({ port: GLOVE_DATA_PORT, host: "0.0.0.0", reuseAddress: true });
+    this.unregisterDataPort = sharedGloveDataPort.register(
+      this.side,
+      (socket) => this.handleDataConnection(socket),
+      (line) => this.log(line)
+    );
 
     this.statusWatchdog = setInterval(() => {
       if (this.connected && Date.now() - this.lastStatusAt > STATUS_TIMEOUT_MS) {
@@ -263,7 +342,7 @@ export class GloveLink extends TinyEmitter<GloveLinkEvents> {
       }
     }, 1000);
 
-    this.log(`TCP: registered on shared command port + listening on ${GLOVE_DATA_PORT} (data)`);
+    this.log(`TCP: registered on shared command + data ports (${this.side})`);
   }
 
   stopTcp() {
@@ -276,8 +355,8 @@ export class GloveLink extends TinyEmitter<GloveLinkEvents> {
     if (this.dataSocket) this.safeSocketOp("data", () => this.dataSocket!.destroy());
     this.unregisterCommandPort?.();
     this.unregisterCommandPort = null;
-    this.dataServer?.close();
-    this.dataServer = null;
+    this.unregisterDataPort?.();
+    this.unregisterDataPort = null;
     this.commandSocket = null;
     this.dataSocket = null;
 
@@ -291,6 +370,7 @@ export class GloveLink extends TinyEmitter<GloveLinkEvents> {
     this.dataBootId = null;
     this.highestDataSeq = -1;
     this.dataBuffer = Buffer.alloc(0);
+    this.testActive = false;
   }
 
   get isConnected(): boolean {
@@ -309,10 +389,29 @@ export class GloveLink extends TinyEmitter<GloveLinkEvents> {
     return this.commandSocket !== null;
   }
 
+  // Called by GloveSession once the test command's ack lands (true) and
+  // again on test_done/stop (false) -- resets dataBuffer either way so a
+  // partial frame accumulated under the OTHER frame size never gets
+  // misread as the start of one under the new size.
+  setTestActive(active: boolean) {
+    this.testActive = active;
+    this.dataBuffer = Buffer.alloc(0);
+  }
+
   private handleCommandConnection(socket: TcpSocketInstance, initialData: string) {
     const previous = this.commandSocket;
     this.commandSocket = socket;
     if (previous) this.safeSocketOp("command", () => previous.destroy());
+    // Gives this brand-new connection a fresh STATUS_TIMEOUT_MS window
+    // starting now, instead of leaving the watchdog in startTcp() judging
+    // it against whenever the OLD connection last said something. Without
+    // this, a `connected` left stuck true from a previous connection whose
+    // own close didn't fire cleanly (e.g. raced by a hotspot
+    // acquire/release cycle) lets the watchdog fire "no status in 6s"
+    // within moments of THIS connection's very first hello -- exactly the
+    // "connects, says hello, instantly reported as dropped" failure mode,
+    // even though the new connection is actually fine.
+    this.lastStatusAt = Date.now();
     this.commandBuffer = "";
     this.log("TCP command: glove connected");
 
@@ -384,6 +483,16 @@ export class GloveLink extends TinyEmitter<GloveLinkEvents> {
         }
         this.log(`ack cmd=${message.cmd ?? "?"} ok=${message.ok}`);
         break;
+      case "episode":
+        this.log(`episode: ${message.episode} reason=${message.reason ?? "?"}`);
+        // The link itself has to self-correct the frame size back to
+        // normal here, not just rely on GloveSession also calling
+        // setTestActive(false) -- the data channel would otherwise keep
+        // reading 302-byte chunks against what's actually a resumed
+        // 318-byte encrypted stream the instant this arrives.
+        if (message.reason === "test_done") this.setTestActive(false);
+        this.emit("episodeEvent", message);
+        break;
     }
   }
 
@@ -453,10 +562,16 @@ export class GloveLink extends TinyEmitter<GloveLinkEvents> {
     socket.on("data", (data: string | Buffer) => {
       const chunk = typeof data === "string" ? Buffer.from(data, "utf8") : data;
       this.dataBuffer = this.dataBuffer.length === 0 ? chunk : Buffer.concat([this.dataBuffer, chunk]);
-      while (this.dataBuffer.length >= GLOVE_WIRE_FRAME_SIZE) {
-        const frame = this.dataBuffer.slice(0, GLOVE_WIRE_FRAME_SIZE);
-        this.dataBuffer = this.dataBuffer.slice(GLOVE_WIRE_FRAME_SIZE);
-        this.handleFrameBytes(frame);
+      // Frame size depends on testActive -- see its own comment. Read
+      // fresh each packet rather than cached at connection time, since a
+      // test can start/end mid-connection without the socket itself
+      // reconnecting.
+      const frameSize = this.testActive ? WIRE_HAND_PACKET_SIZE : GLOVE_WIRE_FRAME_SIZE;
+      while (this.dataBuffer.length >= frameSize) {
+        const frame = this.dataBuffer.slice(0, frameSize);
+        this.dataBuffer = this.dataBuffer.slice(frameSize);
+        if (this.testActive) this.handleTestFrameBytes(frame);
+        else this.handleFrameBytes(frame);
       }
     });
 
@@ -478,6 +593,13 @@ export class GloveLink extends TinyEmitter<GloveLinkEvents> {
   // "store/forward, never inspect past the header" job tools/glove_fake_app.py
   // demonstrates for the real app side.
   private handleFrameBytes(frame: Buffer) {
+    // Liveness during an active stream should come from the stream itself,
+    // not only the much-sparser status heartbeat (every 2s, vs. every data
+    // packet here) -- see markAlive()'s other callers. A `status` push
+    // getting delayed/dropped under radio congestion while the data channel
+    // is still flowing fine used to look identical, to the watchdog, as the
+    // glove actually going silent.
+    this.markAlive();
     const bootId = frame.readUInt32LE(0);
     const seq = frame.readUInt32LE(4);
     const assembledAtMs = readUInt64LE(frame, 8);
@@ -486,12 +608,53 @@ export class GloveLink extends TinyEmitter<GloveLinkEvents> {
     // reconnect (skip anything already seen); a DIFFERENT bootId means the
     // device rebooted (reset tracking, don't treat it as a gap).
     if (this.dataBootId !== bootId) {
+      // Diagnostic: a bootId change mid-episode means the physical glove
+      // itself rebooted (or the firmware's own bootId counter is flaky),
+      // and resets dedup tracking to start fresh -- worth surfacing in the
+      // debug log rather than only being inferable from a frame-count dip.
+      if (this.dataBootId !== null) {
+        this.log(`[diag] bootId changed ${this.dataBootId} -> ${bootId} (seq was ${this.highestDataSeq}, dropped frame count resets to 0)`);
+      }
       this.dataBootId = bootId;
       this.highestDataSeq = -1;
     }
-    if (seq <= this.highestDataSeq) return;
+    if (seq <= this.highestDataSeq) {
+      this.diagReplayCount++;
+      const now = Date.now();
+      if (now - this.diagReplayLoggedAt > 2000) {
+        this.diagReplayLoggedAt = now;
+        this.log(`[diag] ${this.diagReplayCount} frame(s) rejected as replay/duplicate in the last ~2s (seq=${seq} <= highest=${this.highestDataSeq})`);
+        this.diagReplayCount = 0;
+      }
+      return;
+    }
     this.highestDataSeq = seq;
     this.emit("rawPacket", { bootId, seq, assembledAtMs, frame });
+  }
+
+  // Test session only: these 302 bytes are plain, unencrypted WireHandPacket
+  // -- fully decodable, unlike the normal path above. Dedup against the
+  // same highestDataSeq/dataBootId tracking (a test session's seq counter
+  // is the same underlying one, not a separate space) -- never saved.
+  private handleTestFrameBytes(frame: Buffer) {
+    // See handleFrameBytes()'s identical call -- same reasoning, test
+    // frames are exactly as valid a liveness signal as real ones.
+    this.markAlive();
+    const parsed = parseWireHandPacket(frame);
+    // parseWireHandPacket's imu is in PHYSICAL (wire/mux) order -- remap to
+    // logical/anatomical order here, once, so every consumer of a
+    // testPacket (GloveHandView included) can index it by slot (thumb mid,
+    // thumb tip, ...) directly. Exact mirror of the reference pipeline's
+    // own split: glove_data.py's decode() (physical) + laptop_client.py
+    // calling logical_imu() immediately after, before anything renders it.
+    const packet: WireHandPacket = { ...parsed, imu: logicalImu(parsed.imu) };
+    if (this.dataBootId !== packet.bootId) {
+      this.dataBootId = packet.bootId;
+      this.highestDataSeq = -1;
+    }
+    if (packet.seq <= this.highestDataSeq) return;
+    this.highestDataSeq = packet.seq;
+    this.emit("testPacket", packet);
   }
 
   // Deliberately does NOT call `this.ble.destroy()`. NordicUartLink.destroy()
