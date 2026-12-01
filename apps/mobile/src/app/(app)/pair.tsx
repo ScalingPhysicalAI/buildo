@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
-import { Bluetooth, Bug, ChevronDown, ChevronRight, Glasses, Hand, Battery, X } from "lucide-react-native";
+import { Bluetooth, Bug, ChevronDown, ChevronRight, Glasses, Hand, Battery, Wifi, X } from "lucide-react-native";
 import { Animated, Easing, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -8,7 +8,7 @@ import { Button } from "../../components/Button";
 import { Card } from "../../components/Card";
 import { StatusPill } from "../../components/StatusPill";
 import { Alert } from "../../lib/alert";
-import { isLikelyGlasses, type Device } from "../../lib/ble/nordic-uart-link";
+import { gloveSideFromName, isLikelyGlasses, isLikelyGlove, type Device } from "../../lib/ble/nordic-uart-link";
 import { BleState, enableBluetooth, getBleState, isLocationEnabled, openBluetoothSettings, openLocationSettings } from "../../lib/ble/radio-status";
 import { useDevices, type ConnectionStatus } from "../../lib/device-context";
 import { colors, fonts, radii, spacing } from "../../theme";
@@ -46,6 +46,8 @@ function DeviceRow({
   error,
   onConnect,
   onDisconnect,
+  onReset,
+  resetBusy,
 }: {
   icon: React.ReactNode;
   name: string;
@@ -55,6 +57,15 @@ function DeviceRow({
   error?: string | null;
   onConnect: () => void;
   onDisconnect: () => void;
+  // Last-resort recovery, shown only alongside a connect error: recreates
+  // the shared native Bluetooth client (see
+  // NordicUartLink.resetSharedBleStack's own comment) for the well-known
+  // Android bug where a board keeps showing up in a scan but every connect
+  // to it times out -- normally only fixable by toggling system Bluetooth
+  // off/on. Optional so screens that don't wire it up (none currently do
+  // besides this one) just don't show it.
+  onReset?: () => void;
+  resetBusy?: boolean;
 }) {
   return (
     <Card style={styles.deviceCard}>
@@ -83,6 +94,24 @@ function DeviceRow({
         <>
           <Button label={`Connect ${name}`} variant="secondary" onPress={onConnect} style={{ marginTop: spacing.sm }} />
           {error ? <Text style={styles.connectErrorText}>{error}</Text> : null}
+          {error && onReset ? (
+            <Pressable onPress={onReset} disabled={resetBusy} style={styles.resetLink} hitSlop={8}>
+              <Text style={styles.resetLinkText}>
+                {resetBusy ? "Resetting Bluetooth…" : "Still won't connect? Reset Bluetooth and try again"}
+              </Text>
+            </Pressable>
+          ) : null}
+          {error ? (
+            // Reset above only clears OUR app's own BLE client -- on
+            // Android 12+ that's the most we can automate, since the OS no
+            // longer lets a regular app flip the system Bluetooth adapter
+            // itself (see NordicUartLink.resetSharedBleStack's comment).
+            // When even that hasn't fixed it, the real system toggle is the
+            // next thing to try -- this just saves hunting for the screen.
+            <Pressable onPress={openBluetoothSettings} style={styles.resetLink} hitSlop={8}>
+              <Text style={styles.resetLinkText}>Still stuck? Open Bluetooth settings to toggle it off/on</Text>
+            </Pressable>
+          ) : null}
         </>
       )}
       {status === "connecting" && (
@@ -108,6 +137,28 @@ export default function PairScreen() {
   const [scannedDevices, setScannedDevices] = useState<Map<string, Device>>(new Map());
   const [bleConnecting, setBleConnecting] = useState<string | null>(null);
   const [bleScanError, setBleScanError] = useState<string | null>(null);
+  // Which device's "Reset Bluetooth" is in flight, and the last reset's own
+  // error (distinct from the connect error shown above it -- resetBle()
+  // itself can fail, e.g. if it raced another device's own connect).
+  const [resettingDevice, setResettingDevice] = useState<string | null>(null);
+  // Which device the last reset error belongs to, kept alongside the
+  // message itself -- otherwise a reset failure for one row (e.g. glasses)
+  // would incorrectly render under a different row that has no connect
+  // error of its own to already gate it.
+  const [resetError, setResetError] = useState<{ device: string; message: string } | null>(null);
+
+  async function onResetBle(device: "glasses" | "left-glove" | "right-glove", retry: () => void) {
+    setResetError(null);
+    setResettingDevice(device);
+    try {
+      await devices.resetBle(device);
+      retry();
+    } catch (err) {
+      setResetError({ device, message: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setResettingDevice(null);
+    }
+  }
 
   useFocusEffect(
     useCallback(() => {
@@ -117,7 +168,7 @@ export default function PairScreen() {
         const bleState = await getBleState();
         if (cancelled) return;
         if (bleState !== BleState.PoweredOn) {
-          Alert.alert("Turn on Bluetooth", "Buildo needs Bluetooth to connect to your glasses and gloves.", [
+          Alert.alert("Turn on Bluetooth", "Starforge needs Bluetooth to connect to your glasses and gloves.", [
             { text: "Not now", style: "cancel" },
             {
               text: Platform.OS === "android" ? "Turn on" : "Open Settings",
@@ -137,7 +188,7 @@ export default function PairScreen() {
         if (cancelled || locationOn) return;
         Alert.alert(
           "Turn on Location",
-          "Android requires Location services to be on for Bluetooth scanning, even though Buildo doesn't use your location.",
+          "Android requires Location services to be on for Bluetooth scanning, even though Starforge doesn't use your location.",
           [
             { text: "Not now", style: "cancel" },
             { text: "Open Settings", onPress: openLocationSettings },
@@ -184,12 +235,26 @@ export default function PairScreen() {
     scanTimerRef.current = setTimeout(onStopScan, SCAN_DURATION_MS);
   }
 
+  // The scan itself is unfiltered (startBleScan() above lists every nearby
+  // BLE device, not just glasses/gloves) -- BLE doesn't care what kind of
+  // peripheral it connects to, so without this the app used to always
+  // connect whatever you picked as if it were the glasses, even a glove
+  // selected from this exact list, silently "connecting" the wrong device
+  // and leaving the real target untouched.
   async function onConnectScannedDevice(device: Device) {
     setBleScanError(null);
     onStopScan();
     setBleConnecting(device.id);
     try {
-      await devices.glassesSession.connectBleToDeviceManually(device);
+      if (isLikelyGlasses(device)) {
+        await devices.glassesSession.connectBleToDeviceManually(device);
+      } else {
+        const side = gloveSideFromName(device);
+        if (!side) {
+          throw new Error(`"${device.name ?? device.localName ?? device.id}" doesn't look like glasses or a glove -- not connecting.`);
+        }
+        await (side === "left" ? devices.leftGloveSession : devices.rightGloveSession).connectBleToDeviceManually(device);
+      }
     } catch (err) {
       setBleScanError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -207,8 +272,8 @@ export default function PairScreen() {
   const namedScannedDevices = [...scannedDevices.values()]
     .filter((device) => !!(device.name ?? device.localName))
     .sort((a, b) => {
-      const aLikely = isLikelyGlasses(a) ? 1 : 0;
-      const bLikely = isLikelyGlasses(b) ? 1 : 0;
+      const aLikely = isLikelyGlasses(a) || isLikelyGlove(a) ? 1 : 0;
+      const bLikely = isLikelyGlasses(b) || isLikelyGlove(b) ? 1 : 0;
       if (aLikely !== bLikely) return bLikely - aLikely;
       return (b.rssi ?? -999) - (a.rssi ?? -999);
     });
@@ -227,19 +292,35 @@ export default function PairScreen() {
         detail="Streams first-person video"
         status={devices.glasses}
         battery={devices.glasses_battery}
-        error={devices.glasses_error}
+        error={devices.glasses_error ?? (resetError?.device === "glasses" ? resetError.message : null)}
         onConnect={devices.connectGlasses}
         onDisconnect={() => devices.disconnect("glasses")}
+        onReset={() => onResetBle("glasses", devices.connectGlasses)}
+        resetBusy={resettingDevice === "glasses"}
       />
 
       <DeviceRow
-        icon={<Hand size={22} color={devices.gloves === "connected" ? colors.success : colors.sandDark} />}
-        name="Creators Gloves"
+        icon={<Hand size={22} color={devices.leftGlove === "connected" ? colors.success : colors.sandDark} />}
+        name="Creators Glove (left)"
         detail="Streams hand pose + tactile data"
-        status={devices.gloves}
-        battery={devices.gloves_battery}
-        onConnect={devices.connectGloves}
-        onDisconnect={() => devices.disconnect("gloves")}
+        status={devices.leftGlove}
+        error={devices.leftGlove_error ?? (resetError?.device === "left-glove" ? resetError.message : null)}
+        onConnect={() => devices.connectGlove("left")}
+        onDisconnect={() => devices.disconnect("left-glove")}
+        onReset={() => onResetBle("left-glove", () => devices.connectGlove("left"))}
+        resetBusy={resettingDevice === "left-glove"}
+      />
+
+      <DeviceRow
+        icon={<Hand size={22} color={devices.rightGlove === "connected" ? colors.success : colors.sandDark} />}
+        name="Creators Glove (right)"
+        detail="Streams hand pose + tactile data"
+        status={devices.rightGlove}
+        error={devices.rightGlove_error ?? (resetError?.device === "right-glove" ? resetError.message : null)}
+        onConnect={() => devices.connectGlove("right")}
+        onDisconnect={() => devices.disconnect("right-glove")}
+        onReset={() => onResetBle("right-glove", () => devices.connectGlove("right"))}
+        resetBusy={resettingDevice === "right-glove"}
       />
 
       <Card style={styles.scanBanner}>
@@ -274,7 +355,7 @@ export default function PairScreen() {
                 <View style={{ flex: 1 }}>
                   <Text style={styles.deviceName}>
                     {device.name ?? device.localName}
-                    {isLikelyGlasses(device) ? " ✓" : ""}
+                    {isLikelyGlasses(device) || isLikelyGlove(device) ? " ✓" : ""}
                   </Text>
                   <Text style={styles.deviceDetail}>
                     {device.id} · {device.rssi ?? "?"} dBm
@@ -289,6 +370,22 @@ export default function PairScreen() {
           </View>
         ) : null}
       </Card>
+
+      <Pressable onPress={() => router.push("/glasses-stream")}>
+        <Card style={styles.debugCard}>
+          <View style={styles.debugIconWrap}>
+            <Wifi size={20} color={colors.sandDark} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.debugTitle}>Test connection</Text>
+            <Text style={styles.debugDetail}>
+              Live preview from both cameras and the glove -- confirms everything&apos;s actually working before you
+              record. Nothing shown here gets saved.
+            </Text>
+          </View>
+          <ChevronRight size={18} color={colors.textMuted} />
+        </Card>
+      </Pressable>
 
       <Pressable onPress={() => router.push("/glasses-debug")}>
         <Card style={styles.debugCard}>
@@ -386,6 +483,17 @@ const styles = StyleSheet.create({
     color: colors.error,
     marginTop: spacing.xs,
     textAlign: "center",
+  },
+  resetLink: {
+    alignSelf: "center",
+    marginTop: spacing.xs,
+    padding: spacing.xs,
+  },
+  resetLinkText: {
+    fontFamily: fonts.body,
+    fontSize: 12,
+    color: colors.sandDark,
+    textDecorationLine: "underline",
   },
   debugCard: {
     flexDirection: "row",
