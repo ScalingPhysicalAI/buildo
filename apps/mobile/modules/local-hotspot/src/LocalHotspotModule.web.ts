@@ -19,6 +19,10 @@ class LocalHotspotModule extends NativeModule<{}> {
   isLocationEnabled(): boolean {
     return true;
   }
+
+  async detectApGatewayIp(): Promise<string | null> {
+    return null;
+  }
 }
 
 export default registerWebModule(LocalHotspotModule, "LocalHotspotModule");

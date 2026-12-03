@@ -42,6 +42,20 @@ class LocalHotspotModule : Module() {
     Function("isLocationEnabled") {
       isLocationServicesEnabled(appContext.reactContext?.applicationContext)
     }
+
+    // For manual-hotspot mode (see shared-hotspot.ts): the user turns on
+    // their phone's own regular Hotspot/tethering by hand, outside this
+    // module's control, so there's no reservation callback to read a
+    // gateway IP from the way startHotspot() gets one. This reuses the
+    // exact same interface scan findGatewayIp() does, but returns null
+    // instead of DEFAULT_GATEWAY_IP when nothing matches -- a guessed
+    // fallback is actively wrong here (that hardcoded guess is the exact
+    // EADDRNOTAVAIL bug fixed elsewhere this session), since the only
+    // thing this result is used for is telling "hotspot genuinely isn't
+    // up yet" apart from "found it".
+    AsyncFunction("detectApGatewayIp") { promise: expo.modules.kotlin.Promise ->
+      promise.resolve(scanForApIp())
+    }
   }
 
   private fun startHotspot(promise: expo.modules.kotlin.Promise) {
@@ -201,6 +215,17 @@ class LocalHotspotModule : Module() {
   // imperfect guess at *which* interface is the hotspot still binds fine;
   // a hardcoded string that doesn't exist on the device never can.
   private fun findGatewayIp(): String {
+    return scanForApIp() ?: DEFAULT_GATEWAY_IP
+  }
+
+  // Shared by findGatewayIp() (LocalOnlyHotspot path, falls back to
+  // DEFAULT_GATEWAY_IP above) and detectApGatewayIp() (manual-hotspot
+  // path, null means "not up yet" -- see its own comment). Looks for the
+  // actual AP/P2P interface first and only falls back to the first real,
+  // currently-present private (192.168.x.x) address on any interface if
+  // no name matched -- a real address that's merely an imperfect guess at
+  // *which* interface is the hotspot still binds fine.
+  private fun scanForApIp(): String? {
     val apInterfacePrefixes = listOf("ap", "wlan1", "swlan")
     var realAddressFallback: String? = null
     try {
@@ -214,9 +239,9 @@ class LocalHotspotModule : Module() {
         }
       }
     } catch (_: Exception) {
-      // fall through to the fallbacks below
+      // fall through
     }
-    return realAddressFallback ?: DEFAULT_GATEWAY_IP
+    return realAddressFallback
   }
 
   companion object {

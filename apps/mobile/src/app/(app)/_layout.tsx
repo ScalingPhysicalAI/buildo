@@ -54,6 +54,7 @@ export default function AppLayout() {
       />
       <Tabs.Screen name="glasses-debug" options={{ href: null }} />
       <Tabs.Screen name="glasses-stream" options={{ href: null }} />
+      <Tabs.Screen name="hotspot-settings" options={{ href: null }} />
     </Tabs>
   );
 }

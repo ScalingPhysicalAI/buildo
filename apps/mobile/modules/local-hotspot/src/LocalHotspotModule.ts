@@ -7,6 +7,9 @@ declare class LocalHotspotModule extends NativeModule<{}> {
   stopHotspot(): Promise<void>;
   isSupported(): boolean;
   isLocationEnabled(): boolean;
+  // null means no AP-looking interface is currently up -- see the native
+  // side's own comment (manual-hotspot.ts's "not detected yet" case).
+  detectApGatewayIp(): Promise<string | null>;
 }
 
 export default requireNativeModule<LocalHotspotModule>("LocalHotspot");

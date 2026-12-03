@@ -10,10 +10,17 @@
 // caller, ever), this behaves identically to calling startHotspot()/
 // stopHotspot() directly -- same fresh-reservation-per-call, same teardown.
 import { startHotspot, stopHotspot, type LocalHotspotReservation } from "./glasses/hotspot";
+import { getHotspotMode } from "./hotspot-mode-store";
+import { startManualHotspot, stopManualHotspot } from "./manual-hotspot";
 
 let activeReservation: LocalHotspotReservation | null = null;
 let starting: Promise<LocalHotspotReservation> | null = null;
 let refCount = 0;
+// Set alongside activeReservation so release knows which implementation to
+// tear down, even if the mode setting changes mid-session (unlikely, but
+// cheap to get right) -- the acquire that's actually live wins, not
+// whatever the setting currently reads.
+let activeMode: "local-only" | "manual" | null = null;
 
 export async function acquireHotspot(): Promise<LocalHotspotReservation> {
   if (activeReservation) {
@@ -26,7 +33,11 @@ export async function acquireHotspot(): Promise<LocalHotspotReservation> {
   }
 
   refCount++;
-  starting = startHotspot()
+  starting = getHotspotMode()
+    .then((mode) => {
+      activeMode = mode;
+      return mode === "manual" ? startManualHotspot() : startHotspot();
+    })
     .then((reservation) => {
       activeReservation = reservation;
       starting = null;
@@ -44,6 +55,8 @@ export async function releaseHotspot(): Promise<void> {
   refCount = Math.max(0, refCount - 1);
   if (refCount > 0) return;
   if (!activeReservation) return;
+  const mode = activeMode;
   activeReservation = null;
-  await stopHotspot();
+  activeMode = null;
+  await (mode === "manual" ? stopManualHotspot() : stopHotspot());
 }

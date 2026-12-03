@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
-import { Bluetooth, Bug, ChevronDown, ChevronRight, Glasses, Hand, Battery, Wifi, X } from "lucide-react-native";
+import { Bluetooth, Bug, ChevronDown, ChevronRight, Glasses, Hand, Battery, Settings, Wifi, X } from "lucide-react-native";
 import { Animated, Easing, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -396,6 +396,21 @@ export default function PairScreen() {
             <Text style={styles.debugTitle}>Debug</Text>
             <Text style={styles.debugDetail}>
               Real BLE + Wi-Fi connection to the glasses hardware -- live logs, no mock data.
+            </Text>
+          </View>
+          <ChevronRight size={18} color={colors.textMuted} />
+        </Card>
+      </Pressable>
+
+      <Pressable onPress={() => router.push("/hotspot-settings")}>
+        <Card style={styles.debugCard}>
+          <View style={styles.debugIconWrap}>
+            <Settings size={20} color={colors.sandDark} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.debugTitle}>Hotspot settings</Text>
+            <Text style={styles.debugDetail}>
+              Switch glasses/gloves Wi-Fi between the app&apos;s own auto hotspot and your phone&apos;s regular Hotspot.
             </Text>
           </View>
           <ChevronRight size={18} color={colors.textMuted} />
