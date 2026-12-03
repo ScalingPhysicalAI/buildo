@@ -1,14 +1,15 @@
 import { router } from "expo-router";
 import { X } from "lucide-react-native";
-import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useMemo, useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "../../components/Button";
 import { TextField } from "../../components/TextField";
 import { Alert } from "../../lib/alert";
 import { useSkills } from "../../lib/skills-context";
-import { colors, fonts, radii, spacing } from "../../theme";
+import { useTheme } from "../../lib/theme-context";
+import { fonts, radii, spacing, type Colors } from "../../theme";
 
 function closeOrGoHome() {
   if (router.canGoBack()) {
@@ -20,6 +21,8 @@ function closeOrGoHome() {
 
 export default function NewCustomSkillScreen() {
   const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { createCustomSkill } = useSkills();
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -41,16 +44,18 @@ export default function NewCustomSkillScreen() {
   }
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top + spacing.md }]}>
+    // ScrollView, not a plain View -- same small-screen safety fix as
+    // skill/[slug].tsx, so "Start recording" can't get pushed off-screen.
+    <ScrollView
+      style={{ flex: 1, backgroundColor: colors.background }}
+      contentContainerStyle={[styles.container, { paddingTop: insets.top + spacing.md, paddingBottom: spacing.xl }]}
+    >
       <Pressable onPress={closeOrGoHome} style={styles.closeBtn} hitSlop={12}>
         <X size={20} color={colors.textPrimary} />
       </Pressable>
 
       <Text style={styles.title}>Add a custom skill</Text>
-      <Text style={styles.subtitle}>
-        Teach Buildo something not in the list below. Custom skills aren&apos;t paid, but they go through the same
-        record → upload → train pipeline, and can be used in an app once trained.
-      </Text>
+      <Text style={styles.subtitle}>Not in the list below? Teach Looni a custom skill.</Text>
 
       <TextField
         label="Skill name"
@@ -61,13 +66,13 @@ export default function NewCustomSkillScreen() {
       />
 
       <Button label="Start recording" onPress={handleCreate} loading={busy} style={{ marginTop: spacing.md }} />
-    </View>
+    </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
   container: {
-    flex: 1,
     backgroundColor: colors.background,
     padding: spacing.lg,
   },
@@ -85,8 +90,8 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: fonts.display,
-    fontSize: 28,
-    color: colors.black,
+    fontSize: 24,
+    color: colors.textPrimary,
   },
   subtitle: {
     fontFamily: fonts.body,

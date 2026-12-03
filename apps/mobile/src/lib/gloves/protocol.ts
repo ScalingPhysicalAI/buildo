@@ -10,6 +10,12 @@
 
 // -- Shared shapes ----------------------------------------------------------
 
+// Two independent physical gloves now exist, told apart by the device's
+// own BLE name ("Glove-L"/"Glove-R") and by `side` in its hello/info --
+// see glove-link.ts's own comment on how that flows through to routing
+// both shared TCP ports.
+export type GloveSide = "left" | "right";
+
 export interface GloveWifiStatus {
   connected: boolean;
   ssid: string | null;
@@ -29,7 +35,11 @@ export interface GloveInfoAck {
   ok: true;
   // app_ip: null means no override was ever set, i.e. the glove is
   // auto-targeting the Wi-Fi gateway -- not that it has no receiver.
-  info: { device: "glove"; fw: string; wifi: GloveWifiStatus; app_ip: string | null };
+  // side: check this before sending Wi-Fi credentials -- it's the
+  // authoritative answer to "which physical glove did BLE actually just
+  // connect to", independent of (and a safety check against) whichever
+  // side the app meant to connect.
+  info: { device: "glove"; fw: string; wifi: GloveWifiStatus; app_ip: string | null; side?: GloveSide };
 }
 
 // -- Unsolicited BLE pushes (§2.4) -------------------------------------------
@@ -63,6 +73,12 @@ export function isGloveWifiEvent(message: Record<string, unknown>): message is G
 export interface HelloMessage {
   type: "hello";
   device: "glove";
+  // Which physical glove this is -- the authoritative signal the shared
+  // TCP ports route a new connection by (see shared-command-port.ts and
+  // shared-glove-data-port.ts), now that two can be connected at once.
+  // Optional only so a firmware that predates this field doesn't fail to
+  // parse; a hello missing it can't be routed to a specific side.
+  side?: GloveSide;
   fw: string;
   reset_reason: string;
   boot: number;
@@ -99,10 +115,31 @@ export interface AckMessage {
   info?: Record<string, unknown>;
   wifi?: GloveWifiStatus;
   error?: string;
+  // Sending the same `start`/`stop`/`test` again while it's already active
+  // acks {ok:true, repeated:true} instead of an error -- safe to resend on
+  // a missing ack without double-starting/stopping.
+  repeated?: boolean;
+  // Test command ack only: {name, test:true} and roughly how long the
+  // session will run. The authoritative end signal is still the unsolicited
+  // episode "test_done" push (see EpisodeMessage), not a client-side timer.
+  episode?: { name?: string; test?: boolean } | unknown;
+  seconds?: number;
   [key: string]: unknown;
 }
 
-export type CommandChannelMessage = HelloMessage | StatusMessage | AckMessage;
+// Unsolicited push ending a Test session (no `ref` -- it isn't replying to
+// anything the app sent): {"type":"episode","episode":"glove_test",
+// "reason":"test_done","test":true}. Didn't exist before the test command
+// did -- gloves had no episode concept at all until this.
+export interface EpisodeMessage {
+  type: "episode";
+  episode: string;
+  reason?: string;
+  test?: boolean;
+  [key: string]: unknown;
+}
+
+export type CommandChannelMessage = HelloMessage | StatusMessage | AckMessage | EpisodeMessage;
 
 export function parseCommandLine(line: string): CommandChannelMessage | null {
   const trimmed = line.trim();
@@ -121,6 +158,7 @@ export function parseCommandLine(line: string): CommandChannelMessage | null {
     case "hello":
     case "status":
     case "ack":
+    case "episode":
       return msg as unknown as CommandChannelMessage;
     default:
       return null;
@@ -148,8 +186,18 @@ export type GloveCommand =
   | { cmd: "forget_wifi"; seq?: number }
   | { cmd: "status"; seq?: number }
   | { cmd: "start"; episode: string; seq?: number }
-  | { cmd: "stop"; episode: string; seq?: number }
-  | { cmd: "data_ack"; data_seq: number };
+  // episode is optional here specifically for the test-session cancel path
+  // ({"cmd":"stop","seq":k} with no episode name) -- a real recording's
+  // stop still always passes one.
+  | { cmd: "stop"; episode?: string; seq?: number }
+  | { cmd: "data_ack"; data_seq: number }
+  // Live, unsaved sanity-check session: ack carries seconds/episode like
+  // glasses' own test command, refused with error:"busy" while a real
+  // recording is active. While active, data-channel frames are plain
+  // 302-byte WireHandPackets, not the normal encrypted 318-byte ones (see
+  // GloveLink's testActive flag) -- ends via the unsolicited episode
+  // "test_done" push, or immediately on {"cmd":"stop"}.
+  | { cmd: "test"; seq?: number };
 
 export function buildCommandLine(command: GloveCommand): string {
   return `${JSON.stringify(command)}\n`;
@@ -255,4 +303,25 @@ export function parseWireHandPacket(buf: Buffer): WireHandPacket {
   }
 
   return { bootId, seq, assembledAtMs, imu, fsr };
+}
+
+// parseWireHandPacket's `imu` is in PHYSICAL (wire) order, not anatomical
+// order -- exact mirror of gloves-reference/tools/glove_data.py's decode(),
+// which documents the same thing ("slots in PHYSICAL order, as sent").
+// Logical/anatomical slots (thumb mid, thumb tip, index mid, ... palm,
+// forearm -- what GloveHandView indexes by) need remapping first, via
+// logicalImu() below -- the same two-step split as glove_data.py's own
+// decode() + logical_imu(), and glove_data.py's own comment table:
+//   mux0: 0 forearm, 1 palm, 2 thumb distal, 3 thumb mid, 4 index distal,
+//         5 index mid, 6 middle distal, 7 middle mid
+//   mux1 (as 8-11): 0 ring distal, 1 ring mid, 2 pinky distal, 3 pinky mid
+// IMU_PHYSICAL_FOR_LOGICAL[logicalSlot] = physicalSlot (wire index) that
+// feeds it.
+export const IMU_PHYSICAL_FOR_LOGICAL = [3, 2, 5, 4, 7, 6, 9, 8, 11, 10, 1, 0] as const;
+
+// FSR fingers are wired directly in finger order already (no mux remap --
+// glove_data.py has no logical_imu-style helper for fsr), so only imu needs
+// this.
+export function logicalImu(imu: WireImuSample[]): WireImuSample[] {
+  return IMU_PHYSICAL_FOR_LOGICAL.map((physicalSlot) => imu[physicalSlot]);
 }

@@ -38,8 +38,6 @@ export interface SafeUser {
   tokenBalance: number;
   emailVerified: boolean;
   referralCode: string | null;
-  // Set once a government ID photo has been uploaded for KYC -- required
-  // before ordering the Buildo Development Kit (gadgets/order.tsx).
   kycIdImageUrl: string | null;
 }
 

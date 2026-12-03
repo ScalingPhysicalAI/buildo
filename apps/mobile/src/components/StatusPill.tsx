@@ -1,19 +1,21 @@
 import { StyleSheet, Text, View } from "react-native";
 
-import { colors, fonts, radii, spacing } from "../theme";
+import { useTheme } from "../lib/theme-context";
+import { fonts, radii, spacing, type Colors } from "../theme";
 
 type Tone = "neutral" | "success" | "warning" | "error" | "recording";
 
-const TONE_STYLES: Record<Tone, { bg: string; dot: string; text: string }> = {
+const makeToneStyles = (colors: Colors): Record<Tone, { bg: string; dot: string; text: string }> => ({
   neutral: { bg: colors.backgroundAlt, dot: colors.textMuted, text: colors.textMuted },
   success: { bg: colors.successSurface, dot: colors.success, text: colors.success },
   warning: { bg: colors.sandSurface, dot: colors.sandDark, text: colors.sandDark },
   error: { bg: colors.errorSurface, dot: colors.error, text: colors.error },
   recording: { bg: colors.errorSurface, dot: colors.recording, text: colors.recording },
-};
+});
 
 export function StatusPill({ label, tone = "neutral" }: { label: string; tone?: Tone }) {
-  const t = TONE_STYLES[tone];
+  const { colors } = useTheme();
+  const t = makeToneStyles(colors)[tone];
   return (
     <View style={[styles.pill, { backgroundColor: t.bg }]}>
       <View style={[styles.dot, { backgroundColor: t.dot }]} />

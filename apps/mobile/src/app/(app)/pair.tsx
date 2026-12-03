@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { router, useFocusEffect } from "expo-router";
-import { Bluetooth, Bug, ChevronDown, ChevronRight, Glasses, Hand, Battery, Settings, Wifi, X } from "lucide-react-native";
-import { Animated, Easing, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useFocusEffect } from "expo-router";
+import { Bluetooth, ChevronDown, ChevronRight, Glasses, Hand, Battery, Plug, X } from "lucide-react-native";
+import { ActivityIndicator, Animated, Easing, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "../../components/Button";
@@ -9,11 +9,26 @@ import { Card } from "../../components/Card";
 import { StatusPill } from "../../components/StatusPill";
 import { Alert } from "../../lib/alert";
 import { gloveSideFromName, isLikelyGlasses, isLikelyGlove, type Device } from "../../lib/ble/nordic-uart-link";
-import { BleState, enableBluetooth, getBleState, isLocationEnabled, openBluetoothSettings, openLocationSettings } from "../../lib/ble/radio-status";
+import {
+  BleState,
+  enableBluetooth,
+  getBleState,
+  isLocationEnabled,
+  openBluetoothSettings,
+  openLocationSettings,
+  waitForBluetoothOn,
+} from "../../lib/ble/radio-status";
 import { useDevices, type ConnectionStatus } from "../../lib/device-context";
-import { colors, fonts, radii, spacing } from "../../theme";
+import { useTheme } from "../../lib/theme-context";
+import { fonts, radii, spacing, type Colors } from "../../theme";
 
 const SCAN_DURATION_MS = 15000;
+
+const STATUS_LABEL: Record<ConnectionStatus, string> = {
+  connected: "Connected",
+  connecting: "Connecting…",
+  disconnected: "Not connected",
+};
 
 function PulsingIcon({ active, children }: { active: boolean; children: React.ReactNode }) {
   // Lazy useState initializer, not a ref read during render (react-hooks/refs).
@@ -40,33 +55,22 @@ function PulsingIcon({ active, children }: { active: boolean; children: React.Re
 function DeviceRow({
   icon,
   name,
-  detail,
   status,
   battery,
   error,
   onConnect,
   onDisconnect,
-  onReset,
-  resetBusy,
 }: {
   icon: React.ReactNode;
   name: string;
-  detail: string;
   status: ConnectionStatus;
   battery?: number | null;
   error?: string | null;
   onConnect: () => void;
   onDisconnect: () => void;
-  // Last-resort recovery, shown only alongside a connect error: recreates
-  // the shared native Bluetooth client (see
-  // NordicUartLink.resetSharedBleStack's own comment) for the well-known
-  // Android bug where a board keeps showing up in a scan but every connect
-  // to it times out -- normally only fixable by toggling system Bluetooth
-  // off/on. Optional so screens that don't wire it up (none currently do
-  // besides this one) just don't show it.
-  onReset?: () => void;
-  resetBusy?: boolean;
 }) {
+  const { colors, mode } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <Card style={styles.deviceCard}>
       <View style={styles.deviceTop}>
@@ -74,55 +78,48 @@ function DeviceRow({
           <PulsingIcon active={status === "connecting"}>{icon}</PulsingIcon>
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.deviceName}>{name}</Text>
-          <Text style={styles.deviceDetail}>{detail}</Text>
+          <Text style={styles.deviceName} numberOfLines={2}>
+            {name}
+          </Text>
+          <View style={styles.statusRow}>
+            <StatusPill
+              label={STATUS_LABEL[status]}
+              tone={status === "connected" ? "success" : status === "connecting" ? "warning" : "neutral"}
+            />
+            {status === "connected" && battery != null ? (
+              <View style={styles.batteryInline}>
+                <Battery size={12} color={colors.textMuted} />
+                <Text style={styles.batteryText}>{battery}%</Text>
+              </View>
+            ) : null}
+          </View>
         </View>
-        <StatusPill
-          label={status}
-          tone={status === "connected" ? "success" : status === "connecting" ? "warning" : "neutral"}
-        />
+
+        {status === "connected" ? (
+          <Pressable onPress={onDisconnect} style={styles.disconnectBtn} hitSlop={8}>
+            <X size={16} color={colors.textMuted} />
+          </Pressable>
+        ) : (
+          <Pressable
+            onPress={onConnect}
+            disabled={status === "connecting"}
+            style={[
+              styles.connectBtn,
+              mode === "light" && styles.connectBtnLight,
+              status === "connecting" && styles.connectBtnBusy,
+            ]}
+            hitSlop={8}
+          >
+            {status === "connecting" ? (
+              <ActivityIndicator size="small" color={colors.textMuted} />
+            ) : (
+              <Plug size={18} color={mode === "light" ? colors.sandDark : colors.black} />
+            )}
+          </Pressable>
+        )}
       </View>
 
-      {status === "connected" && battery != null ? (
-        <View style={styles.batteryRow}>
-          <Battery size={14} color={colors.textMuted} />
-          <Text style={styles.batteryText}>{battery}% battery</Text>
-        </View>
-      ) : null}
-
-      {status === "disconnected" && (
-        <>
-          <Button label={`Connect ${name}`} variant="secondary" onPress={onConnect} style={{ marginTop: spacing.sm }} />
-          {error ? <Text style={styles.connectErrorText}>{error}</Text> : null}
-          {error && onReset ? (
-            <Pressable onPress={onReset} disabled={resetBusy} style={styles.resetLink} hitSlop={8}>
-              <Text style={styles.resetLinkText}>
-                {resetBusy ? "Resetting Bluetooth…" : "Still won't connect? Reset Bluetooth and try again"}
-              </Text>
-            </Pressable>
-          ) : null}
-          {error ? (
-            // Reset above only clears OUR app's own BLE client -- on
-            // Android 12+ that's the most we can automate, since the OS no
-            // longer lets a regular app flip the system Bluetooth adapter
-            // itself (see NordicUartLink.resetSharedBleStack's comment).
-            // When even that hasn't fixed it, the real system toggle is the
-            // next thing to try -- this just saves hunting for the screen.
-            <Pressable onPress={openBluetoothSettings} style={styles.resetLink} hitSlop={8}>
-              <Text style={styles.resetLinkText}>Still stuck? Open Bluetooth settings to toggle it off/on</Text>
-            </Pressable>
-          ) : null}
-        </>
-      )}
-      {status === "connecting" && (
-        <Button label="Connecting…" variant="secondary" onPress={() => {}} loading style={{ marginTop: spacing.sm }} />
-      )}
-      {status === "connected" && (
-        <Pressable onPress={onDisconnect} style={styles.disconnectLink}>
-          <X size={13} color={colors.textMuted} />
-          <Text style={styles.disconnectText}>Disconnect</Text>
-        </Pressable>
-      )}
+      {error ? <Text style={styles.connectErrorText}>{error}</Text> : null}
     </Card>
   );
 }
@@ -130,6 +127,8 @@ function DeviceRow({
 export default function PairScreen() {
   const devices = useDevices();
   const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const [scanOpen, setScanOpen] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -137,28 +136,6 @@ export default function PairScreen() {
   const [scannedDevices, setScannedDevices] = useState<Map<string, Device>>(new Map());
   const [bleConnecting, setBleConnecting] = useState<string | null>(null);
   const [bleScanError, setBleScanError] = useState<string | null>(null);
-  // Which device's "Reset Bluetooth" is in flight, and the last reset's own
-  // error (distinct from the connect error shown above it -- resetBle()
-  // itself can fail, e.g. if it raced another device's own connect).
-  const [resettingDevice, setResettingDevice] = useState<string | null>(null);
-  // Which device the last reset error belongs to, kept alongside the
-  // message itself -- otherwise a reset failure for one row (e.g. glasses)
-  // would incorrectly render under a different row that has no connect
-  // error of its own to already gate it.
-  const [resetError, setResetError] = useState<{ device: string; message: string } | null>(null);
-
-  async function onResetBle(device: "glasses" | "left-glove" | "right-glove", retry: () => void) {
-    setResetError(null);
-    setResettingDevice(device);
-    try {
-      await devices.resetBle(device);
-      retry();
-    } catch (err) {
-      setResetError({ device, message: err instanceof Error ? err.message : String(err) });
-    } finally {
-      setResettingDevice(null);
-    }
-  }
 
   useFocusEffect(
     useCallback(() => {
@@ -168,13 +145,29 @@ export default function PairScreen() {
         const bleState = await getBleState();
         if (cancelled) return;
         if (bleState !== BleState.PoweredOn) {
-          Alert.alert("Turn on Bluetooth", "Starforge needs Bluetooth to connect to your glasses and gloves.", [
+          Alert.alert("Turn on Bluetooth", "Looni needs Bluetooth to connect to your glasses and gloves.", [
             { text: "Not now", style: "cancel" },
             {
               text: Platform.OS === "android" ? "Turn on" : "Open Settings",
               onPress: () => {
                 if (Platform.OS === "android") {
-                  enableBluetooth().catch(openBluetoothSettings);
+                  // enableBluetooth()'s own resolve/reject can't be trusted
+                  // on Android 12+ -- see its comment in radio-status.ts.
+                  // Swallow it and check what actually happened instead:
+                  // waitForBluetoothOn() watches the real adapter state,
+                  // so this reacts to what the user does in the system
+                  // dialog that just popped, rather than to a promise that
+                  // settles before they've even seen it. Only falls back
+                  // to Settings if it's genuinely still off after waiting.
+                  enableBluetooth().catch(() => undefined);
+                  waitForBluetoothOn().then((turnedOn) => {
+                    if (cancelled) return;
+                    if (turnedOn) {
+                      checkRadios(); // chain straight into the location check
+                    } else {
+                      openBluetoothSettings();
+                    }
+                  });
                 } else {
                   Linking.openSettings().catch(() => undefined);
                 }
@@ -188,7 +181,7 @@ export default function PairScreen() {
         if (cancelled || locationOn) return;
         Alert.alert(
           "Turn on Location",
-          "Android requires Location services to be on for Bluetooth scanning, even though Starforge doesn't use your location.",
+          "Android requires Location services to be on for Bluetooth scanning, even though Looni doesn't use your location.",
           [
             { text: "Not now", style: "cancel" },
             { text: "Open Settings", onPress: openLocationSettings },
@@ -288,39 +281,30 @@ export default function PairScreen() {
 
       <DeviceRow
         icon={<Glasses size={22} color={devices.glasses === "connected" ? colors.success : colors.sandDark} />}
-        name="Capture glasses"
-        detail="Streams first-person video"
+        name="Stereo Vision Camera"
         status={devices.glasses}
         battery={devices.glasses_battery}
-        error={devices.glasses_error ?? (resetError?.device === "glasses" ? resetError.message : null)}
+        error={devices.glasses_error}
         onConnect={devices.connectGlasses}
         onDisconnect={() => devices.disconnect("glasses")}
-        onReset={() => onResetBle("glasses", devices.connectGlasses)}
-        resetBusy={resettingDevice === "glasses"}
       />
 
       <DeviceRow
         icon={<Hand size={22} color={devices.leftGlove === "connected" ? colors.success : colors.sandDark} />}
         name="Creators Glove (left)"
-        detail="Streams hand pose + tactile data"
         status={devices.leftGlove}
-        error={devices.leftGlove_error ?? (resetError?.device === "left-glove" ? resetError.message : null)}
+        error={devices.leftGlove_error}
         onConnect={() => devices.connectGlove("left")}
         onDisconnect={() => devices.disconnect("left-glove")}
-        onReset={() => onResetBle("left-glove", () => devices.connectGlove("left"))}
-        resetBusy={resettingDevice === "left-glove"}
       />
 
       <DeviceRow
         icon={<Hand size={22} color={devices.rightGlove === "connected" ? colors.success : colors.sandDark} />}
         name="Creators Glove (right)"
-        detail="Streams hand pose + tactile data"
         status={devices.rightGlove}
-        error={devices.rightGlove_error ?? (resetError?.device === "right-glove" ? resetError.message : null)}
+        error={devices.rightGlove_error}
         onConnect={() => devices.connectGlove("right")}
         onDisconnect={() => devices.disconnect("right-glove")}
-        onReset={() => onResetBle("right-glove", () => devices.connectGlove("right"))}
-        resetBusy={resettingDevice === "right-glove"}
       />
 
       <Card style={styles.scanBanner}>
@@ -353,11 +337,11 @@ export default function PairScreen() {
                 style={styles.scanDeviceRow}
               >
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.deviceName}>
+                  <Text style={styles.scanDeviceName}>
                     {device.name ?? device.localName}
                     {isLikelyGlasses(device) || isLikelyGlove(device) ? " ✓" : ""}
                   </Text>
-                  <Text style={styles.deviceDetail}>
+                  <Text style={styles.scanDeviceDetail}>
                     {device.id} · {device.rssi ?? "?"} dBm
                   </Text>
                 </View>
@@ -371,23 +355,27 @@ export default function PairScreen() {
         ) : null}
       </Card>
 
-      <Pressable onPress={() => router.push("/glasses-stream")}>
+      {/* Hidden from Gadgets for now, per explicit request -- not deleted,
+          just unreachable from here. Route itself still works
+          (router.push("/glasses-stream")), and skill/[slug].tsx's own
+          "Preview" button still links straight to it. */}
+      {/* <Pressable onPress={() => router.push("/glasses-stream")}>
         <Card style={styles.debugCard}>
           <View style={styles.debugIconWrap}>
             <Wifi size={20} color={colors.sandDark} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.debugTitle}>Test connection</Text>
-            <Text style={styles.debugDetail}>
-              Live preview from both cameras and the glove -- confirms everything&apos;s actually working before you
-              record. Nothing shown here gets saved.
-            </Text>
+            <Text style={styles.debugTitle}>Preview</Text>
+            <Text style={styles.debugDetail}>Live camera + glove feed before recording.</Text>
           </View>
           <ChevronRight size={18} color={colors.textMuted} />
         </Card>
-      </Pressable>
+      </Pressable> */}
 
-      <Pressable onPress={() => router.push("/glasses-debug")}>
+      {/* Hidden from the main nav for production -- dev-only raw connection
+          tool, not meant for end users. Route itself still works
+          (router.push("/glasses-debug")), just unreachable from here. */}
+      {/* <Pressable onPress={() => router.push("/glasses-debug")}>
         <Card style={styles.debugCard}>
           <View style={styles.debugIconWrap}>
             <Bug size={20} color={colors.sandDark} />
@@ -400,27 +388,14 @@ export default function PairScreen() {
           </View>
           <ChevronRight size={18} color={colors.textMuted} />
         </Card>
-      </Pressable>
+      </Pressable> */}
 
-      <Pressable onPress={() => router.push("/hotspot-settings")}>
-        <Card style={styles.debugCard}>
-          <View style={styles.debugIconWrap}>
-            <Settings size={20} color={colors.sandDark} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.debugTitle}>Hotspot settings</Text>
-            <Text style={styles.debugDetail}>
-              Switch glasses/gloves Wi-Fi between the app&apos;s own auto hotspot and your phone&apos;s regular Hotspot.
-            </Text>
-          </View>
-          <ChevronRight size={18} color={colors.textMuted} />
-        </Card>
-      </Pressable>
     </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
   scroll: {
     padding: spacing.lg,
     paddingBottom: spacing.xxl,
@@ -428,7 +403,7 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: fonts.display,
     fontSize: 30,
-    color: colors.black,
+    color: colors.textPrimary,
   },
   subtitle: {
     fontFamily: fonts.body,
@@ -444,11 +419,11 @@ const styles = StyleSheet.create({
   deviceTop: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.sm,
+    gap: spacing.md,
   },
   iconWrap: {
-    width: 46,
-    height: 46,
+    width: 50,
+    height: 50,
     borderRadius: radii.md,
     backgroundColor: colors.sandSurface,
     alignItems: "center",
@@ -459,56 +434,57 @@ const styles = StyleSheet.create({
   },
   deviceName: {
     fontFamily: fonts.bodySemiBold,
-    fontSize: 15,
+    fontSize: 17,
     color: colors.textPrimary,
+    letterSpacing: 0.2,
   },
-  deviceDetail: {
-    fontFamily: fonts.body,
-    fontSize: 12,
-    color: colors.textMuted,
-    marginTop: 1,
-  },
-  batteryRow: {
+  statusRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    marginTop: spacing.sm,
+    gap: spacing.sm,
+    marginTop: 6,
   },
-  batteryText: {
-    fontFamily: fonts.body,
-    fontSize: 12,
-    color: colors.textMuted,
-  },
-  disconnectLink: {
+  batteryInline: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    alignSelf: "center",
-    marginTop: spacing.sm,
-    padding: spacing.xs,
   },
-  disconnectText: {
-    fontFamily: fonts.body,
-    fontSize: 12,
+  batteryText: {
+    fontFamily: fonts.technical,
+    fontSize: 11,
     color: colors.textMuted,
+  },
+  disconnectBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: radii.pill,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.backgroundAlt,
+  },
+  connectBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: radii.pill,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.accent,
+  },
+  // Light theme: a soft gold-tinted circle, same family as the device
+  // icon's own sandSurface wrap -- the solid, fully-saturated accent fill
+  // (kept for dark mode, where it's meant to read as the hero color) was
+  // too bright/attention-grabbing against this theme's pale cream card.
+  connectBtnLight: {
+    backgroundColor: colors.sandSurface,
+  },
+  connectBtnBusy: {
+    backgroundColor: colors.backgroundAlt,
   },
   connectErrorText: {
     fontFamily: fonts.body,
     fontSize: 12,
     color: colors.error,
-    marginTop: spacing.xs,
-    textAlign: "center",
-  },
-  resetLink: {
-    alignSelf: "center",
-    marginTop: spacing.xs,
-    padding: spacing.xs,
-  },
-  resetLinkText: {
-    fontFamily: fonts.body,
-    fontSize: 12,
-    color: colors.sandDark,
-    textDecorationLine: "underline",
+    marginTop: spacing.sm,
   },
   debugCard: {
     flexDirection: "row",
@@ -555,6 +531,17 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     borderTopWidth: 1,
     borderTopColor: colors.border,
+  },
+  scanDeviceName: {
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 14,
+    color: colors.textPrimary,
+  },
+  scanDeviceDetail: {
+    fontFamily: fonts.body,
+    fontSize: 12,
+    color: colors.textMuted,
+    marginTop: 1,
   },
   scanConnectLabel: {
     fontFamily: fonts.bodySemiBold,

@@ -41,6 +41,43 @@ export class HotspotLocationServicesDisabledError extends Error {
   }
 }
 
+// Android's own WifiManager.LocalOnlyHotspotCallback.onFailed(reason) --
+// reason=3 is ERROR_INCOMPATIBLE_MODE: the Wi-Fi radio is currently in a
+// mode this phone can't also run a local-only hotspot in. In practice
+// that's almost always one of: the phone's own Personal Hotspot/tethering
+// is on, Wi-Fi Direct is active (Quick Share, Smart View, a wireless
+// display, etc.), or (on a phone that doesn't support concurrent STA+AP)
+// it's currently joined to a Wi-Fi network. None of those are things this
+// app did -- they're the phone's own Wi-Fi state -- so there's nothing to
+// retry here; just surface it with something actionable instead of a bare
+// "reason=3". reason=1 (ERROR_NO_CHANNEL) and reason=4
+// (ERROR_TETHERING_DISALLOWED, usually an MDM/parental-control restriction)
+// get the same treatment; reason=2 (ERROR_GENERIC) has no more specific
+// cause to name.
+export class HotspotStartFailedError extends Error {
+  constructor(reason: number) {
+    super(
+      reason === 3
+        ? "The phone's Wi-Fi is busy in a mode that can't also run this hotspot (ERROR_INCOMPATIBLE_MODE) -- " +
+            "turn off the phone's own Personal Hotspot/tethering and any Wi-Fi Direct feature (Quick Share, Smart " +
+            "View, a wireless display), or disconnect from Wi-Fi if this phone doesn't support staying connected " +
+            "while also hosting this hotspot, then try again."
+        : reason === 1
+          ? "No Wi-Fi channel is available for the hotspot right now (ERROR_NO_CHANNEL) -- try again in a moment."
+          : reason === 4
+            ? "A device policy (MDM or parental controls) is blocking tethering/hotspots on this phone (ERROR_TETHERING_DISALLOWED)."
+            : `startLocalOnlyHotspot failed for an unspecified reason (reason=${reason}) -- try again, or restart Wi-Fi.`
+    );
+    this.name = "HotspotStartFailedError";
+  }
+}
+
+function hotspotFailedReason(error: unknown): number | undefined {
+  const message = (error as { message?: string } | null)?.message;
+  const match = message?.match(/reason=(\d+)/);
+  return match ? Number(match[1]) : undefined;
+}
+
 async function requestHotspotPermissions(): Promise<void> {
   const results = await PermissionsAndroid.requestMultiple([
     PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
@@ -82,6 +119,10 @@ export async function startHotspot(): Promise<LocalHotspotReservation> {
     if (code === "ERR_LOCATION_SERVICES_DISABLED") {
       throw new HotspotLocationServicesDisabledError();
     }
+    if (code === "ERR_HOTSPOT_FAILED") {
+      const reason = hotspotFailedReason(error);
+      if (reason !== undefined) throw new HotspotStartFailedError(reason);
+    }
     if (code !== "ERR_PERMISSION") throw error;
   }
 
@@ -103,6 +144,10 @@ export async function startHotspot(): Promise<LocalHotspotReservation> {
         "Still rejected after permissions were confirmed granted -- fully close and reopen the app (not just background it), " +
           "or reinstall if you changed app.json's permissions since the last native build."
       );
+    }
+    if (code === "ERR_HOTSPOT_FAILED") {
+      const reason = hotspotFailedReason(error);
+      if (reason !== undefined) throw new HotspotStartFailedError(reason);
     }
     throw error;
   }

@@ -1,11 +1,11 @@
 // Developer screen for the real glasses connection -- BLE stays on always;
 // recording brings Wi-Fi up for the episode and drops it on stop.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "../../components/Button";
-import { CopyLogsButton, Row, Section, STATE_LABEL } from "../../components/DebugPanels";
+import { LogActions, Row, Section, STATE_LABEL } from "../../components/DebugPanels";
 import { GlassesVideoPanel } from "../../components/GlassesVideoPanel";
 import { GloveHandView } from "../../components/GloveHandView";
 import { isLikelyGlasses, type Device } from "../../lib/ble/nordic-uart-link";
@@ -25,7 +25,8 @@ import type {
 import { generateDummyHandPacket } from "../../lib/gloves/dummy-hand-data";
 import { useSkills } from "../../lib/skills-context";
 import type { SkillCatalogEntry } from "../../lib/skills-api";
-import { colors, fonts, radii, spacing } from "../../theme";
+import { useTheme } from "../../lib/theme-context";
+import { fonts, radii, spacing, type Colors } from "../../theme";
 
 const SCAN_DURATION_MS = 15000;
 
@@ -76,6 +77,8 @@ function GloveLiveStateRows({
   status: GloveStatusMessage | null;
   packetCount: number;
 }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <>
       {hello ? (
@@ -100,6 +103,8 @@ function GloveLiveStateRows({
 
 export default function GlassesDebugScreen() {
   const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   // Shares the one app-wide GlassesSession from DeviceProvider -- don't
   // construct a second one here, it'll double-bind the TCP servers.
   const devices = useDevices();
@@ -940,7 +945,7 @@ export default function GlassesDebugScreen() {
       </Section>
 
       <Section title="Log">
-        <CopyLogsButton lines={log} />
+        <LogActions lines={log} onClear={() => setLog([])} />
         {log.length === 0 ? <Text style={styles.sectionHint}>Nothing yet.</Text> : null}
         {log.map((line, i) => (
           <Text key={i} style={styles.logLine}>
@@ -952,7 +957,8 @@ export default function GlassesDebugScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
   scroll: {
     padding: spacing.lg,
     paddingBottom: spacing.xxl,
@@ -960,7 +966,7 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: fonts.display,
     fontSize: 28,
-    color: colors.black,
+    color: colors.textPrimary,
   },
   subtitle: {
     fontFamily: fonts.body,

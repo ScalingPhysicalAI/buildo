@@ -112,6 +112,11 @@ export interface AckMessage {
   repeated?: boolean;
   warnings?: string[];
   burst?: boolean;
+  // Test session ack only: roughly how long the live session will run
+  // (seconds) -- the authoritative end signal is still the unsolicited
+  // episode "stop"/test_done message (see EpisodeEventMessage), not a
+  // client-side timer built from this number.
+  seconds?: number;
   [key: string]: unknown;
 }
 
@@ -129,6 +134,10 @@ export interface EpisodeEventMessage {
   event: "start" | "slave_lost" | "slave_back" | "battery_low" | "stop";
   ep: string;
   reason?: string;
+  // Present (true) on the unsolicited end-of-test push (reason:"test_done")
+  // -- the authoritative "test session is over, switch back to normal
+  // (encrypted) mode" signal, per the Test session spec.
+  test?: boolean;
   [key: string]: unknown;
 }
 
@@ -178,7 +187,10 @@ export function parseCommandLine(line: string): CommandChannelMessage | null {
 // PROTOCOL_GLASSES.md's command table.
 export type GlassesCommand =
   | { cmd: "start"; episode: string; seq?: number; require_slave?: boolean }
-  | { cmd: "stop"; episode: string; seq?: number }
+  // episode is optional here specifically for the test-session cancel
+  // button ({"cmd":"stop"} with nothing else, per the Test session spec) --
+  // a real recording's stop still always passes it.
+  | { cmd: "stop"; episode?: string; seq?: number }
   | { cmd: "video"; on: boolean; every?: number; quality?: number; seq?: number }
   | { cmd: "status"; seq?: number }
   | { cmd: "sync"; seq?: number }
@@ -188,7 +200,13 @@ export type GlassesCommand =
   // Refused with {ok:false, error:"recording"} while an episode is active --
   // must come after `stop`. Ack first, then ~0.5s later the board closes
   // this TCP connection and Glasses-L starts advertising over BLE again.
-  | { cmd: "forget_wifi"; seq?: number };
+  | { cmd: "forget_wifi"; seq?: number }
+  // Live, unsaved sanity-check session (Test session spec): unlike `start`,
+  // never produces a recording, refused with error:"busy" while a real
+  // episode is active. Ack takes ~5s (camera warm-up) and can carry
+  // `warnings` -- see AckMessage. Firmware before 0.10 doesn't know this
+  // command at all and replies with the generic "unknown command" error.
+  | { cmd: "test"; seq?: number };
 
 export function buildCommandLine(command: GlassesCommand): string {
   return `${JSON.stringify(command)}\n`;
@@ -227,6 +245,11 @@ export interface FrameMessage {
   v: number;
   src: "master";
   seq: number;
+  // Present (true) during a test session only -- this is the one case a
+  // plaintext frame message is expected during otherwise-normal operation
+  // (every other data-channel message is the encrypted envelope below).
+  // Per the Test session spec: show it live, never save or upload it.
+  test?: boolean;
 }
 
 export interface DataEpisodeMarker {

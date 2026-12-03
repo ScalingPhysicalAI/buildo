@@ -1,6 +1,8 @@
+import { useMemo } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from "react-native";
 
-import { colors, fonts, radii, spacing } from "../theme";
+import { useTheme } from "../lib/theme-context";
+import { fonts, radii, spacing, type Colors } from "../theme";
 
 type Variant = "primary" | "secondary" | "danger" | "ghost" | "cream";
 
@@ -21,6 +23,10 @@ export function Button({
   icon?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const variantStyles = useMemo(() => makeVariantStyles(colors), [colors]);
+  const labelStyles = useMemo(() => makeLabelStyles(colors), [colors]);
   const isDisabled = disabled || loading;
 
   return (
@@ -36,7 +42,7 @@ export function Button({
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={variant === "primary" || variant === "danger" ? colors.white : colors.sandDark} />
+        <ActivityIndicator color={variant === "primary" || variant === "danger" ? colors.black : colors.sandDark} />
       ) : (
         <>
           {icon}
@@ -47,57 +53,63 @@ export function Button({
   );
 }
 
-const styles = StyleSheet.create({
-  base: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 16,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radii.pill,
-    minHeight: 54,
-  },
-  pressed: {
-    transform: [{ scale: 0.98 }],
-    opacity: 0.9,
-  },
-  disabled: {
-    opacity: 0.5,
-  },
-  label: {
-    fontFamily: fonts.bodySemiBold,
-    fontSize: 16,
-    letterSpacing: 0.2,
-    textAlign: "center",
-  },
-});
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
+    base: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      paddingVertical: 16,
+      paddingHorizontal: spacing.lg,
+      borderRadius: radii.pill,
+      minHeight: 54,
+    },
+    pressed: {
+      transform: [{ scale: 0.98 }],
+      opacity: 0.9,
+    },
+    disabled: {
+      opacity: 0.5,
+    },
+    label: {
+      fontFamily: fonts.bodySemiBold,
+      fontSize: 16,
+      letterSpacing: 0.2,
+      textAlign: "center",
+    },
+  });
 
-const variantStyles = StyleSheet.create({
-  primary: {
-    backgroundColor: colors.black,
-  },
-  secondary: {
-    backgroundColor: colors.surface,
-    borderWidth: 1.5,
-    borderColor: colors.borderStrong,
-  },
-  danger: {
-    backgroundColor: colors.error,
-  },
-  ghost: {
-    backgroundColor: "transparent",
-  },
-  cream: {
-    backgroundColor: colors.skin,
-    borderWidth: 1,
-    borderColor: colors.skinBorder,
-  },
-});
+// Primary CTAs use the brand gold accent (dark text on it reads clean in
+// both themes, unlike the old flat colors.black fill which went invisible
+// once dark mode made "ink" colors light).
+const makeVariantStyles = (colors: Colors) =>
+  StyleSheet.create({
+    primary: {
+      backgroundColor: colors.accent,
+    },
+    secondary: {
+      backgroundColor: colors.surface,
+      borderWidth: 1.5,
+      borderColor: colors.borderStrong,
+    },
+    danger: {
+      backgroundColor: colors.error,
+    },
+    ghost: {
+      backgroundColor: "transparent",
+    },
+    cream: {
+      backgroundColor: colors.skin,
+      borderWidth: 1,
+      borderColor: colors.skinBorder,
+    },
+  });
 
-const labelStyles = StyleSheet.create({
-  primary: { color: colors.white },
-  secondary: { color: colors.textPrimary },
-  danger: { color: colors.white },
-  ghost: { color: colors.sandDark },
-  cream: { color: colors.black },
-});
+const makeLabelStyles = (colors: Colors) =>
+  StyleSheet.create({
+    primary: { color: colors.black },
+    secondary: { color: colors.textPrimary },
+    danger: { color: colors.white },
+    ghost: { color: colors.sandDark },
+    cream: { color: colors.black },
+  });

@@ -1,21 +1,41 @@
-// Saves an episode's glasses AND glove data to the phone's own storage as
-// it's recorded, instead of discarding it after display -- one combined
-// recorder/zip/upload for the whole debug session, not two. Both are
-// encrypted and this app has no key for either, so it saves exactly what
-// came off each wire, undecoded:
-//   video-left.rtp / video-right.rtp   4-byte-BE-length-prefixed RTP packets (glasses)
-//   data.jsonl                         every glasses data-channel line, as received
-//   glove-data.bin                     every glove frame (318 bytes each), concatenated raw
-//   meta.json                          hello/data_hellos/summary/sessions/status/glove
+// Saves an episode's glasses AND both gloves' data to the phone's own
+// storage as it's recorded, instead of discarding it after display -- one
+// combined recorder/zip/upload for the whole debug session, not two (or
+// three). Both are encrypted and this app has no key for either, so it
+// saves exactly what came off each wire, undecoded:
+//   video-left.rtp / video-right.rtp         4-byte-BE-length-prefixed RTP packets (glasses)
+//   data.jsonl                                every glasses data-channel line, as received
+//   glove-left-data.bin / glove-right-data.bin  that glove's frames (318 bytes each), concatenated raw
+//   meta.json                                 hello/data_hellos/summary/sessions/status/glove
 // The glasses portion matches enc_tool.py's own `record` command layout
 // exactly, so its decrypt/decrypt_video (server-side only, never in this
-// app) work against a real phone capture unmodified; glove-data.bin is this
-// app's own addition, decrypted server-side by porting glove_decrypt_tool.py
-// (see apps/portal/scripts/decrypt-episode.ts).
+// app) work against a real phone capture unmodified; the glove-*-data.bin
+// files are this app's own addition, decrypted server-side by porting
+// glove_decrypt_tool.py (see apps/portal/scripts/decrypt-episode.ts) --
+// each glove has its own BLE board and its own session id (sid), so its
+// frames are kept in their own file rather than interleaved in one.
 // episode.json is this app's own bookkeeping (environment/skill/timestamps)
 // -- enc_tool.py doesn't know about those, so it's kept separate from meta.json.
+import { Buffer } from "buffer";
+
 import { Directory, File, FileMode, Paths, type FileHandle } from "expo-file-system";
 import { zipSync, type Zippable } from "fflate";
+
+import type { GloveSide } from "../gloves/protocol";
+
+// Glove frames arrive in bursts -- glove-link.ts drains every complete
+// frame buffered in a single TCP chunk synchronously, in a tight loop, so
+// several saveGloveFrame() calls can fire back to back with zero gap
+// between them (unlike video/data, which get one native write call per
+// actual socket event, spread out over real time). One tiny 318-byte
+// native writeBytes() call per single frame was observed to silently lose
+// the vast majority of frames under that kind of burst: the in-memory
+// "frames received" count reached the thousands while the file on disk
+// had only a handful of frames' worth of bytes. Batching several frames
+// into one larger native write call cuts how many of those calls happen
+// without changing which bytes get written or when -- it's the same data,
+// just handed to the native layer in fewer, bigger pieces.
+const GLOVE_FLUSH_BATCH_SIZE = 16;
 
 export interface EpisodeMeta {
   episodeName: string;
@@ -30,7 +50,7 @@ export interface EpisodeSummary {
   durationSec: number;
   packetCount: { left: number; right: number };
   dataLineCount: number;
-  gloveFrameCount: number;
+  gloveFrameCount: { left: number; right: number };
 }
 
 interface VideoSessionBoundary {
@@ -56,15 +76,16 @@ export class EpisodeRecorder {
   private videoHandles: { left: FileHandle | null; right: FileHandle | null } = { left: null, right: null };
   private dataHandle: FileHandle | null = null;
   private dataLineCount = 0;
-  private gloveHandle: FileHandle | null = null;
-  private gloveFrameCount = 0;
+  private gloveHandles: { left: FileHandle | null; right: FileHandle | null } = { left: null, right: null };
+  private gloveFrameCount = { left: 0, right: 0 };
+  private glovePending: { left: Uint8Array[]; right: Uint8Array[] } = { left: [], right: [] };
   private readonly startedAtMs = Date.now();
 
   private hello: unknown = null;
   private dataHellos: unknown[] = [];
   private summary: unknown = null;
   private lastStatus: unknown = null;
-  private gloveHello: unknown = null;
+  private gloveHellos: { left: unknown; right: unknown } = { left: null, right: null };
 
   constructor(private readonly meta: EpisodeMeta) {
     this.directory = new Directory(Paths.document, EPISODES_ROOT, meta.episodeName);
@@ -74,17 +95,16 @@ export class EpisodeRecorder {
     dataFile.create({ overwrite: true });
     this.dataHandle = dataFile.open(FileMode.Append);
 
-    const gloveFile = new File(this.directory, "glove-data.bin");
-    gloveFile.create({ overwrite: true });
-    this.gloveHandle = gloveFile.open(FileMode.Append);
-
-    // Both created up front, even if one side never gets a single packet
-    // (e.g. no slave camera this episode) -- meta.json always lists both
-    // left and right, and the server's decrypt_video() opens every file it
-    // names there unconditionally. A missing file would be a crash on the
-    // server side instead of just "0 packets, 0 frames" for that side.
+    // Every file below is created up front, even if that side never gets a
+    // single packet/frame this episode (e.g. no slave camera, or only one
+    // glove connected) -- meta.json always lists both sides for both
+    // devices, and the server's decrypt step opens every file it names
+    // there unconditionally. A missing file would be a crash on the server
+    // side instead of just "0 packets/frames" for that side.
     this.videoHandles.left = this.openVideoFile("left");
     this.videoHandles.right = this.openVideoFile("right");
+    this.gloveHandles.left = this.openGloveFile("left");
+    this.gloveHandles.right = this.openGloveFile("right");
   }
 
   private openVideoFile(side: "left" | "right"): FileHandle {
@@ -105,12 +125,27 @@ export class EpisodeRecorder {
     return handle;
   }
 
+  private openGloveFile(side: GloveSide): FileHandle {
+    const file = new File(this.directory, `glove-${side}-data.bin`);
+    file.create({ overwrite: true });
+    return file.open(FileMode.Append);
+  }
+
+  private gloveHandle(side: GloveSide): FileHandle {
+    let handle = this.gloveHandles[side];
+    if (!handle) {
+      handle = this.openGloveFile(side);
+      this.gloveHandles[side] = handle;
+    }
+    return handle;
+  }
+
   setHello(hello: unknown) {
     this.hello = hello;
   }
 
-  setGloveHello(hello: unknown) {
-    this.gloveHello = hello;
+  setGloveHello(side: GloveSide, hello: unknown) {
+    this.gloveHellos[side] = hello;
   }
 
   addDataHello(message: unknown) {
@@ -152,10 +187,23 @@ export class EpisodeRecorder {
   // Raw 318-byte glove frame, still encrypted, never decoded -- see
   // glove-link.ts's RawGlovePacket. Fixed size, so no length prefix is
   // needed (unlike video-*.rtp's variable-length RTP packets) -- the server
-  // just reads 318 bytes at a time.
-  saveGloveFrame(frame: Uint8Array) {
-    this.gloveHandle?.writeBytes(frame);
-    this.gloveFrameCount++;
+  // just reads 318 bytes at a time. Each glove writes into its own file
+  // (see openGloveFile) -- their frames are never interleaved into one.
+  // Buffered, not written immediately -- see GLOVE_FLUSH_BATCH_SIZE's own
+  // comment. gloveFrameCount only advances once a batch's write actually
+  // happens (flushGloveBuffer), so it never claims a frame is saved before
+  // it really is.
+  saveGloveFrame(side: GloveSide, frame: Uint8Array) {
+    this.glovePending[side].push(frame);
+    if (this.glovePending[side].length >= GLOVE_FLUSH_BATCH_SIZE) this.flushGloveBuffer(side);
+  }
+
+  private flushGloveBuffer(side: GloveSide) {
+    const pending = this.glovePending[side];
+    if (pending.length === 0) return;
+    this.glovePending[side] = [];
+    this.gloveHandle(side).writeBytes(Buffer.concat(pending.map((f) => Buffer.from(f))));
+    this.gloveFrameCount[side] += pending.length;
   }
 
   packetCountFor(side: "left" | "right") {
@@ -163,13 +211,20 @@ export class EpisodeRecorder {
   }
 
   finish(): EpisodeSummary {
+    // Must happen before the close() calls below -- a write after close()
+    // would throw, and anything still sitting in glovePending at this
+    // point is the tail of the episode, not a partial/incomplete frame.
+    this.flushGloveBuffer("left");
+    this.flushGloveBuffer("right");
+
     this.videoHandles.left?.close();
     this.videoHandles.right?.close();
     this.dataHandle?.close();
-    this.gloveHandle?.close();
+    this.gloveHandles.left?.close();
+    this.gloveHandles.right?.close();
     this.videoHandles = { left: null, right: null };
     this.dataHandle = null;
-    this.gloveHandle = null;
+    this.gloveHandles = { left: null, right: null };
 
     const stoppedAtMs = Date.now();
     const summary: EpisodeSummary = {
@@ -178,13 +233,15 @@ export class EpisodeRecorder {
       durationSec: Math.round((stoppedAtMs - this.startedAtMs) / 1000),
       packetCount: { ...this.packetCount },
       dataLineCount: this.dataLineCount,
-      gloveFrameCount: this.gloveFrameCount,
+      gloveFrameCount: { ...this.gloveFrameCount },
     };
 
     // meta.json -- the glasses portion matches enc_tool.py's record() shape
     // exactly, so its decrypt/decrypt_video (server-side) read a phone
     // capture unmodified; `glove` is this app's own addition, read by
-    // apps/portal/scripts/decrypt-episode.ts's glove decrypt port instead.
+    // apps/portal/scripts/decrypt-episode.ts's glove decrypt port instead
+    // -- one entry per side, each with its own hello (and so its own sid
+    // to decrypt with) and its own frame count.
     const meta = {
       hello: this.hello,
       data_hellos: this.dataHellos,
@@ -194,7 +251,10 @@ export class EpisodeRecorder {
         right: { packets: this.packetCount.right, sessions: this.sessions.right.map((s) => [s.index, s.enc]) },
       },
       status: this.lastStatus,
-      glove: { hello: this.gloveHello, frameCount: this.gloveFrameCount },
+      glove: {
+        left: { hello: this.gloveHellos.left, frameCount: this.gloveFrameCount.left },
+        right: { hello: this.gloveHellos.right, frameCount: this.gloveFrameCount.right },
+      },
     };
     new File(this.directory, "meta.json").write(JSON.stringify(meta, null, 1));
 
@@ -233,7 +293,8 @@ export class EpisodeRecorder {
     this.videoHandles.left?.close();
     this.videoHandles.right?.close();
     this.dataHandle?.close();
-    this.gloveHandle?.close();
+    this.gloveHandles.left?.close();
+    this.gloveHandles.right?.close();
     if (this.directory.exists) this.directory.delete();
   }
 }

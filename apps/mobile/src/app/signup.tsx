@@ -1,5 +1,5 @@
 import { Eye, EyeOff, Sparkles } from "lucide-react-native";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   KeyboardAvoidingView,
@@ -16,10 +16,13 @@ import { Button } from "../components/Button";
 import { Logo } from "../components/Logo";
 import { TextField } from "../components/TextField";
 import { useAuth } from "../lib/auth-context";
-import { colors, fonts, radii, spacing } from "../theme";
+import { useTheme } from "../lib/theme-context";
+import { fonts, radii, spacing, type Colors } from "../theme";
 
 export default function SignupScreen() {
   const { signup } = useAuth();
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -52,7 +55,7 @@ export default function SignupScreen() {
     setLoading(true);
     try {
       await signup(name.trim(), email, password, "DEVELOPER");
-      router.replace("/(app)");
+      router.replace("/train");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't create your account");
     } finally {
@@ -75,17 +78,14 @@ export default function SignupScreen() {
           <View style={styles.heroIcon}>
             <Sparkles size={32} color={colors.sandDark} strokeWidth={1.5} />
           </View>
-          <Text style={styles.title}>BUILDO CREATORS</Text>
-          <Text style={styles.subtitle}>Become a Buildo Creator to earn rewards</Text>
-          <View style={styles.bonusPill}>
-            <Text style={styles.bonusPillText}>Get $20 instant on Sign up</Text>
-          </View>
+          <Text style={styles.title}>LOONI</Text>
+          <Text style={styles.subtitle}>Create an account to collect data for Looni</Text>
         </Animated.View>
 
         <Animated.View style={{ opacity: fade, transform: [{ translateY: slide }] }}>
           <View style={styles.card}>
             <Logo tag="mobile" size={18} />
-            <Text style={styles.cardHint}>Create your Buildo Studio account</Text>
+            <Text style={styles.cardHint}>Create your Looni account</Text>
 
             <TextField
               label="Name"
@@ -103,7 +103,7 @@ export default function SignupScreen() {
               value={email}
               onChangeText={setEmail}
               onFocus={scrollToEnd}
-              placeholder="you@starforgerobotics.com"
+              placeholder="you@looni.ai"
             />
             <TextField
               label="Password"
@@ -141,7 +141,8 @@ export default function SignupScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
   scroll: {
     flexGrow: 1,
     justifyContent: "center",
@@ -163,7 +164,7 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: fonts.display,
     fontSize: 34,
-    color: colors.black,
+    color: colors.textPrimary,
     letterSpacing: 1,
   },
   subtitle: {
@@ -174,21 +175,6 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
     paddingHorizontal: spacing.md,
     lineHeight: 21,
-  },
-  bonusPill: {
-    backgroundColor: colors.sandSurface,
-    borderWidth: 1,
-    borderColor: colors.sandLight,
-    borderRadius: radii.pill,
-    paddingVertical: 8,
-    paddingHorizontal: spacing.md,
-    marginTop: spacing.md,
-  },
-  bonusPillText: {
-    fontFamily: fonts.bodySemiBold,
-    fontSize: 13,
-    color: colors.sandDark,
-    letterSpacing: 0.2,
   },
   card: {
     backgroundColor: colors.surfaceRaised,

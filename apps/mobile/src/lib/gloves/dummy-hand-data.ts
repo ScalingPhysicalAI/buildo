@@ -1,9 +1,12 @@
 // Synthetic WireHandPacket generator -- NOT real telemetry. Lets the hand
-// rig in GloveHandView be demoed/tested with no physical glove connected,
-// by producing packets in the exact same shape a real one sends (same slot
-// order, same struct, per PROTOCOL_GLOVES_UPDATED.md §4) so the view needs
-// zero demo-specific branches: it can't tell this apart from a real
-// packet, and callers must make clear in the UI that this is dummy data.
+// rig in GloveHandView be demoed/tested with no physical glove connected.
+// Produces its `imu` array already in LOGICAL/anatomical slot order (thumb
+// mid, thumb tip, ...), i.e. the shape GloveHandView actually indexes by --
+// NOT the real wire layout, which is PHYSICAL (mux) order and needs
+// protocol.ts's logicalImu() remap first (see glove-link.ts). A real
+// packet is remapped before it ever reaches here, so by the time either
+// one reaches GloveHandView, both are in the same logical order and the
+// view needs zero demo-specific branches.
 import type { WireFsrFinger, WireHandPacket, WireImuSample } from "./protocol";
 
 function axisAngleQuat(angleRad: number): { w: number; x: number; y: number; z: number } {

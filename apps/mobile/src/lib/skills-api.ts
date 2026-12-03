@@ -1,9 +1,7 @@
-// Talks to the portal's /api/skills and /api/apps routes -- the record-a-
-// skill-for-pay catalog, the 24h training timer, and the app builder. Same
-// bearer-token request() helper as api.ts.
+// Talks to the portal's /api/skills routes -- the skill catalog and the
+// 24h training timer. Same bearer-token request() helper as api.ts.
 
 import { request, SERVER_URL } from "./api";
-import type { SafeUser } from "./api";
 
 export type CollectionStatus = "UPLOADED" | "TRAINING" | "TRAINED" | "FAILED";
 
@@ -87,99 +85,4 @@ export async function createCustomSkill(name: string): Promise<SkillDefinition> 
     body: JSON.stringify({ name }),
   });
   return data.skill;
-}
-
-export type AppCategory = "HOME" | "SHOP" | "OFFICE" | "WAREHOUSE" | "HOSPITAL";
-export type AppDeployStatus = "DRAFT" | "TESTING" | "PASSED" | "FAILED" | "LIVE";
-
-export interface AppTestReport {
-  passed: boolean;
-  checks: { id: string; label: string; passed: boolean }[];
-  metrics: { taskSuccessRate: number; skillCount: number };
-  ranAt: string;
-}
-
-export interface AppListingSkill {
-  id: string;
-  skillCollectionId: string;
-  skillCollection: SkillCollectionSession & { skill: SkillDefinition };
-}
-
-export interface AppListing {
-  id: string;
-  name: string;
-  description: string | null;
-  category: AppCategory;
-  iconUrl: string | null;
-  videoUrl: string | null;
-  status: AppDeployStatus;
-  testReport: AppTestReport | null;
-  publishedAt: string | null;
-  testingEndsAt: string | null;
-  earnings: number;
-  installCount: number;
-  // Live count of robot owners with a currently-paid subscription to this
-  // app (apps/owner) -- computed from SkillSubscription.subscribedUntil >
-  // now, not a cumulative counter. Drops back down the moment a
-  // subscription lapses and isn't renewed, with no cron needed (resolved
-  // on every read, same pattern as the 7-day testing window above).
-  subscriberCount: number;
-  createdAt: string;
-  skills: AppListingSkill[];
-}
-
-export interface AppStoreListing extends Omit<AppListing, "earnings"> {
-  user: { id: string; name: string };
-  installedByMe: boolean;
-}
-
-export async function fetchApps(): Promise<AppListing[]> {
-  const data = await request<{ apps: AppListing[] }>("/api/apps");
-  return data.apps;
-}
-
-export async function fetchAppStore(): Promise<AppStoreListing[]> {
-  const data = await request<{ apps: AppStoreListing[] }>("/api/app-store");
-  return data.apps;
-}
-
-export async function installApp(id: string): Promise<{ installCount: number }> {
-  return request<{ installCount: number }>(`/api/apps/${id}/install`, { method: "POST" });
-}
-
-export interface AppHistory {
-  last30: { revenue: number; payments: number };
-  last90: { revenue: number; payments: number };
-  // Last 14 days, oldest first -- one bar in the build detail page's
-  // sparkline per entry.
-  daily: { date: string; revenue: number }[];
-}
-
-export async function fetchAppHistory(id: string): Promise<AppHistory> {
-  return request<AppHistory>(`/api/apps/${id}/history`);
-}
-
-export async function createApp(input: {
-  name: string;
-  description?: string;
-  category: AppCategory;
-  skillCollectionIds: string[];
-}): Promise<AppListing> {
-  const data = await request<{ app: AppListing }>("/api/apps", {
-    method: "POST",
-    body: JSON.stringify(input),
-  });
-  return data.app;
-}
-
-export async function deployApp(id: string): Promise<{ app: AppListing; user?: SafeUser }> {
-  return request<{ app: AppListing; user?: SafeUser }>(`/api/apps/${id}/deploy`, { method: "POST" });
-}
-
-export async function deleteApp(id: string): Promise<void> {
-  await request<{ ok: true }>(`/api/apps/${id}`, { method: "DELETE" });
-}
-
-export async function publishApp(id: string): Promise<{ user: SafeUser; app: AppListing }> {
-  return request<{ user: SafeUser; app: AppListing }>(`/api/apps/${id}/publish`, { method: "POST" });
 }

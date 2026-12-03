@@ -8,11 +8,42 @@
 // (glasses-link.ts, glove-link.ts, the sessions) only ever consumes the
 // same LocalHotspotReservation shape either path produces, so nothing else
 // needs to know which one is active.
-import { Platform } from "react-native";
+import { Linking, Platform } from "react-native";
 
 import LocalHotspot from "../../modules/local-hotspot/src/LocalHotspotModule";
 import type { LocalHotspotReservation } from "../../modules/local-hotspot/src/LocalHotspot.types";
 import { getSavedManualHotspot } from "./hotspot-mode-store";
+
+// Deep-links to a system settings screen that gets the user to Hotspot &
+// tethering -- same Linking.sendIntent idea as openBluetoothSettings()/
+// openLocationSettings() in ble/radio-status.ts, but WIFI_TETHER_SETTINGS
+// specifically isn't resolvable on every OEM: confirmed on a real device
+// 2026-12-03, Linking.sendIntent() rejects with "Could not launch Intent
+// with action android.settings.WIFI_TETHER_SETTINGS" there, and that
+// rejection was going completely uncaught -- it must be, since this is
+// only ever fired from a fire-and-forget Alert button press with nothing
+// to await it. Falls back through progressively more general, more
+// universally-resolvable screens instead of just failing once: the main
+// wireless settings screen (has its own link to Hotspot & tethering on
+// stock Android and most OEMs), then the Settings app's root, which is
+// guaranteed to exist. Auto-filling the SSID/password themselves still
+// isn't possible regardless of which screen opens: unlike LocalOnlyHotspot
+// (which hands the app its own generated credentials), there's no public
+// API for a third-party app to read the regular Hotspot's configured
+// SSID/password -- that's the OS boundary this whole feature exists
+// around, not a gap in this app.
+export async function openHotspotSettings(): Promise<void> {
+  if (Platform.OS !== "android") return;
+  const actions = ["android.settings.WIFI_TETHER_SETTINGS", "android.settings.WIRELESS_SETTINGS", "android.settings.SETTINGS"];
+  for (const action of actions) {
+    try {
+      await Linking.sendIntent(action);
+      return;
+    } catch {
+      // try the next, more general one
+    }
+  }
+}
 
 export class ManualHotspotUnsupportedError extends Error {
   constructor() {

@@ -91,7 +91,26 @@ interface GloveLinkEvents {
   bleDisconnected: Record<string, never>;
 }
 
-const STATUS_TIMEOUT_MS = 6000; // same heartbeat window glasses uses -- no protocol-specified value for this
+// Was 6000 (the same heartbeat window glasses uses). Raised after directly
+// measuring, via this session's own device-side serial captures, that the
+// gloves' ESP32-C5 radio can legitimately stall a TCP send for 6.7-7.0s at
+// a stretch under its own (still-unresolved, firmware-side) Wi-Fi
+// power-save/coexistence issue -- confirmed with the board's own logs
+// ("TCP send blocked for 6686 ms", "... 6999 ms") on a run that otherwise
+// recovered fine a moment later. At 6000ms, THIS watchdog was racing that
+// exact stall by less than a second: whichever happened to run a little
+// longer that particular time decided whether the whole session got torn
+// down (forget_wifi -> hotspot released -> back to BLE) over a hiccup the
+// board was already recovering from on its own -- matching exactly the
+// "sometimes a clean 5 minutes, sometimes ~30s" pattern reported, on both
+// the app's own LocalOnlyHotspot and a phone's real Hotspot alike (ruling
+// out the hotspot type as the cause -- this watchdog doesn't know or care
+// which one is in use). A dashboard-style client with no comparably
+// strict liveness watchdog simply never notices the same stall and never
+// tears anything down over it. 15000 gives real margin past the worst
+// stall actually measured, same reasoning as rtsp-client.ts's own OPTIONS
+// timeout bump earlier this session.
+const STATUS_TIMEOUT_MS = 15000;
 
 export class GloveLink extends TinyEmitter<GloveLinkEvents> {
   readonly side: GloveSide;

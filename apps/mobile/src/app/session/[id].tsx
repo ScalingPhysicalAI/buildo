@@ -1,5 +1,6 @@
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { Check, Play, Upload, X } from "lucide-react-native";
+import { useMemo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -7,7 +8,8 @@ import { Button } from "../../components/Button";
 import { useAuth } from "../../lib/auth-context";
 import { formatDuration, formatRelativeTime } from "../../lib/format";
 import { useSessions } from "../../lib/sessions-context";
-import { colors, fonts, radii, spacing } from "../../theme";
+import { useTheme } from "../../lib/theme-context";
+import { fonts, radii, spacing, type Colors } from "../../theme";
 
 // Expo Go reopens a project at whatever path you were last on, not
 // necessarily the app's real root -- if that was this screen (e.g. mid-
@@ -20,7 +22,7 @@ function closeOrGoHome() {
   if (router.canGoBack()) {
     router.back();
   } else {
-    router.replace("/(app)");
+    router.replace("/train");
   }
 }
 
@@ -28,12 +30,14 @@ export default function SessionDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { getSession, uploadSession } = useSessions();
   const { user, isLoading } = useAuth();
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const session = getSession(id);
 
   if (!session) {
     if (isLoading) return null;
-    return <Redirect href={user ? "/(app)" : "/signup"} />;
+    return <Redirect href={user ? "/train" : "/signup"} />;
   }
 
   return (
@@ -76,7 +80,8 @@ export default function SessionDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
@@ -119,7 +124,7 @@ const styles = StyleSheet.create({
   skillName: {
     fontFamily: fonts.display,
     fontSize: 28,
-    color: colors.black,
+    color: colors.textPrimary,
   },
   meta: {
     fontFamily: fonts.body,

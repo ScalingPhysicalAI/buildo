@@ -18,9 +18,31 @@ import { AuthProvider } from "../lib/auth-context";
 import { DeviceProvider } from "../lib/device-context";
 import { SessionsProvider } from "../lib/sessions-context";
 import { SkillsProvider } from "../lib/skills-context";
-import { colors } from "../theme";
+import { ThemeProvider, useTheme } from "../lib/theme-context";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+
+function AppStack() {
+  const { colors, mode } = useTheme();
+
+  return (
+    <>
+      <StatusBar style={mode === "dark" ? "light" : "dark"} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: colors.background },
+        }}
+      >
+        <Stack.Screen name="session/[id]" options={{ presentation: "modal" }} />
+        <Stack.Screen name="skill/new" options={{ presentation: "modal" }} />
+        <Stack.Screen name="skill/[slug]" options={{ presentation: "modal" }} />
+        <Stack.Screen name="use-case/[key]" options={{ presentation: "modal" }} />
+      </Stack>
+      <AlertHost />
+    </>
+  );
+}
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
@@ -40,31 +62,17 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <AuthProvider>
-        <DeviceProvider>
-          <SessionsProvider>
-            <SkillsProvider>
-              <StatusBar style="dark" />
-              <Stack
-                screenOptions={{
-                  headerShown: false,
-                  contentStyle: { backgroundColor: colors.background },
-                }}
-              >
-                <Stack.Screen name="session/[id]" options={{ presentation: "modal" }} />
-                <Stack.Screen name="skill/new" options={{ presentation: "modal" }} />
-                <Stack.Screen name="skill/[slug]" options={{ presentation: "modal" }} />
-                <Stack.Screen name="use-case/[key]" options={{ presentation: "modal" }} />
-                <Stack.Screen name="build/new" options={{ presentation: "modal" }} />
-                <Stack.Screen name="build/[id]" options={{ presentation: "modal" }} />
-                <Stack.Screen name="store/[id]" options={{ presentation: "modal" }} />
-                <Stack.Screen name="gadgets/order" options={{ presentation: "modal" }} />
-              </Stack>
-              <AlertHost />
-            </SkillsProvider>
-          </SessionsProvider>
-        </DeviceProvider>
-      </AuthProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <DeviceProvider>
+            <SessionsProvider>
+              <SkillsProvider>
+                <AppStack />
+              </SkillsProvider>
+            </SessionsProvider>
+          </DeviceProvider>
+        </AuthProvider>
+      </ThemeProvider>
     </SafeAreaProvider>
   );
 }

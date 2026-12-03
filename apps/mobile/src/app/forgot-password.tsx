@@ -1,5 +1,5 @@
 import { Mail } from "lucide-react-native";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Link, router } from "expo-router";
 
@@ -8,9 +8,12 @@ import { Logo } from "../components/Logo";
 import { TextField } from "../components/TextField";
 import { Alert } from "../lib/alert";
 import { forgotPassword } from "../lib/api";
-import { colors, fonts, radii, spacing } from "../theme";
+import { useTheme } from "../lib/theme-context";
+import { fonts, radii, spacing, type Colors } from "../theme";
 
 export default function ForgotPasswordScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
@@ -67,7 +70,7 @@ export default function ForgotPasswordScreen() {
                 autoComplete="email"
                 value={email}
                 onChangeText={setEmail}
-                placeholder="you@starforgerobotics.com"
+                placeholder="you@looni.ai"
               />
               <Button
                 label="Send reset link"
@@ -89,7 +92,8 @@ export default function ForgotPasswordScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
   scroll: {
     flexGrow: 1,
     justifyContent: "center",
@@ -111,7 +115,7 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: fonts.display,
     fontSize: 28,
-    color: colors.black,
+    color: colors.textPrimary,
   },
   subtitle: {
     fontFamily: fonts.body,

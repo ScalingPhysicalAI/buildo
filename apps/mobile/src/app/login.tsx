@@ -1,5 +1,5 @@
 import { Eye, EyeOff, Sparkles } from "lucide-react-native";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   KeyboardAvoidingView,
@@ -16,10 +16,13 @@ import { Button } from "../components/Button";
 import { Logo } from "../components/Logo";
 import { TextField } from "../components/TextField";
 import { useAuth } from "../lib/auth-context";
-import { colors, fonts, radii, spacing } from "../theme";
+import { useTheme } from "../lib/theme-context";
+import { fonts, radii, spacing, type Colors } from "../theme";
 
 export default function LoginScreen() {
   const { login } = useAuth();
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [passwordVisible, setPasswordVisible] = useState(false);
@@ -47,7 +50,7 @@ export default function LoginScreen() {
     setLoading(true);
     try {
       await login(email, password);
-      router.replace("/(app)");
+      router.replace("/train");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't sign in");
     } finally {
@@ -70,14 +73,14 @@ export default function LoginScreen() {
           <View style={styles.heroIcon}>
             <Sparkles size={32} color={colors.sandDark} strokeWidth={1.5} />
           </View>
-          <Text style={styles.title}>BUILDO CREATORS</Text>
-          <Text style={styles.subtitle}>Become a Buildo Creator to earn rewards</Text>
+          <Text style={styles.title}>LOONI</Text>
+          <Text style={styles.subtitle}>Sign in to collect data for Looni</Text>
         </Animated.View>
 
         <Animated.View style={{ opacity: fade, transform: [{ translateY: slide }] }}>
           <View style={styles.card}>
             <Logo tag="mobile" size={18} />
-            <Text style={styles.cardHint}>Sign in to your Buildo Studio account</Text>
+            <Text style={styles.cardHint}>Sign in to your Looni account</Text>
 
             <TextField
               label="Email"
@@ -87,7 +90,7 @@ export default function LoginScreen() {
               value={email}
               onChangeText={setEmail}
               onFocus={scrollToEnd}
-              placeholder="you@starforgerobotics.com"
+              placeholder="you@looni.ai"
             />
             <TextField
               label="Password"
@@ -129,7 +132,8 @@ export default function LoginScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
   scroll: {
     flexGrow: 1,
     justifyContent: "center",
@@ -151,7 +155,7 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: fonts.display,
     fontSize: 34,
-    color: colors.black,
+    color: colors.textPrimary,
     letterSpacing: 1,
   },
   subtitle: {

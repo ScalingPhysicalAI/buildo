@@ -46,15 +46,18 @@ class LocalHotspotModule : Module() {
     // For manual-hotspot mode (see shared-hotspot.ts): the user turns on
     // their phone's own regular Hotspot/tethering by hand, outside this
     // module's control, so there's no reservation callback to read a
-    // gateway IP from the way startHotspot() gets one. This reuses the
-    // exact same interface scan findGatewayIp() does, but returns null
-    // instead of DEFAULT_GATEWAY_IP when nothing matches -- a guessed
-    // fallback is actively wrong here (that hardcoded guess is the exact
-    // EADDRNOTAVAIL bug fixed elsewhere this session), since the only
+    // gateway IP from the way startHotspot() gets one. Deliberately uses
+    // ONLY the strict named-interface scan, not findGatewayIp()'s looser
+    // private-IP fallback -- see findGatewayIp()'s own comment for why
+    // that fallback alone made this always report "found" even with no
+    // hotspot running (an ordinary Wi-Fi connection is commonly on
+    // 192.168.x.x too). Returns null when nothing matches -- the only
     // thing this result is used for is telling "hotspot genuinely isn't
-    // up yet" apart from "found it".
+    // up yet" apart from "found it", and a guessed fallback is actively
+    // wrong for that (the same class of bug as the EADDRNOTAVAIL fix
+    // fixed elsewhere this session).
     AsyncFunction("detectApGatewayIp") { promise: expo.modules.kotlin.Promise ->
-      promise.resolve(scanForApIp())
+      promise.resolve(findNamedApInterfaceIp())
     }
   }
 
@@ -214,34 +217,60 @@ class LocalHotspotModule : Module() {
   // any interface, prefix match or not. A real address that's merely an
   // imperfect guess at *which* interface is the hotspot still binds fine;
   // a hardcoded string that doesn't exist on the device never can.
+  // findGatewayIp() is only ever called right after startLocalOnlyHotspot()
+  // itself just reported success, so there's no ambiguity about whether a
+  // hotspot exists -- the loose private-IP fallback below is safe there.
+  // detectApGatewayIp() has no such guarantee (the manual-hotspot path
+  // calls it to find out WHETHER a hotspot is up at all, possibly while
+  // the phone is just on ordinary home/office Wi-Fi) and must not share
+  // it: a plain STA connection to a router is *commonly* on a 192.168.x.x
+  // subnet too, so that fallback alone made detectApGatewayIp() report
+  // "found" even with no hotspot running at all (confirmed 2026-12-03).
+  // Only the named-interface match is strict enough to mean the real
+  // thing for that case.
   private fun findGatewayIp(): String {
-    return scanForApIp() ?: DEFAULT_GATEWAY_IP
+    return findNamedApInterfaceIp() ?: findAnyPrivateIp() ?: DEFAULT_GATEWAY_IP
   }
 
-  // Shared by findGatewayIp() (LocalOnlyHotspot path, falls back to
-  // DEFAULT_GATEWAY_IP above) and detectApGatewayIp() (manual-hotspot
-  // path, null means "not up yet" -- see its own comment). Looks for the
-  // actual AP/P2P interface first and only falls back to the first real,
-  // currently-present private (192.168.x.x) address on any interface if
-  // no name matched -- a real address that's merely an imperfect guess at
-  // *which* interface is the hotspot still binds fine.
-  private fun scanForApIp(): String? {
+  // Strict: only an interface whose name actually looks like an AP/P2P
+  // one. LocalOnlyHotspot and the regular Hotspot/tethering feature share
+  // the same underlying SoftAP stack, so this is expected to name its
+  // interface the same way for either one.
+  private fun findNamedApInterfaceIp(): String? {
     val apInterfacePrefixes = listOf("ap", "wlan1", "swlan")
-    var realAddressFallback: String? = null
     try {
       for (iface in Collections.list(NetworkInterface.getNetworkInterfaces())) {
         val name = iface.name.lowercase()
+        if (!apInterfacePrefixes.any { name.startsWith(it) }) continue
         for (addr in Collections.list(iface.inetAddresses)) {
           if (addr.isLoopbackAddress || addr.hostAddress?.contains(":") == true) continue
-          val ip = addr.hostAddress ?: continue
-          if (apInterfacePrefixes.any { name.startsWith(it) }) return ip
-          if (realAddressFallback == null && ip.startsWith("192.168.")) realAddressFallback = ip
+          return addr.hostAddress ?: continue
         }
       }
     } catch (_: Exception) {
       // fall through
     }
-    return realAddressFallback
+    return null
+  }
+
+  // Loose: the first real, currently-present private (192.168.x.x --
+  // LocalOnlyHotspot's own conventional range) address on ANY interface,
+  // prefix match or not. Only safe to use when the caller already knows a
+  // hotspot exists (see findGatewayIp()'s own comment) -- it also matches
+  // an ordinary Wi-Fi client connection to a home/office router.
+  private fun findAnyPrivateIp(): String? {
+    try {
+      for (iface in Collections.list(NetworkInterface.getNetworkInterfaces())) {
+        for (addr in Collections.list(iface.inetAddresses)) {
+          if (addr.isLoopbackAddress || addr.hostAddress?.contains(":") == true) continue
+          val ip = addr.hostAddress ?: continue
+          if (ip.startsWith("192.168.")) return ip
+        }
+      }
+    } catch (_: Exception) {
+      // fall through
+    }
+    return null
   }
 
   companion object {

@@ -1,10 +1,9 @@
 // Recording happens via the capture glasses + haptic gloves (BLE pairing,
 // video + IMU streamed to this phone over wifi), not the phone's own camera.
 import { Redirect, router, useLocalSearchParams } from "expo-router";
-import { Battery, Check, Glasses, Hand, Square, Trash2, Upload, X } from "lucide-react-native";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Check, Glasses, Hand, Square, Trash2, Upload, X } from "lucide-react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ActivityIndicator,
   Animated,
   Easing,
   Pressable,
@@ -17,7 +16,6 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "../../components/Button";
-import { CopyLogsButton, Row, Section, STATE_LABEL } from "../../components/DebugPanels";
 import { GlassesVideoPanel } from "../../components/GlassesVideoPanel";
 import { Alert } from "../../lib/alert";
 import { useDevices } from "../../lib/device-context";
@@ -25,12 +23,13 @@ import { formatDuration } from "../../lib/format";
 import { deleteLocalFile, EpisodeRecorder } from "../../lib/glasses/episode-storage";
 import { uploadEpisodeZip } from "../../lib/glasses/episode-upload";
 import type { SessionState } from "../../lib/glasses/glasses-session";
-import type { HelloMessage, PeerMessage, StatusMessage } from "../../lib/glasses/protocol";
+import type { HelloMessage, PeerMessage } from "../../lib/glasses/protocol";
 import type { RawRtpPacket } from "../../lib/glasses/rtsp-client";
 import type { GloveSessionState } from "../../lib/gloves/glove-session";
 import { getDisplayStatus } from "../../lib/skill-status";
 import { useSkills } from "../../lib/skills-context";
-import { colors, fonts, radii, spacing } from "../../theme";
+import { useTheme } from "../../lib/theme-context";
+import { fonts, radii, spacing, type Colors } from "../../theme";
 
 const CAPTURE_TIPS = [
   "Make sure the gloves are visible in the camera.",
@@ -39,6 +38,21 @@ const CAPTURE_TIPS = [
   "Speak the action you're performing out loud as you do it.",
   "The specs will show a bigger alert if your hands aren't visible in the camera.",
 ];
+
+// Short, self-explanatory wording for whatever's actually happening right
+// now, driven by the same SessionState/GloveSessionState values already
+// behind STATE_LABEL/GLOVE_STATE_LABEL (see DebugPanels.tsx,
+// glove-session.ts) -- no new states, just better/shorter text for states
+// already being read. Shows whichever of glasses/left glove/right glove
+// isn't caught up yet, so one combined label reflects the real holdup.
+function captureStageLabel(states: (SessionState | GloveSessionState)[]): string {
+  if (states.some((s) => s === "stopping")) return "Stopping…";
+  if (states.some((s) => s === "connecting_ble" || s === "idle" || s === "ble_ready" || s === "ble_disconnected")) {
+    return "Connecting…";
+  }
+  if (states.some((s) => s === "starting_wifi")) return "Switching to Wi-Fi…";
+  return "Recording";
+}
 
 function closeOrGoHome() {
   if (router.canGoBack()) {
@@ -50,17 +64,6 @@ function closeOrGoHome() {
 
 type Phase = "instructions" | "recording" | "review";
 
-const CONNECTING_LABEL: Record<SessionState, string> = {
-  idle: "Connecting to glasses…",
-  connecting_ble: "Connecting over Bluetooth…",
-  ble_ready: "Bluetooth ready — starting Wi-Fi…",
-  ble_disconnected: "Bluetooth disconnected",
-  starting_wifi: "Starting Wi-Fi + glasses camera…",
-  recording: "Streaming",
-  testing: "Test session",
-  stopping: "Stopping…",
-};
-
 // Paid skills must record at least this long before Stop is allowed.
 // TEMP: shortened from the real 2 minutes (120s) for testing.
 const MIN_RECORDING_SECONDS = 10;
@@ -71,6 +74,8 @@ export default function SkillDetailScreen() {
   const devices = useDevices();
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const [phase, setPhase] = useState<Phase>("instructions");
   const [elapsed, setElapsed] = useState(0);
@@ -81,9 +86,12 @@ export default function SkillDetailScreen() {
 
   const [sessionState, setSessionState] = useState<SessionState>(devices.glassesSession.state);
   const [hello, setHello] = useState<HelloMessage | null>(null);
-  const [status, setStatus] = useState<StatusMessage | null>(null);
   const [peerRtsp, setPeerRtsp] = useState<string | null>(null);
-  const [logs, setLogs] = useState<string[]>([]);
+  // Write-only now -- the on-screen log panel was removed, but pushLog()
+  // is still the catch-all callback wired into the session/glove "log"
+  // events and GlassesVideoPanel's onLog, so setLogs stays for that;
+  // nothing reads the array back anymore.
+  const [, setLogs] = useState<string[]>([]);
   const [leftGloveState, setLeftGloveState] = useState<GloveSessionState>(devices.leftGloveSession.state);
   const [rightGloveState, setRightGloveState] = useState<GloveSessionState>(devices.rightGloveSession.state);
 
@@ -113,8 +121,10 @@ export default function SkillDetailScreen() {
       setHello(h);
       recorderRef.current?.setHello(h);
     });
+    // No React state update here anymore -- the status UI display was
+    // removed, but the recording itself still needs every status message,
+    // so this still feeds the recorder directly.
     const unsubStatus = session.link.on("status", (s) => {
-      setStatus(s);
       recorderRef.current?.setStatus(s);
     });
     const unsubPeer = session.link.on("peer", (p: PeerMessage) => setPeerRtsp(p.rtsp));
@@ -161,8 +171,6 @@ export default function SkillDetailScreen() {
   }, [phase, devices.leftGloveSession, devices.rightGloveSession, pushLog]);
 
   const isLive = sessionState === "recording";
-  const leftGloveLive = leftGloveState === "streaming";
-  const rightGloveLive = rightGloveState === "streaming";
 
   useEffect(() => {
     if (!isLive) return;
@@ -211,7 +219,6 @@ export default function SkillDetailScreen() {
     });
     setElapsed(0);
     setHello(null);
-    setStatus(null);
     setPeerRtsp(null);
     setLogs([]);
     setPhase("recording");
@@ -289,67 +296,45 @@ export default function SkillDetailScreen() {
 
   if (phase === "recording") {
     const leftRtsp = hello?.rtsp ?? null;
-    const batteryLeft = status?.battery.left?.pct;
-    const batteryRight = status?.battery.right?.pct;
+    const captureStage = captureStageLabel([sessionState, leftGloveState, rightGloveState]);
+    const recordingLive = captureStage === "Recording";
 
     return (
       <ScrollView style={styles.cameraContainer} contentContainerStyle={{ flexGrow: 1 }}>
         <View style={[styles.cameraOverlay, { paddingTop: insets.top + spacing.md, minHeight: windowHeight }]}>
           <View style={styles.liveRow}>
             <View style={styles.liveBadge}>
-              <Glasses size={14} color={isLive ? colors.recording : colors.textMuted} />
-              <Text style={[styles.liveBadgeText, !isLive && styles.liveBadgeTextPaused]}>
-                {isLive ? "Streaming" : "Connecting…"}
-              </Text>
-            </View>
-            <View style={styles.liveBadge}>
-              <Hand size={14} color={leftGloveLive || rightGloveLive ? colors.recording : colors.textMuted} />
-              <Text style={[styles.liveBadgeText, !(leftGloveLive || rightGloveLive) && styles.liveBadgeTextPaused]}>
-                {leftGloveLive && rightGloveLive ? "Streaming (L+R)" : leftGloveLive ? "Streaming (L)" : rightGloveLive ? "Streaming (R)" : "Connecting…"}
-              </Text>
+              <Glasses size={14} color={recordingLive ? colors.recording : colors.textMuted} />
+              <Text style={[styles.liveBadgeText, !recordingLive && styles.liveBadgeTextPaused]}>{captureStage}</Text>
             </View>
           </View>
 
-          {leftRtsp || peerRtsp ? (
-            <View style={styles.videoBox}>
-              <View style={styles.videoSlot}>
-                <GlassesVideoPanel
-                  label="Left (master)"
-                  url={leftRtsp}
-                  localPort={15000}
-                  localAddress={devices.glassesSession.gatewayIp}
-                  onLog={pushLog}
-                  onRawPacket={onLeftPacket}
-                  hideLabel
-                />
-              </View>
-              <View style={styles.videoSlot}>
-                <GlassesVideoPanel
-                  label="Right (slave)"
-                  url={peerRtsp}
-                  localPort={15010}
-                  localAddress={devices.glassesSession.gatewayIp}
-                  onLog={pushLog}
-                  onRawPacket={onRightPacket}
-                  hideLabel
-                />
-              </View>
-            </View>
-          ) : (
-            <View style={styles.connectingRow}>
-              <ActivityIndicator color={colors.white} />
-              <Text style={styles.previewLabel}>{CONNECTING_LABEL[sessionState]}</Text>
-            </View>
-          )}
-
-          {status ? (
-            <View style={styles.batteryRow}>
-              <Battery size={13} color="rgba(255,255,255,0.65)" />
-              <Text style={styles.batteryText}>
-                Left {batteryLeft ?? "?"}% · Right {batteryRight ?? "?"}%
-              </Text>
-            </View>
-          ) : null}
+          {/* Kept mounted but visually hidden, not removed: onRawPacket is
+              what actually saves each video packet into the recording
+              (EpisodeRecorder.saveVideoPacket()) -- taking GlassesVideoPanel
+              out of the tree would silently stop real video from being
+              captured at all, not just hide a display box. The single
+              status badge above already covers what's shown on screen. */}
+          <View style={styles.hiddenCapture} pointerEvents="none">
+            <GlassesVideoPanel
+              label="Left (master)"
+              url={leftRtsp}
+              localPort={15000}
+              localAddress={devices.glassesSession.gatewayIp}
+              onLog={pushLog}
+              onRawPacket={onLeftPacket}
+              hideLabel
+            />
+            <GlassesVideoPanel
+              label="Right (slave)"
+              url={peerRtsp}
+              localPort={15010}
+              localAddress={devices.glassesSession.gatewayIp}
+              onLog={pushLog}
+              onRawPacket={onRightPacket}
+              hideLabel
+            />
+          </View>
 
           <Text style={styles.cameraTimer}>{formatDuration(elapsed)}</Text>
           <View style={styles.recordControlsRow}>
@@ -366,53 +351,23 @@ export default function SkillDetailScreen() {
               : "Tap stop when you're done"}
           </Text>
         </View>
-
-        <View style={styles.debugMirror}>
-          {logs.length > 0 ? (
-            <View style={styles.logPanel}>
-              <CopyLogsButton lines={logs} />
-              <ScrollView contentContainerStyle={{ gap: 2 }}>
-                {logs.map((line, i) => (
-                  <Text key={i} style={styles.logLine}>
-                    {line}
-                  </Text>
-                ))}
-              </ScrollView>
-            </View>
-          ) : null}
-
-          <Section title="Live state">
-            <Row label="State" value={STATE_LABEL[sessionState]} />
-            {hello ? (
-              <>
-                <Row label="Firmware" value={hello.fw} />
-                <Row label="Board state" value={hello.state} />
-                <Row label="Slave" value={`${hello.slave.wifi} / ${hello.slave.state}`} />
-              </>
-            ) : (
-              <Row label="Hello" value="not received yet" />
-            )}
-            {status ? (
-              <>
-                <Row label="FPS" value={String(status.fps)} />
-                <Row label="Data sent / dropped" value={`${status.data.sent} / ${status.data.dropped}`} />
-                <Row label="Wi-Fi RSSI" value={status.rssi != null ? `${status.rssi} dBm` : "?"} />
-                <Row
-                  label="Right camera (via master)"
-                  value={`${status.slave.wifi} · ${status.slave.state} · fps=${status.slave.fps ?? 0}`}
-                />
-              </>
-            ) : (
-              <Row label="Status" value="not received yet" />
-            )}
-          </Section>
-        </View>
       </ScrollView>
     );
   }
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top + spacing.md }]}>
+    // ScrollView, not a plain View: this phase stacks title/summary/
+    // instructions/a 5-item tips list/then the "Start recording" button --
+    // on a smaller screen or a larger system font size that stack can
+    // overflow a fixed-height View and push the button off-screen
+    // entirely. styles.container's own padding moves to
+    // contentContainerStyle (ScrollView's own style prop isn't where
+    // padding belongs -- same reasoning as every other ScrollView screen
+    // in this app).
+    <ScrollView
+      style={{ flex: 1, backgroundColor: colors.background }}
+      contentContainerStyle={[styles.container, { paddingTop: insets.top + spacing.md, paddingBottom: spacing.xl }]}
+    >
       <Pressable onPress={closeOrGoHome} style={styles.closeBtn} hitSlop={12}>
         <X size={20} color={colors.textPrimary} />
       </Pressable>
@@ -479,7 +434,15 @@ export default function SkillDetailScreen() {
           ))}
 
           {displayStatus === "available" ? (
-            <Button label="Start recording" onPress={handleStartRecording} style={{ marginTop: spacing.lg }} />
+            <>
+              <Button label="Start recording" onPress={handleStartRecording} style={{ marginTop: spacing.lg }} />
+              <Button
+                label="Preview"
+                variant="secondary"
+                onPress={() => router.push("/glasses-stream")}
+                style={{ marginTop: spacing.sm }}
+              />
+            </>
           ) : displayStatus === "uploaded" || displayStatus === "trained" ? (
             <View style={styles.statusCardSuccess}>
               <Check size={18} color={colors.success} />
@@ -498,17 +461,16 @@ export default function SkillDetailScreen() {
           )}
         </>
       )}
-    </View>
+    </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({
-  debugMirror: {
-    backgroundColor: colors.black,
-    padding: spacing.lg,
-  },
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
+  // Used as a ScrollView's contentContainerStyle now, not a flex box --
+  // no flex: 1 here, the ScrollView's own style prop handles filling the
+  // screen.
   container: {
-    flex: 1,
     backgroundColor: colors.background,
     padding: spacing.lg,
   },
@@ -526,8 +488,8 @@ const styles = StyleSheet.create({
   },
   name: {
     fontFamily: fonts.display,
-    fontSize: 28,
-    color: colors.black,
+    fontSize: 24,
+    color: colors.textPrimary,
   },
   rewardRow: {
     flexDirection: "row",
@@ -560,9 +522,9 @@ const styles = StyleSheet.create({
   },
   instructions: {
     fontFamily: fonts.body,
-    fontSize: 16,
+    fontSize: 14,
     color: colors.textPrimary,
-    lineHeight: 23,
+    lineHeight: 20,
   },
   gearNote: {
     flexDirection: "row",
@@ -587,9 +549,9 @@ const styles = StyleSheet.create({
   },
   tipText: {
     fontFamily: fonts.bodyMedium,
-    fontSize: 16,
+    fontSize: 14,
     color: colors.textPrimary,
-    lineHeight: 22,
+    lineHeight: 19,
   },
   statusCard: {
     backgroundColor: colors.sandSurface,
@@ -705,62 +667,13 @@ const styles = StyleSheet.create({
   liveBadgeTextPaused: {
     color: colors.textMuted,
   },
-  videoBox: {
-    flexDirection: "row",
-    justifyContent: "center",
-    gap: spacing.md,
-    marginTop: spacing.xxl,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.black,
-  },
-  // Fixed-size placeholder so both slots stay equal and visible even before
-  // either GlassesVideoPanel has a url/frame.
-  videoSlot: {
-    width: "50%",
-    aspectRatio: 1,
-    borderRadius: radii.sm,
+  // GlassesVideoPanel stays mounted (so its RTSP connection and
+  // onRawPacket -> saveVideoPacket() keep running) but is never shown --
+  // see its own usage comment above.
+  hiddenCapture: {
+    width: 0,
+    height: 0,
     overflow: "hidden",
-    backgroundColor: "rgba(255,255,255,0.06)",
-  },
-  connectingRow: {
-    width: "82%",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.sm,
-    paddingVertical: spacing.xl,
-  },
-  logPanel: {
-    width: "82%",
-    maxHeight: 90,
-    backgroundColor: "rgba(255,255,255,0.06)",
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.12)",
-    padding: spacing.sm,
-  },
-  logLine: {
-    fontFamily: fonts.technical,
-    fontSize: 10,
-    color: "rgba(255,255,255,0.55)",
-    marginBottom: 2,
-  },
-  batteryRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  batteryText: {
-    fontFamily: fonts.technical,
-    fontSize: 12,
-    color: "rgba(255,255,255,0.65)",
-  },
-  previewLabel: {
-    fontFamily: fonts.technical,
-    fontSize: 11,
-    letterSpacing: 0.3,
-    color: "rgba(255,255,255,0.45)",
   },
   cameraTimer: {
     fontFamily: fonts.technical,

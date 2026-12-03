@@ -1,37 +1,39 @@
-import { Sparkle } from "lucide-react-native";
-import { StyleSheet, Text, View } from "react-native";
+import { useMemo } from "react";
+import { Image, StyleSheet, Text, View } from "react-native";
 
-import { colors, fonts } from "../theme";
+import { useTheme } from "../lib/theme-context";
+import { fonts, type Colors } from "../theme";
 
-// apps/portal's Logo.tsx uses a pre-rendered wordmark image with light text
-// for its dark theme -- unusable here (light-on-light against this app's
-// light background). Same brand mark (a four-point star, sand/gold), same
-// display font, rebuilt as text+icon so it actually reads on a light
-// background.
+const mark = require("../../assets/brand/looni-mark.png");
+
 export function Logo({ tag = "trainer", size = 22 }: { tag?: string; size?: number }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   return (
     <View style={styles.row}>
-      <Sparkle size={size} color={colors.sandDark} fill={colors.sand} strokeWidth={1.5} />
-      <Text style={[styles.wordmark, { fontSize: size }]}>STARFORGE</Text>
+      <Image source={mark} style={{ width: size * 1.3, height: size }} resizeMode="contain" />
+      <Text style={[styles.wordmark, { fontSize: size }]}>LOONI</Text>
       <Text style={styles.tag}>/{tag}</Text>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  wordmark: {
-    fontFamily: fonts.display,
-    color: colors.black,
-    letterSpacing: 0.5,
-  },
-  tag: {
-    fontFamily: fonts.technical,
-    fontSize: 11,
-    color: colors.sandDark,
-  },
-});
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+    },
+    wordmark: {
+      fontFamily: fonts.display,
+      color: colors.textPrimary,
+      letterSpacing: 0.5,
+    },
+    tag: {
+      fontFamily: fonts.technical,
+      fontSize: 11,
+      color: colors.sandDark,
+    },
+  });

@@ -8,21 +8,22 @@
 // mode automatically when the test ends (the unsolicited test_done push),
 // or immediately on Cancel/leaving this screen.
 import { router } from "expo-router";
-import { ChevronLeft } from "lucide-react-native";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { ChevronDown, ChevronLeft, ChevronUp } from "lucide-react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "../../components/Button";
-import { CopyLogsButton, Row, Section } from "../../components/DebugPanels";
+import { Card } from "../../components/Card";
+import { LogActions, Row, Section } from "../../components/DebugPanels";
 import { GlassesVideoPanel } from "../../components/GlassesVideoPanel";
 import { GloveHandView } from "../../components/GloveHandView";
 import { useDevices } from "../../lib/device-context";
 import { TestUnsupportedError } from "../../lib/glasses/glasses-session";
-import { generateDummyHandPacket } from "../../lib/gloves/dummy-hand-data";
 import type { GloveSession, GloveSessionState } from "../../lib/gloves/glove-session";
 import type { WireHandPacket } from "../../lib/gloves/protocol";
-import { colors, fonts, radii, spacing } from "../../theme";
+import { useTheme } from "../../lib/theme-context";
+import { fonts, radii, spacing, type Colors } from "../../theme";
 
 // Counts seconds while `isTesting` is true, and FREEZES (doesn't reset or
 // keep ticking) the instant it goes false -- shows exactly how long a
@@ -114,6 +115,8 @@ function useGloveTestState(glove: GloveSession, label: string, pushLog: (line: s
 
 export default function TestConnectionScreen() {
   const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const devices = useDevices();
   const session = devices.glassesSession;
   const leftGlove = devices.leftGloveSession;
@@ -132,10 +135,11 @@ export default function TestConnectionScreen() {
   const [rightGloveTestError, setRightGloveTestError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [log, setLog] = useState<string[]>([]);
-  // Preview-only: lets the hand rig be checked with no real glove at all,
-  // same dummy stream the Debug screen's own preview uses.
-  const [gloveDemoMode, setGloveDemoMode] = useState(false);
-  const [dummyGlovePacket, setDummyGlovePacket] = useState<WireHandPacket | null>(null);
+  // Collapsed by default -- diagnostic detail, not something that needs to
+  // sit on screen alongside the live video/hand views it would otherwise
+  // push below the fold (up to 40 lines, easily the single tallest thing
+  // on this screen). Expand on demand instead of always showing it.
+  const [logExpanded, setLogExpanded] = useState(false);
 
   const pushLog = useCallback((line: string) => {
     setLog((prev) => [`${new Date().toLocaleTimeString()}  ${line}`, ...prev].slice(0, 40));
@@ -198,19 +202,6 @@ export default function TestConnectionScreen() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  useEffect(() => {
-    if (!gloveDemoMode) return;
-    const startedAt = Date.now();
-    let seq = 0;
-    const timer = setInterval(() => {
-      setDummyGlovePacket(generateDummyHandPacket(Date.now() - startedAt, seq++));
-    }, 66);
-    return () => {
-      clearInterval(timer);
-      setDummyGlovePacket(null);
-    };
-  }, [gloveDemoMode]);
 
   const glassesReady = glassesState === "ble_ready";
   const leftGloveReady = left.state === "ble_ready";
@@ -291,11 +282,8 @@ export default function TestConnectionScreen() {
       <Pressable onPress={() => router.back()} style={styles.backBtn} hitSlop={12}>
         <ChevronLeft size={22} color={colors.textPrimary} />
       </Pressable>
-      <Text style={styles.title}>Test connection</Text>
-      <Text style={styles.subtitle}>
-        A live, unsaved preview -- confirms the glasses&apos; cameras and the glove are actually connected and
-        sending real data before you record anything for real. Nothing shown here is saved or uploaded.
-      </Text>
+      <Text style={styles.title}>Preview</Text>
+      <Text style={styles.subtitle}>Live feed only -- nothing here is saved.</Text>
 
       <Section title="Status">
         <Row label="Glasses" value={formatTestRow(glassesState, glassesElapsed)} />
@@ -345,63 +333,59 @@ export default function TestConnectionScreen() {
           toggle has to be reachable even with nothing connected yet, not
           hidden behind the very condition it exists to let you skip. */}
       <Section title="Glove hand view">
-        <View style={styles.commandRow}>
-          <Button
-            label={gloveDemoMode ? "Stop dummy-data preview" : "Preview with dummy data (no glove needed)"}
-            variant="secondary"
-            onPress={() => setGloveDemoMode((v) => !v)}
-            style={styles.commandBtn}
-          />
+        <View style={styles.handsRow}>
+          <View style={styles.handsCol}>
+            <GloveHandView packet={left.packet} handedness="left" compact label="Left" persistKey="left" />
+          </View>
+          <View style={styles.handsCol}>
+            <GloveHandView packet={right.packet} handedness="right" compact label="Right" persistKey="right" />
+          </View>
         </View>
-        {gloveDemoMode ? (
-          <>
-            <Text style={styles.warnText}>⚠ Showing synthetic dummy data -- not from a real glove. Preview only.</Text>
-            <View style={styles.handsRow}>
-              <View style={styles.handsCol}>
-                <GloveHandView key="demo-left" packet={dummyGlovePacket} handedness="left" compact label="Left (dummy)" autoCalibrate />
-              </View>
-              <View style={styles.handsCol}>
-                <GloveHandView key="demo-right" packet={dummyGlovePacket} handedness="right" compact label="Right (dummy)" autoCalibrate />
-              </View>
-            </View>
-          </>
-        ) : (
-          <>
-            <Text style={styles.sectionHint}>
-              Each glove is its own independent connection and its own real pose. The first time a given physical
-              glove is used, calibrate it below (two steps) -- Capture rest pose (hold flat, palm down, for a moment)
-              then Capture tilt (keep flat and tilt the fingers to the floor and back). That calibration is then saved
-              for that glove and reused automatically on every later test, so it shouldn&apos;t need repeating.
-            </Text>
-            <View style={styles.handsRow}>
-              <View style={styles.handsCol}>
-                <GloveHandView packet={left.packet} handedness="left" compact label="Left" persistKey="left" />
-              </View>
-              <View style={styles.handsCol}>
-                <GloveHandView packet={right.packet} handedness="right" compact label="Right" persistKey="right" />
-              </View>
-            </View>
-          </>
-        )}
       </Section>
 
-      <Section title="Log">
-        <CopyLogsButton lines={log} />
-        {log.length === 0 ? <Text style={styles.sectionHint}>Nothing yet.</Text> : null}
-        {log.map((line, i) => (
-          <Text key={i} style={styles.logLine}>
-            {line}
-          </Text>
-        ))}
-      </Section>
+      <Card style={styles.logCard}>
+        <Pressable onPress={() => setLogExpanded((v) => !v)} style={styles.logHeader}>
+          <Text style={styles.sectionTitle}>Log{log.length > 0 ? ` (${log.length})` : ""}</Text>
+          {logExpanded ? (
+            <ChevronUp size={18} color={colors.textMuted} />
+          ) : (
+            <ChevronDown size={18} color={colors.textMuted} />
+          )}
+        </Pressable>
+        {logExpanded ? (
+          <>
+            <LogActions lines={log} onClear={() => setLog([])} />
+            {log.length === 0 ? <Text style={styles.sectionHint}>Nothing yet.</Text> : null}
+            {log.map((line, i) => (
+              <Text key={i} style={styles.logLine}>
+                {line}
+              </Text>
+            ))}
+          </>
+        ) : null}
+      </Card>
     </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
   scroll: {
     padding: spacing.lg,
     paddingBottom: spacing.xxl,
+  },
+  logCard: {
+    marginBottom: spacing.md,
+  },
+  logHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  sectionTitle: {
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 15,
+    color: colors.textPrimary,
   },
   backBtn: {
     alignSelf: "flex-start",
@@ -416,7 +400,7 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: fonts.display,
     fontSize: 28,
-    color: colors.black,
+    color: colors.textPrimary,
   },
   subtitle: {
     fontFamily: fonts.body,
@@ -462,14 +446,13 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   videoBox: {
-    // Stacked, not side-by-side -- each GlassesVideoPanel is a square that
-    // fills whatever width it's given (its own aspectRatio: 1), so sharing
-    // one row between both left/right squeezed each down to roughly half
-    // the screen's width. Full width each, one above the other, is what
-    // was actually meant by "bigger, less congested" -- the shared video
-    // component itself is untouched, so the Debug and Skill-recording
-    // screens (same component, side-by-side still suits their smaller,
-    // secondary role there) keep their existing layout.
+    // Stacked, not side-by-side -- full width each, one above the other,
+    // for a bigger single view (briefly tried side-by-side to fit the
+    // glove views below without scrolling too, reverted back to this per
+    // explicit request). The shared GlassesVideoPanel component itself is
+    // untouched, so the Debug and Skill-recording screens (side-by-side
+    // still suits their smaller, secondary role there) keep their own
+    // layout regardless.
     flexDirection: "column",
     gap: spacing.md,
     marginTop: spacing.sm,

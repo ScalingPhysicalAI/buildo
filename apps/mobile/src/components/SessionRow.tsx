@@ -1,13 +1,17 @@
 import { router } from "expo-router";
 import { Check, Trash, Upload, Video } from "lucide-react-native";
+import { useMemo } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Alert } from "../lib/alert";
 import { formatDuration, formatRelativeTime } from "../lib/format";
 import { useSessions, type Session } from "../lib/sessions-context";
-import { colors, fonts, radii, spacing } from "../theme";
+import { useTheme } from "../lib/theme-context";
+import { fonts, radii, spacing, type Colors } from "../theme";
 
 export function SessionRow({ session }: { session: Session }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { deleteSession, uploadSession } = useSessions();
 
   function confirmDelete() {
@@ -60,49 +64,50 @@ export function SessionRow({ session }: { session: Session }) {
   );
 }
 
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    backgroundColor: colors.surface,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.sm + 2,
-    marginBottom: spacing.sm,
-  },
-  rowPressed: {
-    opacity: 0.85,
-  },
-  thumb: {
-    width: 40,
-    height: 40,
-    borderRadius: radii.sm,
-    backgroundColor: colors.sandSurface,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  skillName: {
-    fontFamily: fonts.bodySemiBold,
-    fontSize: 14,
-    color: colors.textPrimary,
-  },
-  meta: {
-    fontFamily: fonts.body,
-    fontSize: 12,
-    color: colors.textMuted,
-    marginTop: 1,
-  },
-  actionBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: radii.pill,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.backgroundAlt,
-  },
-  uploadedBtn: {
-    backgroundColor: colors.successSurface,
-  },
-});
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+      backgroundColor: colors.surface,
+      borderRadius: radii.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: spacing.sm + 2,
+      marginBottom: spacing.sm,
+    },
+    rowPressed: {
+      opacity: 0.85,
+    },
+    thumb: {
+      width: 40,
+      height: 40,
+      borderRadius: radii.sm,
+      backgroundColor: colors.sandSurface,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    skillName: {
+      fontFamily: fonts.bodySemiBold,
+      fontSize: 14,
+      color: colors.textPrimary,
+    },
+    meta: {
+      fontFamily: fonts.body,
+      fontSize: 12,
+      color: colors.textMuted,
+      marginTop: 1,
+    },
+    actionBtn: {
+      width: 34,
+      height: 34,
+      borderRadius: radii.pill,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.backgroundAlt,
+    },
+    uploadedBtn: {
+      backgroundColor: colors.successSurface,
+    },
+  });

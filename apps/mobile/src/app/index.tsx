@@ -1,11 +1,15 @@
 import { Redirect } from "expo-router";
+import { useMemo } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 
 import { useAuth } from "../lib/auth-context";
-import { colors } from "../theme";
+import { useTheme } from "../lib/theme-context";
+import type { Colors } from "../theme";
 
 export default function Index() {
   const { user, isLoading } = useAuth();
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
 
   if (isLoading) {
     return (
@@ -15,14 +19,15 @@ export default function Index() {
     );
   }
 
-  return <Redirect href={user ? "/(app)" : "/signup"} />;
+  return <Redirect href={user ? "/train" : "/signup"} />;
 }
 
-const styles = StyleSheet.create({
-  center: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.background,
-  },
-});
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
+    center: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.background,
+    },
+  });

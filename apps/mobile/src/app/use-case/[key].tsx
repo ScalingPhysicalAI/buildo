@@ -1,15 +1,14 @@
 import { Redirect, router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Check, ChevronRight, Lock, X } from "lucide-react-native";
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Button } from "../../components/Button";
 import { Card } from "../../components/Card";
-import { formatDaysLeft, formatUSD } from "../../lib/format";
 import { useSkills } from "../../lib/skills-context";
-import { estimatedIncome, getUseCase } from "../../lib/use-cases";
-import { colors, fonts, radii, spacing } from "../../theme";
+import { useTheme } from "../../lib/theme-context";
+import { getUseCase } from "../../lib/use-cases";
+import { fonts, radii, spacing, type Colors } from "../../theme";
 
 function closeOrGoTrain() {
   if (router.canGoBack()) {
@@ -21,14 +20,15 @@ function closeOrGoTrain() {
 
 export default function UseCaseScreen() {
   const { key } = useLocalSearchParams<{ key: string }>();
-  const { catalog, apps, refreshCatalog, refreshApps } = useSkills();
+  const { catalog, refreshCatalog } = useSkills();
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
 
   useFocusEffect(
     useCallback(() => {
       refreshCatalog().catch(() => {});
-      refreshApps().catch(() => {});
-    }, [refreshCatalog, refreshApps])
+    }, [refreshCatalog])
   );
 
   const useCase = getUseCase(key);
@@ -39,22 +39,6 @@ export default function UseCaseScreen() {
     const entry = catalog.find((s) => s.slug === slug);
     return !!entry?.collection && entry.collection.status !== "FAILED";
   }).length;
-  const allDone = done === total;
-  const categoryKey = useCase.key;
-  const existingApp = apps.find((a) => a.category === categoryKey);
-
-  function handleCreateApp() {
-    if (!allDone) return;
-    router.push(`/build/new?useCase=${categoryKey}`);
-  }
-
-  function existingAppStatusLabel(): string {
-    if (!existingApp) return "";
-    if (existingApp.status === "LIVE") return "Live on the Buildo app store";
-    if (existingApp.status === "TESTING") return `In deployment cycle — ${formatDaysLeft(existingApp.testingEndsAt)}`;
-    if (existingApp.status === "FAILED") return "Testing didn't pass — open it to retry";
-    return "Draft — open it to test and deploy";
-  }
 
   return (
     <ScrollView
@@ -67,9 +51,7 @@ export default function UseCaseScreen() {
 
       <Text style={styles.title}>{useCase.title}</Text>
       <Text style={styles.summary}>
-        Train {total} skill{total === 1 ? "" : "s"} to earn an estimated {formatUSD(estimatedIncome(useCase))}/month
-        running a{" "}
-        {useCase.title} Buildo. {done} of {total} complete.
+        {done} of {total} skill{total === 1 ? "" : "s"} recorded.
       </Text>
 
       {useCase.skillSlugs.map((slug) => {
@@ -88,30 +70,12 @@ export default function UseCaseScreen() {
           </Pressable>
         );
       })}
-
-      {existingApp ? (
-        <View style={styles.existingAppCard}>
-          <Text style={styles.existingAppName}>{existingApp.name}</Text>
-          <Text style={styles.existingAppStatus}>{existingAppStatusLabel()}</Text>
-          <Button
-            label="View in Your Apps"
-            onPress={() => router.push(`/build/${existingApp.id}`)}
-            style={{ marginTop: spacing.md }}
-          />
-        </View>
-      ) : (
-        <Button
-          label={allDone ? "Create Buildo app" : `Complete all skills to create your app (${done}/${total})`}
-          onPress={handleCreateApp}
-          disabled={!allDone}
-          style={{ marginTop: spacing.lg }}
-        />
-      )}
     </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
   scroll: {
     padding: spacing.lg,
     paddingBottom: spacing.xxl,
@@ -131,7 +95,7 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: fonts.display,
     fontSize: 30,
-    color: colors.black,
+    color: colors.textPrimary,
   },
   summary: {
     fontFamily: fonts.body,
@@ -163,22 +127,5 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bodyMedium,
     fontSize: 14,
     color: colors.textPrimary,
-  },
-  existingAppCard: {
-    backgroundColor: colors.sandSurface,
-    borderRadius: radii.lg,
-    padding: spacing.md,
-    marginTop: spacing.lg,
-  },
-  existingAppName: {
-    fontFamily: fonts.bodySemiBold,
-    fontSize: 16,
-    color: colors.black,
-  },
-  existingAppStatus: {
-    fontFamily: fonts.body,
-    fontSize: 13,
-    color: colors.sandDark,
-    marginTop: 2,
   },
 });

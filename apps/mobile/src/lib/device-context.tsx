@@ -1,10 +1,13 @@
-// Pairing/connection state for the capture glasses and haptic gloves. The
-// one app-wide GlassesSession and GloveSession both live here, shared via
-// context so every screen talks to the exact same live connections.
+// Pairing/connection state for the capture glasses and both haptic gloves.
+// The one app-wide GlassesSession and the two per-side GloveSessions
+// (left/right -- see PROTOCOL.md's own left/right update) all live here,
+// shared via context so every screen talks to the exact same live
+// connections.
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
 import { GlassesSession, type SessionState } from "./glasses/glasses-session";
 import { GloveSession, type GloveSessionState } from "./gloves/glove-session";
+import type { GloveSide } from "./gloves/protocol";
 
 export type ConnectionStatus = "disconnected" | "connecting" | "connected";
 
@@ -18,6 +21,7 @@ function toConnectionStatus(state: SessionState): ConnectionStatus {
     case "ble_ready":
     case "starting_wifi":
     case "recording":
+    case "testing":
     case "stopping":
       return "connected";
     case "idle":
@@ -35,6 +39,7 @@ function gloveToConnectionStatus(state: GloveSessionState): ConnectionStatus {
     case "ble_ready":
     case "starting_wifi":
     case "streaming":
+    case "testing":
     case "stopping":
       return "connected";
     case "idle":
@@ -44,20 +49,72 @@ function gloveToConnectionStatus(state: GloveSessionState): ConnectionStatus {
   }
 }
 
+// One glove's wiring (state + connect-error text), parameterized by side so
+// it's written once instead of twice -- the two gloves are otherwise
+// completely independent (separate BLE connections, separate Wi-Fi joins),
+// never sharing state the way a single old "gloves" field used to imply.
+function useGloveConnection(side: GloveSide) {
+  const [session] = useState(() => new GloveSession(side));
+  const [status, setStatus] = useState<ConnectionStatus>("disconnected");
+  const [error, setError] = useState<string | null>(null);
+  const label = side === "left" ? "left glove" : "right glove";
+
+  useEffect(() => {
+    session.start();
+
+    const unsubState = session.on("state", ({ state }) => {
+      setStatus(gloveToConnectionStatus(state));
+      if (state === "ble_ready") setError(null);
+    });
+    const unsubConnectError = session.on("bleConnectError", ({ notFound }) => {
+      setError(
+        notFound
+          ? "Scan if device is in range."
+          : `Couldn't connect to the ${label}. Try again.`
+      );
+    });
+
+    return () => {
+      unsubState();
+      unsubConnectError();
+      session.destroy();
+    };
+  }, [session, side, label]);
+
+  function connect() {
+    setError(null);
+    session.connectBleManually().catch(() => undefined);
+  }
+
+  function disconnect() {
+    session.disconnectBleManually().catch(() => undefined);
+  }
+
+  return { session, status, error, connect, disconnect };
+}
+
 interface DeviceState {
   glasses: ConnectionStatus;
   glasses_battery: number | null;
   glasses_error: string | null;
-  // No battery reading exists for the glove in PROTOCOL_GLOVE.md -- always
-  // null, not a fabricated number.
+  leftGlove: ConnectionStatus;
+  leftGlove_error: string | null;
+  rightGlove: ConnectionStatus;
+  rightGlove_error: string | null;
+  // Convenience for screens that only care "is any glove connected at
+  // all", not which one -- "connected" once either side is, "connecting"
+  // while either is and neither is connected yet, else "disconnected".
   gloves: ConnectionStatus;
-  gloves_battery: number | null;
-  gloves_error: string | null;
   connectGlasses: () => void;
-  connectGloves: () => void;
-  disconnect: (device: "glasses" | "gloves") => void;
+  connectGlove: (side: GloveSide) => void;
+  disconnect: (device: "glasses" | "left-glove" | "right-glove") => void;
+  // Last-resort recovery when a connect keeps timing out even though the
+  // board shows up in a scan -- see GlassesSession.resetBleManually's own
+  // comment. Resolves/rejects so the UI can show whether it actually ran.
+  resetBle: (device: "glasses" | "left-glove" | "right-glove") => Promise<void>;
   glassesSession: GlassesSession;
-  glovesSession: GloveSession;
+  leftGloveSession: GloveSession;
+  rightGloveSession: GloveSession;
 }
 
 const DeviceContext = createContext<DeviceState | null>(null);
@@ -84,7 +141,7 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
     const unsubConnectError = session.on("bleConnectError", ({ notFound }) => {
       setGlassesError(
         notFound
-          ? "Glasses not found -- check they're within Bluetooth range and powered on, then try again."
+          ? "Scan if device is in range."
           : "Couldn't connect to the glasses. Try again."
       );
     });
@@ -97,51 +154,34 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
     };
   }, [glassesSession]);
 
-  const [glovesSession] = useState(() => new GloveSession());
+  const left = useGloveConnection("left");
+  const right = useGloveConnection("right");
 
-  const [gloves, setGloves] = useState<ConnectionStatus>("disconnected");
-  const [glovesError, setGlovesError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const session = glovesSession;
-    session.start();
-
-    const unsubState = session.on("state", ({ state }) => {
-      setGloves(gloveToConnectionStatus(state));
-      if (state === "ble_ready") setGlovesError(null);
-    });
-    const unsubConnectError = session.on("bleConnectError", ({ notFound }) => {
-      setGlovesError(
-        notFound
-          ? "Gloves not found -- check they're within Bluetooth range and powered on, then try again."
-          : "Couldn't connect to the gloves. Try again."
-      );
-    });
-
-    return () => {
-      unsubState();
-      unsubConnectError();
-      session.destroy();
-    };
-  }, [glovesSession]);
+  const gloves: ConnectionStatus =
+    left.status === "connected" || right.status === "connected"
+      ? "connected"
+      : left.status === "connecting" || right.status === "connecting"
+        ? "connecting"
+        : "disconnected";
 
   function connectGlasses() {
     setGlassesError(null);
     glassesSession.connectBleManually().catch(() => undefined);
   }
 
-  function connectGloves() {
-    setGlovesError(null);
-    glovesSession.connectBleManually().catch(() => undefined);
+  function connectGlove(side: GloveSide) {
+    (side === "left" ? left : right).connect();
   }
 
-  function disconnect(device: "glasses" | "gloves") {
-    if (device === "glasses") {
-      glassesSession.disconnectBleManually().catch(() => undefined);
-    }
-    if (device === "gloves") {
-      glovesSession.disconnectBleManually().catch(() => undefined);
-    }
+  function disconnect(device: "glasses" | "left-glove" | "right-glove") {
+    if (device === "glasses") glassesSession.disconnectBleManually().catch(() => undefined);
+    if (device === "left-glove") left.disconnect();
+    if (device === "right-glove") right.disconnect();
+  }
+
+  async function resetBle(device: "glasses" | "left-glove" | "right-glove") {
+    if (device === "glasses") await glassesSession.resetBleManually();
+    else await (device === "left-glove" ? left.session : right.session).resetBleManually();
   }
 
   return (
@@ -150,14 +190,18 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
         glasses,
         glasses_battery: glassesBattery,
         glasses_error: glassesError,
+        leftGlove: left.status,
+        leftGlove_error: left.error,
+        rightGlove: right.status,
+        rightGlove_error: right.error,
         gloves,
-        gloves_battery: null,
-        gloves_error: glovesError,
         connectGlasses,
-        connectGloves,
+        connectGlove,
         disconnect,
+        resetBle,
         glassesSession,
-        glovesSession,
+        leftGloveSession: left.session,
+        rightGloveSession: right.session,
       }}
     >
       {children}

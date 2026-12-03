@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { registerAlertHost, type AlertButtonSpec } from "../lib/alert";
-import { colors, fonts, radii, spacing } from "../theme";
+import { useTheme } from "../lib/theme-context";
+import { fonts, radii, spacing, type Colors } from "../theme";
 
 interface AlertState {
   title: string;
@@ -11,6 +12,8 @@ interface AlertState {
 }
 
 export function AlertHost() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const [state, setState] = useState<AlertState | null>(null);
 
   useEffect(() => {
@@ -65,68 +68,69 @@ export function AlertHost() {
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: "rgba(26,23,18,0.55)",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: spacing.xl,
-  },
-  card: {
-    width: "100%",
-    maxWidth: 360,
-    backgroundColor: colors.surfaceRaised,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.lg,
-  },
-  title: {
-    fontFamily: fonts.bodySemiBold,
-    fontSize: 17,
-    color: colors.black,
-    textAlign: "center",
-  },
-  message: {
-    fontFamily: fonts.body,
-    fontSize: 14,
-    color: colors.textMuted,
-    textAlign: "center",
-    marginTop: spacing.xs,
-    lineHeight: 20,
-  },
-  buttonStack: {
-    gap: spacing.sm,
-    marginTop: spacing.lg,
-  },
-  button: {
-    backgroundColor: colors.black,
-    borderRadius: radii.pill,
-    paddingVertical: 14,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  buttonPressed: {
-    opacity: 0.85,
-  },
-  buttonCancel: {
-    backgroundColor: colors.surface,
-    borderWidth: 1.5,
-    borderColor: colors.borderStrong,
-  },
-  buttonDestructive: {
-    backgroundColor: colors.error,
-  },
-  buttonText: {
-    fontFamily: fonts.bodySemiBold,
-    fontSize: 15,
-    color: colors.white,
-  },
-  buttonTextCancel: {
-    color: colors.textPrimary,
-  },
-  buttonTextDestructive: {
-    color: colors.white,
-  },
-});
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
+    backdrop: {
+      flex: 1,
+      backgroundColor: "rgba(10,9,7,0.6)",
+      alignItems: "center",
+      justifyContent: "center",
+      padding: spacing.xl,
+    },
+    card: {
+      width: "100%",
+      maxWidth: 360,
+      backgroundColor: colors.surfaceRaised,
+      borderRadius: radii.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: spacing.lg,
+    },
+    title: {
+      fontFamily: fonts.bodySemiBold,
+      fontSize: 17,
+      color: colors.textPrimary,
+      textAlign: "center",
+    },
+    message: {
+      fontFamily: fonts.body,
+      fontSize: 14,
+      color: colors.textMuted,
+      textAlign: "center",
+      marginTop: spacing.xs,
+      lineHeight: 20,
+    },
+    buttonStack: {
+      gap: spacing.sm,
+      marginTop: spacing.lg,
+    },
+    button: {
+      backgroundColor: colors.accent,
+      borderRadius: radii.pill,
+      paddingVertical: 14,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    buttonPressed: {
+      opacity: 0.85,
+    },
+    buttonCancel: {
+      backgroundColor: colors.surface,
+      borderWidth: 1.5,
+      borderColor: colors.borderStrong,
+    },
+    buttonDestructive: {
+      backgroundColor: colors.error,
+    },
+    buttonText: {
+      fontFamily: fonts.bodySemiBold,
+      fontSize: 15,
+      color: colors.black,
+    },
+    buttonTextCancel: {
+      color: colors.textPrimary,
+    },
+    buttonTextDestructive: {
+      color: colors.white,
+    },
+  });

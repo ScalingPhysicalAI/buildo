@@ -1,10 +1,11 @@
 // Live glasses video, shared by the Debug screen and the Skills recording
 // screen -- one RTSP/RTP/JPEG rendering path, not two copies.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Image, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 
 import { RtspJpegClient, type RawRtpPacket, type RtpJpegFrame } from "../lib/glasses/rtsp-client";
-import { colors, fonts, radii, spacing } from "../theme";
+import { useTheme } from "../lib/theme-context";
+import { fonts, radii, spacing, type Colors } from "../theme";
 
 // Keeps the last decoded frame visible until the next one finishes decoding
 // (onLoad), instead of flickering black between frames on Android.
@@ -56,6 +57,8 @@ export function GlassesVideoPanel({
   style?: StyleProp<ViewStyle>;
   hideLabel?: boolean;
 }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const clientRef = useRef<RtspJpegClient | null>(null);
   const [state, setState] = useState<"connecting" | "streaming" | "error">("connecting");
   const [error, setError] = useState<string | null>(null);
@@ -159,50 +162,53 @@ export function GlassesVideoPanel({
   );
 }
 
-const styles = StyleSheet.create({
-  panel: {
-    flex: 1,
-  },
-  panelLabel: {
-    fontFamily: fonts.bodySemiBold,
-    fontSize: 14,
-    color: colors.textPrimary,
-    marginBottom: spacing.sm,
-  },
-  panelHint: {
-    fontFamily: fonts.body,
-    fontSize: 12,
-    color: colors.textMuted,
-    textAlign: "center",
-    paddingHorizontal: spacing.lg,
-  },
-  video: {
-    width: "100%",
-    aspectRatio: 1,
-    backgroundColor: "#000",
-    borderRadius: radii.md,
-    overflow: "hidden",
-  },
-  videoEmpty: {
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  rawBox: {
-    gap: 4,
-    paddingHorizontal: spacing.sm,
-  },
-  rawStat: {
-    fontFamily: fonts.technical,
-    fontSize: 11,
-    color: colors.textMuted,
-    textAlign: "center",
-  },
-  errorText: {
-    fontFamily: fonts.body,
-    fontSize: 12,
-    color: colors.error,
-    marginTop: spacing.xs,
-  },
-});
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
+    panel: {
+      flex: 1,
+    },
+    panelLabel: {
+      fontFamily: fonts.bodySemiBold,
+      fontSize: 14,
+      color: colors.textPrimary,
+      marginBottom: spacing.sm,
+    },
+    panelHint: {
+      fontFamily: fonts.body,
+      fontSize: 12,
+      color: colors.textMuted,
+      textAlign: "center",
+      paddingHorizontal: spacing.lg,
+    },
+    video: {
+      width: "100%",
+      // 640x480 -- the glasses camera's own frame size, not an arbitrary
+      // square. A 1:1 box was cropping/distorting the actual image to fit.
+      aspectRatio: 640 / 480,
+      backgroundColor: "#000",
+      borderRadius: radii.md,
+      overflow: "hidden",
+    },
+    videoEmpty: {
+      alignItems: "center",
+      justifyContent: "center",
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    rawBox: {
+      gap: 4,
+      paddingHorizontal: spacing.sm,
+    },
+    rawStat: {
+      fontFamily: fonts.technical,
+      fontSize: 11,
+      color: colors.textMuted,
+      textAlign: "center",
+    },
+    errorText: {
+      fontFamily: fonts.body,
+      fontSize: 12,
+      color: colors.error,
+      marginTop: spacing.xs,
+    },
+  });

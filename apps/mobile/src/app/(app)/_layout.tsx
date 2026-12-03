@@ -1,12 +1,14 @@
-import { AppWindow, Glasses, GraduationCap, House } from "lucide-react-native";
+import { Glasses, GraduationCap, Settings as SettingsIcon } from "lucide-react-native";
 import { Redirect, Tabs } from "expo-router";
 import { ActivityIndicator, View } from "react-native";
 
 import { useAuth } from "../../lib/auth-context";
-import { colors, fonts } from "../../theme";
+import { useTheme } from "../../lib/theme-context";
+import { fonts } from "../../theme";
 
 export default function AppLayout() {
   const { user, isLoading } = useAuth();
+  const { colors } = useTheme();
 
   if (isLoading) {
     return (
@@ -20,9 +22,10 @@ export default function AppLayout() {
 
   return (
     <Tabs
+      initialRouteName="train"
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.sandDark,
+        tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.textMuted,
         tabBarStyle: {
           backgroundColor: colors.surface,
@@ -37,20 +40,16 @@ export default function AppLayout() {
       }}
     >
       <Tabs.Screen
-        name="index"
-        options={{ title: "Home", tabBarIcon: ({ color, size }) => <House color={color} size={size} /> }}
+        name="train"
+        options={{ title: "Skills", tabBarIcon: ({ color, size }) => <GraduationCap color={color} size={size} /> }}
       />
       <Tabs.Screen
         name="pair"
         options={{ title: "Gadgets", tabBarIcon: ({ color, size }) => <Glasses color={color} size={size} /> }}
       />
       <Tabs.Screen
-        name="train"
-        options={{ title: "Skills", tabBarIcon: ({ color, size }) => <GraduationCap color={color} size={size} /> }}
-      />
-      <Tabs.Screen
-        name="build"
-        options={{ title: "Apps", tabBarIcon: ({ color, size }) => <AppWindow color={color} size={size} /> }}
+        name="settings"
+        options={{ title: "Settings", tabBarIcon: ({ color, size }) => <SettingsIcon color={color} size={size} /> }}
       />
       <Tabs.Screen name="glasses-debug" options={{ href: null }} />
       <Tabs.Screen name="glasses-stream" options={{ href: null }} />

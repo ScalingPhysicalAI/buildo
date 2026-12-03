@@ -5,9 +5,9 @@
 // that the same hardware doesn't hit on a regular AP. No third-party app
 // can turn the regular Hotspot on or read its SSID/password, so this
 // screen is just where the user enters those by hand, once.
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
-import { ChevronLeft } from "lucide-react-native";
+import { ChevronLeft, Eye, EyeOff } from "lucide-react-native";
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -15,16 +15,22 @@ import { Button } from "../../components/Button";
 import { Card } from "../../components/Card";
 import { TextField } from "../../components/TextField";
 import LocalHotspot from "../../../modules/local-hotspot/src/LocalHotspotModule";
+import { Alert } from "../../lib/alert";
 import { getHotspotMode, getSavedManualHotspot, saveManualHotspot, setHotspotMode, type HotspotMode } from "../../lib/hotspot-mode-store";
-import { colors, fonts, radii, spacing } from "../../theme";
+import { openHotspotSettings } from "../../lib/manual-hotspot";
+import { useTheme } from "../../lib/theme-context";
+import { fonts, radii, spacing, type Colors } from "../../theme";
 
 type DetectState = "idle" | "checking" | "found" | "not-found";
 
 export default function HotspotSettingsScreen() {
   const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const [mode, setMode] = useState<HotspotMode>("local-only");
   const [ssid, setSsid] = useState("");
   const [password, setPassword] = useState("");
+  const [passwordVisible, setPasswordVisible] = useState(false);
   const [saved, setSaved] = useState(false);
   const [detectState, setDetectState] = useState<DetectState>("idle");
 
@@ -50,6 +56,22 @@ export default function HotspotSettingsScreen() {
     const next: HotspotMode = useManual ? "manual" : "local-only";
     setMode(next);
     await setHotspotMode(next);
+    if (useManual) {
+      // Guide right away rather than silently flipping the setting and
+      // leaving the user to discover later (at session-start time) that
+      // nothing's actually joined yet. Can't auto-fill the SSID/password
+      // here -- see openHotspotSettings()'s own comment for why -- so
+      // this is the achievable half: get them straight to the one screen
+      // they need, and remind them the fields below still need typing.
+      Alert.alert(
+        "Turn on your phone's Hotspot",
+        "Go to Settings > Hotspot & tethering and turn it on, then come back here and enter its name and password below. The app can't read those for you -- Android doesn't allow that.",
+        [
+          { text: "Not now", style: "cancel" },
+          { text: "Open Settings", onPress: openHotspotSettings },
+        ]
+      );
+    }
   }
 
   async function onSave() {
@@ -106,7 +128,24 @@ export default function HotspotSettingsScreen() {
         </Text>
 
         <TextField label="Network name (SSID)" value={ssid} onChangeText={setSsid} autoCapitalize="none" autoCorrect={false} placeholder="e.g. Pixel_1234" />
-        <TextField label="Password" value={password} onChangeText={setPassword} autoCapitalize="none" autoCorrect={false} secureTextEntry placeholder="Hotspot password" />
+        <TextField
+          label="Password"
+          value={password}
+          onChangeText={setPassword}
+          autoCapitalize="none"
+          autoCorrect={false}
+          secureTextEntry={!passwordVisible}
+          placeholder="Hotspot password"
+          rightElement={
+            <Pressable onPress={() => setPasswordVisible((v) => !v)} hitSlop={8}>
+              {passwordVisible ? (
+                <EyeOff size={18} color={colors.textMuted} />
+              ) : (
+                <Eye size={18} color={colors.textMuted} />
+              )}
+            </Pressable>
+          }
+        />
 
         <Button label={saved ? "Saved" : "Save"} onPress={onSave} disabled={ssid.trim().length === 0 || password.length === 0} />
       </Card>
@@ -122,14 +161,18 @@ export default function HotspotSettingsScreen() {
         />
         {detectState === "found" ? <Text style={styles.detectFound}>Hotspot detected ✓</Text> : null}
         {detectState === "not-found" ? (
-          <Text style={styles.detectNotFound}>Not detected -- turn it on in Settings first, then check again.</Text>
+          <>
+            <Text style={styles.detectNotFound}>Not detected -- turn it on in Settings first, then check again.</Text>
+            <Button label="Open Hotspot settings" variant="secondary" onPress={openHotspotSettings} style={styles.openSettingsBtn} />
+          </>
         ) : null}
       </Card>
     </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
   scroll: {
     padding: spacing.lg,
     paddingBottom: spacing.xxl,
@@ -147,7 +190,7 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: fonts.display,
     fontSize: 26,
-    color: colors.black,
+    color: colors.textPrimary,
   },
   subtitle: {
     fontFamily: fonts.body,
@@ -200,6 +243,9 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     fontSize: 13,
     color: colors.error,
+    marginTop: spacing.sm,
+  },
+  openSettingsBtn: {
     marginTop: spacing.sm,
   },
 });
