@@ -1,4 +1,4 @@
-import { BuildoActionChunkSchema, type BuildoActionChunk } from "./types.js";
+import { BuildoActionChunkSchema, type BuildoActionChunk } from "./types.ts";
 
 // Deliberately trivial next to observation-arrow.ts's hand-built Arrow
 // schema -- an action chunk is small, numeric-only JSON (see

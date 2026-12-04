@@ -7,7 +7,8 @@
     "dev": "turbo run dev --filter=@buildo/portal",
     "build": "turbo run build",
     "lint": "turbo run lint",
-    "typecheck": "turbo run typecheck"
+    "typecheck": "turbo run typecheck",
+    "dev:dashboard": "turbo run dev --filter=@looni/dashboard"
   },
   "devDependencies": {
     "turbo": "^2.3.0"

@@ -57,3 +57,28 @@ next-env.d.ts
 
 .claude-screenshot.mjs
 
+GLASSES_BLE_WIFI_HANDOFF.md
+
+# admin-only scripts, not meant to ship
+apps/portal/scripts/adjust-wallet-balance.ts
+apps/portal/scripts/decrypt-pair.ts
+
+# decrypt-episode.ts's own output -- decrypted user telemetry/video, never committed
+apps/portal/.decrypted-episodes/
+
+# real per-pair device board keys (server_keys.json + pair-NNNN/*.bin) -- secrets,
+# never committed; see apps/portal/scripts/decrypt-pair.ts
+apps/portal/keys/
+
+# backend-engineer-handoff's own `npm run keygen` output when run from the
+# repo root instead of from inside that package -- keys/backend/backend.env
+# holds the actual master mnemonic (decrypts everything). Secret, never
+# committed, regardless of where it ends up.
+/keys/
+
+# backend-engineer-handoff: a standalone reference/handoff package (its own
+# package.json, not part of this repo's build) whose own keys/manifest.json
+# documents the device key-derivation scheme (master fingerprint, per-pair
+# BIP32 paths) -- reference material, not meant to ship in this repo's
+# history, same reasoning as GLASSES_BLE_WIFI_HANDOFF.md above.
+/backend-engineer-handoff/

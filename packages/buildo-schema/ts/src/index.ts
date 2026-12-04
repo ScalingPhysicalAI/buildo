@@ -1,3 +1,3 @@
-export * from "./types.js";
-export { serializeObservation, deserializeObservation } from "./observation-arrow.js";
-export { serializeActionChunk, deserializeActionChunk } from "./action-chunk-json.js";
+export * from "./types.ts";
+export { serializeObservation, deserializeObservation } from "./observation-arrow.ts";
+export { serializeActionChunk, deserializeActionChunk } from "./action-chunk-json.ts";

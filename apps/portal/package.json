@@ -16,6 +16,7 @@
     "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
+    "@buildo/schema": "workspace:*",
     "@mujoco/mujoco": "^3.12.0",
     "@prisma/client": "^6.19.3",
     "@tanstack/react-query": "^5.101.4",
