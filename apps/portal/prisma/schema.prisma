@@ -29,11 +29,11 @@ enum Role {
 }
 
 model User {
-  id           String   @id @default(cuid())
+  id           String @id @default(cuid())
   name         String
-  email        String   @unique
+  email        String @unique
   passwordHash String
-  role         Role     @default(DEVELOPER)
+  role         Role   @default(DEVELOPER)
 
   walletAddress String? @unique
 
@@ -58,9 +58,9 @@ model User {
   // Set at signup if the new owner entered someone else's referral code --
   // never changes after that. Drives the rent discount below: referred
   // owners get ROBOT_RENT_DISCOUNT_USD/month off (see /api/robot-rental).
-  referredById String?
-  referredBy   User?   @relation("Referrals", fields: [referredById], references: [id])
-  referredUsers User[] @relation("Referrals")
+  referredById  String?
+  referredBy    User?   @relation("Referrals", fields: [referredById], references: [id])
+  referredUsers User[]  @relation("Referrals")
 
   // The owner's active robot rental plan (apps/owner). Term + referral
   // status fix monthlyRentUsd at the moment a plan is (re)confirmed -- see
@@ -72,9 +72,9 @@ model User {
   rentStartedAt  DateTime?
   rentPaidUntil  DateTime?
 
-  emailVerified       Boolean   @default(false)
-  emailVerifyToken    String?   @unique
-  emailVerifyExpiry   DateTime?
+  emailVerified     Boolean   @default(false)
+  emailVerifyToken  String?   @unique
+  emailVerifyExpiry DateTime?
 
   passwordResetToken  String?   @unique
   passwordResetExpiry DateTime?
@@ -84,14 +84,14 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  transactions      TokenTransaction[]
-  gpuSessions       GpuSession[]
-  skillOrders       SkillOrder[]
-  skillCollections  SkillCollectionSession[]
-  appListings       AppListing[]
-  customSkills      SkillDefinition[]
-  gadgetOrders      GadgetOrder[]
-  skillSubscriptions SkillSubscription[]
+  transactions              TokenTransaction[]
+  gpuSessions               GpuSession[]
+  skillOrders               SkillOrder[]
+  skillCollections          SkillCollectionSession[]
+  appListings               AppListing[]
+  customSkills              SkillDefinition[]
+  gadgetOrders              GadgetOrder[]
+  skillSubscriptions        SkillSubscription[]
   skillSubscriptionPayments SkillSubscriptionPayment[]
 }
 
@@ -130,14 +130,14 @@ enum WalletKind {
 // so that a real on-chain transfer can be plugged in later (fill txHash once
 // the backend actually broadcasts a transaction) without a schema change.
 model TokenTransaction {
-  id     String             @id @default(cuid())
+  id     String @id @default(cuid())
   userId String
-  user   User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   type   TransactionType
   amount Int // positive = credit, negative = debit
   status TransactionStatus @default(COMPLETED)
-  wallet WalletKind         @default(CREATOR)
+  wallet WalletKind        @default(CREATOR)
   txHash String? // populated once real on-chain transfers are wired up
 
   note String?
@@ -159,7 +159,7 @@ model GpuSession {
   hours     Int
   pricePaid Int // total $ credit paid
 
-  startedAt DateTime  @default(now())
+  startedAt DateTime @default(now())
   endsAt    DateTime
 
   @@index([userId])
@@ -276,9 +276,9 @@ enum AppDeployStatus {
 // purpose: certification is free and re-runnable, the $ fee is only ever
 // charged once, at the moment an app actually goes live.
 model AppListing {
-  id          String @id @default(cuid())
-  userId      String
-  user        User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   name        String
   description String?
@@ -313,9 +313,9 @@ model AppListing {
   // same flat rate.
   monthlySubscriptionPriceUsd Int @default(20)
 
-  skills              AppListingSkill[]
-  installs            AppInstall[]
-  subscriptions       SkillSubscription[]
+  skills               AppListingSkill[]
+  installs             AppInstall[]
+  subscriptions        SkillSubscription[]
   subscriptionPayments SkillSubscriptionPayment[]
 
   createdAt DateTime @default(now())
@@ -405,9 +405,9 @@ model GadgetOrder {
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  recipientName  String
-  recipientEmail String
-  phone          String?
+  recipientName   String
+  recipientEmail  String
+  phone           String?
   shippingAddress String
 
   price Int // $ credit charged, debited from tokenBalance
@@ -415,4 +415,189 @@ model GadgetOrder {
   createdAt DateTime @default(now())
 
   @@index([userId])
+}
+
+// ===========================================================================
+// Looni review dashboard (apps/dashboard)
+//
+// Staff accounts are a separate table from User on purpose: User is the
+// data-collector (mobile app / portal) identity, signed with AUTH_SECRET.
+// Staff sign in only to apps/dashboard, with their own secret, cookie and
+// DB-backed sessions, so no creator token can ever be promoted to staff
+// access, and disabling a staff member revokes their sessions instantly.
+// ===========================================================================
+
+enum StaffRole {
+  SUPER_ADMIN // the CEO: every collector, every episode, keys, staff, audit
+  EXECUTIVE // sees only the collectors a super admin assigned to them
+}
+
+model StaffUser {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String
+  passwordHash String
+  role         StaffRole @default(EXECUTIVE)
+  active       Boolean   @default(true)
+
+  // Per-executive capabilities (super admins implicitly have all of them).
+  canAnnotate Boolean @default(true)
+  canReview   Boolean @default(true)
+
+  // RFC 6238 TOTP secret, AES-256-GCM encrypted under DASHBOARD_KEK.
+  // totpEnabledAt is set only after the first code is verified.
+  totpSecretEnc String?
+  totpEnabledAt DateTime?
+
+  mustChangePassword Boolean   @default(true)
+  lastLoginAt        DateTime?
+  createdById        String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  sessions        StaffSession[]
+  assignments     CollectorAssignment[] @relation("AssignmentStaff")
+  assignmentsMade CollectorAssignment[] @relation("AssignmentGrantor")
+  reviewsAssigned EpisodeReview[]       @relation("ReviewAssignee")
+  reviewsDone     EpisodeReview[]       @relation("ReviewReviewer")
+  annotations     EpisodeAnnotation[]
+  auditLogs       StaffAuditLog[]
+}
+
+// Opaque random token in an httpOnly cookie; only its SHA-256 is stored.
+model StaffSession {
+  id         String    @id @default(cuid())
+  staffId    String
+  staff      StaffUser @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  tokenHash  String    @unique
+  // false until the second factor is checked (when TOTP is enabled).
+  mfaPassed  Boolean   @default(false)
+  ip         String?
+  userAgent  String?
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+  expiresAt  DateTime
+  revokedAt  DateTime?
+
+  @@index([staffId])
+}
+
+// "Executive X may see collector Y's data", optionally time-boxed. This is
+// the access grant: executives never receive device keys themselves.
+model CollectorAssignment {
+  id          String     @id @default(cuid())
+  staffId     String
+  staff       StaffUser  @relation("AssignmentStaff", fields: [staffId], references: [id], onDelete: Cascade)
+  collectorId String // User.id of the data collector
+  grantedById String?
+  grantedBy   StaffUser? @relation("AssignmentGrantor", fields: [grantedById], references: [id], onDelete: SetNull)
+  expiresAt   DateTime?
+  createdAt   DateTime   @default(now())
+
+  @@unique([staffId, collectorId])
+  @@index([collectorId])
+}
+
+// A device pair's board keys, encrypted at rest under DASHBOARD_KEK
+// (AES-256-GCM envelope). Write-only from the UI: only fingerprints are
+// ever shown back.
+model DevicePair {
+  id                 String   @id @default(cuid())
+  pairNumber         Int      @unique
+  label              String?
+  glassesKeyEnc      String?
+  glovesKeyEnc       String?
+  glassesFingerprint String?
+  glovesFingerprint  String?
+  // Optional: the collector this kit is issued to (informational).
+  issuedToUserId     String?
+  active             Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+enum ReviewStatus {
+  PENDING
+  IN_REVIEW
+  APPROVED
+  REJECTED
+  NEEDS_RERECORD
+}
+
+// Verification state of one uploaded episode (SkillCollectionSession).
+model EpisodeReview {
+  id           String       @id @default(cuid())
+  collectionId String       @unique
+  status       ReviewStatus @default(PENDING)
+  assigneeId   String?
+  assignee     StaffUser?   @relation("ReviewAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  reviewerId   String?
+  reviewer     StaffUser?   @relation("ReviewReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  note         String?
+  qualityScore Int? // 1-5
+  reviewedAt   DateTime?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@index([assigneeId])
+  @@index([status])
+}
+
+enum AnnotationSource {
+  MANUAL
+  BROWSER_SPEECH // Web Speech API (Chrome)
+  PROVIDER // server-side STT provider (Whisper-compatible, Deepgram, ...)
+}
+
+// A time-ranged label on an episode's video timeline.
+model EpisodeAnnotation {
+  id           String           @id @default(cuid())
+  collectionId String
+  authorId     String
+  author       StaffUser        @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  startMs      Int
+  endMs        Int
+  text         String
+  label        String? // e.g. gesture name: "grasp", "pinch", "release"
+  source       AnnotationSource @default(MANUAL)
+  providerName String?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  @@index([collectionId, startMs])
+}
+
+enum SttProviderKind {
+  OPENAI_COMPATIBLE // OpenAI, Groq, any /v1/audio/transcriptions endpoint
+  DEEPGRAM
+}
+
+// Speech-to-text providers a super admin plugs in (API keys encrypted).
+model SttProvider {
+  id        String          @id @default(cuid())
+  name      String          @unique
+  kind      SttProviderKind
+  baseUrl   String?
+  model     String?
+  apiKeyEnc String
+  enabled   Boolean         @default(true)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+}
+
+// Append-only: every sign-in, every decrypted view, every admin change.
+model StaffAuditLog {
+  id         String     @id @default(cuid())
+  staffId    String?
+  staff      StaffUser? @relation(fields: [staffId], references: [id], onDelete: SetNull)
+  action     String
+  targetType String?
+  targetId   String?
+  ip         String?
+  detail     Json?
+  createdAt  DateTime   @default(now())
+
+  @@index([staffId, createdAt])
+  @@index([action, createdAt])
+  @@index([targetType, targetId])
 }

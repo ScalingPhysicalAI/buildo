@@ -1,5 +1,5 @@
 import * as arrow from "apache-arrow";
-import { BuildoObservationSchema, type BuildoObservation, type CameraFrame } from "./types.js";
+import { BuildoObservationSchema, type BuildoObservation, type CameraFrame } from "./types.ts";
 
 // apache-arrow's own type inference (tableFromJSON) can't handle this
 // shape -- it throws on the binary camera-frame data and doesn't attempt
