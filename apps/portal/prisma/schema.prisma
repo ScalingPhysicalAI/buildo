@@ -88,6 +88,7 @@ model User {
   gpuSessions               GpuSession[]
   skillOrders               SkillOrder[]
   skillCollections          SkillCollectionSession[]
+  pushTokens                PushToken[]
   appListings               AppListing[]
   customSkills              SkillDefinition[]
   gadgetOrders              GadgetOrder[]
@@ -200,11 +201,51 @@ model SkillDefinition {
   createdByUserId String?
   createdBy       User?   @relation(fields: [createdByUserId], references: [id])
 
+  // The app's top-level group (Home, Shops, ...) this skill is listed under,
+  // and its position inside it. Managed from the Looni Dashboard.
+  groupId   String?
+  group     SkillGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  sortOrder Int         @default(0)
+
   createdAt DateTime @default(now())
 
   collections SkillCollectionSession[]
 
   @@index([createdByUserId])
+  @@index([groupId])
+}
+
+// A top-level group on the app's Train tab (Home, Shops, Offices, ...).
+// Its skills are SkillDefinition rows with this groupId. Managed from the
+// Looni Dashboard; the app reads them from /api/skills/catalog.
+model SkillGroup {
+  id          String  @id @default(cuid())
+  key         String  @unique // stable id, e.g. HOME; also picks the app icon
+  title       String
+  description String
+  sortOrder   Int     @default(0)
+  active      Boolean @default(true)
+
+  skills SkillDefinition[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// An app install's Expo push token, so the dashboard can tell collectors
+// about new skills. One row per device; a token moves if another user signs
+// in on the same phone.
+model PushToken {
+  id       String @id @default(cuid())
+  token    String @unique
+  platform String
+  userId   String
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
 }
 
 enum CollectionStatus {

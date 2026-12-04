@@ -15,21 +15,32 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
 
-  const [skills, collections] = await Promise.all([
+  const [skills, collections, groups] = await Promise.all([
     prisma.skillDefinition.findMany({
       where: { OR: [{ active: true, isCustom: false }, { isCustom: true, createdByUserId: userId }] },
-      orderBy: { createdAt: "asc" },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
     }),
     prisma.skillCollectionSession.findMany({ where: { userId }, orderBy: { createdAt: "asc" } }),
+    prisma.skillGroup.findMany({ where: { active: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] }),
   ]);
 
   const resolved = await resolveCollectionStatuses(collections);
   const bySkillId = new Map(resolved.map((c) => [c.skillId, c]));
 
+  // groups: the Train tab's top level, managed from the Looni Dashboard.
+  // Older app builds ignore this field and use their built-in list.
   return NextResponse.json({
     skills: skills.map((skill) => ({
       ...skill,
       collection: bySkillId.get(skill.id) ?? null,
     })),
+    groups: groups
+      .map((g) => ({
+        key: g.key,
+        title: g.title,
+        description: g.description,
+        skillSlugs: skills.filter((s) => s.groupId === g.id && !s.isCustom).map((s) => s.slug),
+      }))
+      .filter((g) => g.skillSlugs.length > 0),
   });
 }

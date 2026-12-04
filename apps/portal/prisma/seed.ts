@@ -233,6 +233,16 @@ const SKILLS = [
   },
 ];
 
+// The app's Train-tab groups and which skills sit in each, in order. After
+// this initial seed they're managed from the Looni Dashboard (Skills page).
+const GROUPS = [
+  { key: "HOME", title: "Home", description: "Collect data for everyday home tasks", slugs: ["wash-dish", "pour-coffee", "load-washing-machine", "fold-towel", "wipe-counter"] },
+  { key: "SHOP", title: "Shops", description: "Collect data for retail shop tasks", slugs: ["greet-and-handoff", "sort-pantry-items", "scan-and-bag-item", "restock-shelf"] },
+  { key: "OFFICE", title: "Offices", description: "Collect data for office tasks", slugs: ["water-plant", "deliver-mail-to-desk", "tidy-meeting-room", "restock-supply-cabinet"] },
+  { key: "WAREHOUSE", title: "Warehouses", description: "Collect data for warehouse logistics tasks", slugs: ["scan-and-palletize-box", "pick-item-for-order", "label-and-seal-package", "load-truck-dock"] },
+  { key: "HOSPITAL", title: "Hospitals", description: "Collect data for hospital support tasks", slugs: ["deliver-meal-tray", "restock-supply-cart", "sanitize-surface", "fetch-and-deliver-item"] },
+];
+
 async function main() {
   for (const skill of SKILLS) {
     await prisma.skillDefinition.upsert({
@@ -241,7 +251,19 @@ async function main() {
       create: skill,
     });
   }
-  console.log(`Seeded ${SKILLS.length} skill definitions.`);
+  // Groups are only created if missing and skills only linked if unlinked,
+  // so re-running this never undoes changes made in the dashboard.
+  for (const [i, g] of GROUPS.entries()) {
+    const group = await prisma.skillGroup.upsert({
+      where: { key: g.key },
+      update: {},
+      create: { key: g.key, title: g.title, description: g.description, sortOrder: i },
+    });
+    for (const [ord, slug] of g.slugs.entries()) {
+      await prisma.skillDefinition.updateMany({ where: { slug, groupId: null }, data: { groupId: group.id, sortOrder: ord } });
+    }
+  }
+  console.log(`Seeded ${SKILLS.length} skill definitions in ${GROUPS.length} groups.`);
 }
 
 main()
