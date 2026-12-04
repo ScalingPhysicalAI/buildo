@@ -7,8 +7,7 @@ import {
 } from "@expo-google-fonts/barlow";
 import { SpaceMono_400Regular } from "@expo-google-fonts/space-mono";
 import { useFonts } from "expo-font";
-import { router, Stack } from "expo-router";
-import * as Notifications from "expo-notifications";
+import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
 import { StatusBar } from "expo-status-bar";
@@ -23,19 +22,8 @@ import { ThemeProvider, useTheme } from "../lib/theme-context";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
-// Tapping a dashboard notification ("new skills to train") opens the Train tab.
-function useOpenTrainOnNotificationTap() {
-  const response = Notifications.useLastNotificationResponse();
-  useEffect(() => {
-    if (!response) return;
-    const type = response.notification.request.content.data?.type;
-    if (type === "skill" || type === "announcement") router.push("/(app)/train");
-  }, [response]);
-}
-
 function AppStack() {
   const { colors, mode } = useTheme();
-  useOpenTrainOnNotificationTap();
 
   return (
     <>

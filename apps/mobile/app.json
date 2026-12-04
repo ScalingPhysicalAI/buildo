@@ -53,13 +53,7 @@
           }
         }
       ],
-      "expo-video",
-      [
-        "expo-notifications",
-        {
-          "color": "#C8A15A"
-        }
-      ]
+      "expo-video"
     ],
     "android": {
       "package": "com.starforgerobotics.buildotrainer",
