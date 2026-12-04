@@ -309,6 +309,21 @@ function firstVideoPacketDecrypts(blob: Buffer, sessions: [number, string | null
 
 // ---------------------------------------------------------------- whole episode
 
+/** The mobile app's saved hand calibration (rest quats already in view space). */
+export interface GloveCalibration {
+  boot: number;
+  rest: ([number, number, number, number] | null)[];
+  yaw: (number | null)[];
+  fsrBaseline: number[][];
+}
+
+function parseCalibration(v: unknown): GloveCalibration | null {
+  const c = v as Partial<GloveCalibration> | null | undefined;
+  if (!c || typeof c.boot !== "number" || !Array.isArray(c.rest) || !Array.isArray(c.yaw) || !Array.isArray(c.fsrBaseline)) return null;
+  if (c.rest.length !== 12 || c.yaw.length !== 12) return null;
+  return { boot: c.boot, rest: c.rest, yaw: c.yaw, fsrBaseline: c.fsrBaseline };
+}
+
 export interface DecryptedEpisode {
   episode: Record<string, unknown> | null;
   meta: Record<string, unknown> | null;
@@ -316,7 +331,7 @@ export interface DecryptedEpisode {
   glovesPair: { left: number | null; right: number | null };
   data: { messages: Record<string, unknown>[]; stats: DataStats };
   video: Record<"left" | "right", { frames: VideoFrame[]; stats: VideoStats }>;
-  gloves: Record<"left" | "right", { samples: GloveSample[]; good: number; bad: number; sid: string | null; present: boolean }>;
+  gloves: Record<"left" | "right", { samples: GloveSample[]; good: number; bad: number; sid: string | null; present: boolean; calibration: GloveCalibration | null }>;
   warnings: string[];
 }
 
@@ -382,10 +397,10 @@ export function decryptEpisode(files: RawEpisodeFiles, keyRing: DeviceKey[]): De
   }
 
   // ---- gloves: each side has its own sid (from its hello) and maybe its own key
-  const gloveMeta = (meta?.glove ?? {}) as Partial<Record<"left" | "right", { hello?: { sid?: string } | null; frameCount?: number }>>;
+  const gloveMeta = (meta?.glove ?? {}) as Partial<Record<"left" | "right", { hello?: { sid?: string } | null; frameCount?: number; calibration?: unknown }>>;
   const gloves = {
-    left: { samples: [] as GloveSample[], good: 0, bad: 0, sid: null as string | null, present: false },
-    right: { samples: [] as GloveSample[], good: 0, bad: 0, sid: null as string | null, present: false },
+    left: { samples: [] as GloveSample[], good: 0, bad: 0, sid: null as string | null, present: false, calibration: parseCalibration(gloveMeta.left?.calibration) },
+    right: { samples: [] as GloveSample[], good: 0, bad: 0, sid: null as string | null, present: false, calibration: parseCalibration(gloveMeta.right?.calibration) },
   };
   const glovesPair = { left: null as number | null, right: null as number | null };
   for (const side of SIDES) {

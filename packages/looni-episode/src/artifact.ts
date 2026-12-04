@@ -8,7 +8,7 @@
 //   decrypted/<collectionId>/video-<side>-<NNN>.bin   (FRAMES_PER_CHUNK frames each)
 //   decrypted/<collectionId>/gloves-<side>.bin
 
-import type { DecryptedEpisode } from "./decrypt";
+import type { DecryptedEpisode, GloveCalibration } from "./decrypt";
 
 export const ARTIFACT_VERSION = 1;
 export const FRAMES_PER_CHUNK = 120;
@@ -44,7 +44,18 @@ export interface ArtifactManifest {
   video: Record<Side, { count: number; width: number; height: number; timesMs: number[]; chunks: string[] }>;
   /** Hand detections from the glasses' on-board tracker: [frameIndex, x, y, score]. */
   detections: Record<Side, [number, number, number, number][]>;
-  gloves: Record<Side, { count: number; durationMs: number; file: string | null }>;
+  gloves: Record<
+    Side,
+    {
+      count: number;
+      durationMs: number;
+      file: string | null;
+      /** Glove boot id of the first sample; the app calibration only applies if it matches. */
+      bootId?: number | null;
+      /** The app's hand calibration at recording time, when the app saved one. */
+      calibration?: GloveCalibration | null;
+    }
+  >;
   /** Episode events on the video timeline (start/stop/slave_lost/...). */
   events: { tMs: number; event: string; detail?: string }[];
   boardSummary: unknown;
@@ -92,7 +103,13 @@ export function buildManifest(ep: DecryptedEpisode): ArtifactManifest {
   const gloves = {} as ArtifactManifest["gloves"];
   for (const side of SIDES) {
     const s = ep.gloves[side].samples;
-    gloves[side] = { count: s.length, durationMs: s.length ? s[s.length - 1].tMs - s[0].tMs : 0, file: null };
+    gloves[side] = {
+      count: s.length,
+      durationMs: s.length ? s[s.length - 1].tMs - s[0].tMs : 0,
+      file: null,
+      bootId: s.length ? s[0].bootId : null,
+      calibration: ep.gloves[side].calibration,
+    };
   }
 
   return {

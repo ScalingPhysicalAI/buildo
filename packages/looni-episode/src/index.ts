@@ -1,5 +1,5 @@
 export { decryptEpisode, IMU_PHYSICAL_FOR_LOGICAL } from "./decrypt";
-export type { DecryptedEpisode, DeviceKey, GloveSample, RawEpisodeFiles, VideoFrame } from "./decrypt";
+export type { DecryptedEpisode, DeviceKey, GloveCalibration, GloveSample, RawEpisodeFiles, VideoFrame } from "./decrypt";
 export {
   ARTIFACT_VERSION,
   FRAMES_PER_CHUNK,
