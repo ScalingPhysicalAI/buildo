@@ -3,12 +3,14 @@
 // team's dashboard.html): same hand model, quaternion math, calibration
 // formula, camera, lighting and painter's-algorithm depth sort.
 //
-// Calibration for recordings: the rest pose is taken from the first present
-// sample of every IMU slot (or from a frame the reviewer picks with "Set rest
-// pose"), with each sensor's heading assumed aligned (yaw = 0). The mobile
-// app's two-step tilt calibration can't be replayed from a recording, so
-// absolute headings are approximate; finger curl, grasp and pressure read
-// correctly.
+// Calibration for recordings: episodes recorded by an app version that saves
+// its hand calibration into the upload use exactly that calibration (rest
+// pose + each sensor's heading), so the hand moves exactly as it did in the
+// app. Older episodes (or a glove that rebooted since calibrating) fall back
+// to the first present sample of every IMU slot as the rest pose (or a frame
+// the reviewer picks with "Set rest pose") with headings assumed aligned
+// (yaw = 0): finger curl, grasp and pressure read correctly, absolute
+// headings are approximate.
 
 import { GLOVE_STRIDE, type GloveTrack } from "./loader";
 
@@ -82,6 +84,10 @@ function sampleFsr(track: GloveTrack, i: number, finger: number): number[] | nul
 
 export interface Calibration {
   rest: (Quat | null)[];
+  /** Per-sensor heading (radians); all 0 when not from the app. */
+  yaw: (number | null)[];
+  /** True when this is the app's own calibration from recording time. */
+  fromApp: boolean;
   fsrBaseline: number[][];
   /** Per-finger max pressure delta over the whole recording (auto-range). */
   fsrMax: number[];
@@ -103,6 +109,10 @@ export function calibrate(track: GloveTrack, fromIndex = 0): Calibration {
       if (ch) fsrBaseline[f] = fsrBaseline[f].map((v, c) => Math.max(v, ch[c]));
     }
   }
+  return { rest, yaw: new Array(12).fill(0), fromApp: false, fsrBaseline, fsrMax: fsrRange(track, fsrBaseline) };
+}
+
+function fsrRange(track: GloveTrack, fsrBaseline: number[][]): number[] {
   const fsrMax = [1, 1, 1, 1, 1];
   for (let i = 0; i < track.count; i++) {
     for (let f = 0; f < 5; f++) {
@@ -110,7 +120,30 @@ export function calibrate(track: GloveTrack, fromIndex = 0): Calibration {
       if (ch) fsrMax[f] = Math.max(fsrMax[f], fsrDelta(ch, fsrBaseline[f]));
     }
   }
-  return { rest, fsrBaseline, fsrMax };
+  return fsrMax;
+}
+
+export interface AppCalibration {
+  boot: number;
+  rest: ([number, number, number, number] | null)[];
+  yaw: (number | null)[];
+  fsrBaseline: number[][];
+}
+
+/**
+ * The app's calibration, if it was saved with the episode and still applies
+ * (same glove boot: a reboot resets the IMUs, exactly the app's own rule).
+ */
+export function appCalibration(track: GloveTrack, saved: AppCalibration | null | undefined, bootId: number | null | undefined): Calibration | null {
+  if (!saved || bootId == null || saved.boot !== bootId) return null;
+  const fsrBaseline = Array.from({ length: 5 }, (_, f) => (saved.fsrBaseline[f]?.length === 6 ? saved.fsrBaseline[f] : [0, 0, 0, 0, 0, 0]));
+  return {
+    rest: saved.rest.map((r) => (r ? Q.norm(r as Quat) : null)),
+    yaw: saved.yaw,
+    fromApp: true,
+    fsrBaseline,
+    fsrMax: fsrRange(track, fsrBaseline),
+  };
 }
 
 /** 0..1 pressure per finger (null = sensor absent) at sample i. */
@@ -131,9 +164,16 @@ export function presentCounts(track: GloveTrack, i: number) {
 }
 
 function rotations(track: GloveTrack, i: number, cal: Calibration): (Quat | null)[] {
+  // bone = A * (q * rest^-1) * A^-1, A = the sensor's heading about view-up:
+  // the app's own formula (GloveHandView rotations()).
   return cal.rest.map((r, s) => {
     const q = sampleQuat(track, i, s);
-    return q && r ? Q.mul(q, Q.conj(r)) : null;
+    const y = cal.yaw[s];
+    if (!q || !r || y === null || y === undefined) return null;
+    const rel = Q.mul(q, Q.conj(r));
+    if (!y) return rel;
+    const A: Quat = [Math.cos(y / 2), 0, Math.sin(y / 2), 0];
+    return Q.mul(Q.mul(A, rel), Q.conj(A));
   });
 }
 

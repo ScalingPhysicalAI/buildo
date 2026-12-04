@@ -7,7 +7,7 @@ import type { Side } from "@/server/episode-views";
 
 import { Button } from "../ui/Button";
 import type { PlayerClock } from "./clock";
-import { calibrate, type Calibration, drawHand, FINGER_NAMES, pressures, presentCounts, PRESSURE_COLOR, type View, VIEW0 } from "./hand";
+import { type AppCalibration, appCalibration, calibrate, type Calibration, drawHand, FINGER_NAMES, pressures, presentCounts, PRESSURE_COLOR, type View, VIEW0 } from "./hand";
 import { type GloveTrack, gloveIndexAt } from "./loader";
 
 // Glove playback in sync with the video: a 3D hand per glove plus finger
@@ -18,9 +18,12 @@ export function HandsPanel({
   tracks,
   offsetMs,
   setOffsetMs,
+  saved,
 }: {
   clock: PlayerClock;
   tracks: Partial<Record<Side, GloveTrack | null>>;
+  /** The app's calibration + glove boot id per side, from the manifest. */
+  saved?: Partial<Record<Side, { calibration?: AppCalibration | null; bootId?: number | null }>>;
   offsetMs: number;
   setOffsetMs: (v: number) => void;
 }) {
@@ -28,7 +31,7 @@ export function HandsPanel({
   const [cals, setCals] = useState<Partial<Record<Side, Calibration>>>({});
   useEffect(() => {
     const next: Partial<Record<Side, Calibration>> = {};
-    for (const s of sides) next[s] = calibrate(tracks[s]!);
+    for (const s of sides) next[s] = appCalibration(tracks[s]!, saved?.[s]?.calibration, saved?.[s]?.bootId) ?? calibrate(tracks[s]!);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- derived once when tracks arrive
     setCals(next);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -157,7 +160,15 @@ function HandCard({
   return (
     <div className="overflow-hidden rounded-xl border border-line bg-surface">
       <div className="flex items-center justify-between border-b border-line px-3 py-2">
-        <div className="text-sm font-semibold capitalize">{side} glove</div>
+        <div className="flex items-center gap-2">
+          <span className="text-sm font-semibold capitalize">{side} glove</span>
+          <span
+            className="rounded-full bg-bg-alt px-2 py-0.5 text-[11px] text-muted"
+            title={cal?.fromApp ? "Using the calibration the app had when this was recorded" : "No app calibration saved with this recording: rest pose taken from the first frame"}
+          >
+            {cal?.fromApp ? "App calibration" : "Auto calibration"}
+          </span>
+        </div>
         <div className="flex items-center gap-1">
           <Button size="sm" variant="ghost" onClick={() => idxRef.current >= 0 && onRecalibrate(idxRef.current)} title="Use the current frame as the flat-hand rest pose">
             Set rest pose here

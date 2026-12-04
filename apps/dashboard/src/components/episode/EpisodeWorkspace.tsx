@@ -313,7 +313,7 @@ export function EpisodeWorkspace(p: Props) {
         )}
         {manifest ? (
           gloves.left !== undefined || gloves.right !== undefined || (!manifest.gloves.left.count && !manifest.gloves.right.count) ? (
-            <HandsPanel clock={clock} tracks={gloves} offsetMs={offsetMs} setOffsetMs={setOffsetMs} />
+            <HandsPanel clock={clock} tracks={gloves} offsetMs={offsetMs} setOffsetMs={setOffsetMs} saved={manifest?.gloves} />
           ) : (
             <div className="flex items-center gap-2 text-sm text-muted">
               <Loader2 className="size-4 animate-spin" /> Loading glove data…

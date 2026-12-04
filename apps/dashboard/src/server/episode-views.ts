@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { ArtifactManifest, Side } from "@looni/episode";
+import type { ArtifactManifest, GloveCalibration, Side } from "@looni/episode";
 
 export type { Side };
 
@@ -12,7 +12,7 @@ export type EpisodeManifest = Omit<ArtifactManifest, "video" | "gloves"> & {
   createdAt: string;
   sizeBytes: number | null;
   video: Record<Side, { count: number; width: number; height: number; timesMs: number[] }>;
-  gloves: Record<Side, { count: number; durationMs: number }>;
+  gloves: Record<Side, { count: number; durationMs: number; bootId?: number | null; calibration?: GloveCalibration | null }>;
 };
 
 interface Base {
