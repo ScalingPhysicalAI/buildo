@@ -2,18 +2,48 @@
   "$schema": "https://turbo.build/schema.json",
   "tasks": {
     "build": {
-      "dependsOn": ["^build"],
-      "outputs": [".next/**", "!.next/cache/**", "dist/**"]
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        ".next/**",
+        "!.next/cache/**",
+        "dist/**"
+      ],
+      "env": [
+        "DASHBOARD_BASE_PATH"
+      ],
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "DATABASE_URL_UNPOOLED",
+        "BLOB_READ_WRITE_TOKEN",
+        "DASHBOARD_KEK",
+        "DASHBOARD_ADMIN_EMAIL",
+        "DASHBOARD_ADMIN_PASSWORD",
+        "DASHBOARD_ALLOWED_ORIGINS",
+        "STAFF_REQUIRE_2FA",
+        "PORTAL_URL",
+        "PIPELINE_SECRET",
+        "LOONI_DEVICE_KEYS",
+        "LOONI_DASHBOARD_ORIGIN",
+        "AUTH_SECRET",
+        "ADMIN_SECRET",
+        "RESEND_API_KEY"
+      ]
     },
     "dev": {
       "cache": false,
       "persistent": true
     },
     "lint": {
-      "dependsOn": ["^build"]
+      "dependsOn": [
+        "^build"
+      ]
     },
     "typecheck": {
-      "dependsOn": ["^build"]
+      "dependsOn": [
+        "^build"
+      ]
     }
   }
 }
