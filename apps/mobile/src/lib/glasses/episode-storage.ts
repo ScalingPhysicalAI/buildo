@@ -21,6 +21,7 @@ import { Buffer } from "buffer";
 import { Directory, File, FileMode, Paths, type FileHandle } from "expo-file-system";
 import { zipSync, type Zippable } from "fflate";
 
+import { getSavedGloveCalibration, onGloveCalibrationChange, type StoredGloveCalibration } from "../gloves/glove-calibration-store";
 import type { GloveSide } from "../gloves/protocol";
 
 // Glove frames arrive in bursts -- glove-link.ts drains every complete
@@ -86,10 +87,24 @@ export class EpisodeRecorder {
   private summary: unknown = null;
   private lastStatus: unknown = null;
   private gloveHellos: { left: unknown; right: unknown } = { left: null, right: null };
+  // The hand calibration the app is using (rest pose + per-sensor heading),
+  // saved into meta.json so the dashboard can draw the hand exactly as the
+  // app does. Loaded when recording starts; refreshed via
+  // setGloveCalibration if the user recalibrates mid-recording.
+  private gloveCalibrations: { left: StoredGloveCalibration | null; right: StoredGloveCalibration | null } = { left: null, right: null };
+  private readonly stopCalibrationWatch: () => void;
 
   constructor(private readonly meta: EpisodeMeta) {
     this.directory = new Directory(Paths.document, EPISODES_ROOT, meta.episodeName);
     this.directory.create({ intermediates: true, idempotent: true });
+    this.stopCalibrationWatch = onGloveCalibrationChange((side, c) => this.setGloveCalibration(side, c));
+    for (const side of ["left", "right"] as const) {
+      getSavedGloveCalibration(side)
+        .then((c) => {
+          if (c && !this.gloveCalibrations[side]) this.gloveCalibrations[side] = c;
+        })
+        .catch(() => undefined);
+    }
 
     const dataFile = new File(this.directory, "data.jsonl");
     dataFile.create({ overwrite: true });
@@ -146,6 +161,10 @@ export class EpisodeRecorder {
 
   setGloveHello(side: GloveSide, hello: unknown) {
     this.gloveHellos[side] = hello;
+  }
+
+  setGloveCalibration(side: GloveSide, calibration: StoredGloveCalibration | null) {
+    this.gloveCalibrations[side] = calibration;
   }
 
   addDataHello(message: unknown) {
@@ -211,6 +230,7 @@ export class EpisodeRecorder {
   }
 
   finish(): EpisodeSummary {
+    this.stopCalibrationWatch();
     // Must happen before the close() calls below -- a write after close()
     // would throw, and anything still sitting in glovePending at this
     // point is the tail of the episode, not a partial/incomplete frame.
@@ -252,8 +272,8 @@ export class EpisodeRecorder {
       },
       status: this.lastStatus,
       glove: {
-        left: { hello: this.gloveHellos.left, frameCount: this.gloveFrameCount.left },
-        right: { hello: this.gloveHellos.right, frameCount: this.gloveFrameCount.right },
+        left: { hello: this.gloveHellos.left, frameCount: this.gloveFrameCount.left, calibration: this.gloveCalibrations.left },
+        right: { hello: this.gloveHellos.right, frameCount: this.gloveFrameCount.right, calibration: this.gloveCalibrations.right },
       },
     };
     new File(this.directory, "meta.json").write(JSON.stringify(meta, null, 1));
@@ -290,6 +310,7 @@ export class EpisodeRecorder {
   }
 
   delete() {
+    this.stopCalibrationWatch();
     this.videoHandles.left?.close();
     this.videoHandles.right?.close();
     this.dataHandle?.close();

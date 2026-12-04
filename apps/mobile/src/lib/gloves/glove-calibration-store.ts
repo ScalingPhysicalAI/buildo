@@ -38,10 +38,23 @@ export async function getSavedGloveCalibration(side: GloveSide): Promise<StoredG
   }
 }
 
+// Lets an in-progress EpisodeRecorder pick up a calibration done (or
+// cleared) after recording started, so the uploaded episode carries the
+// calibration the app was actually drawing the hand with.
+type Listener = (side: GloveSide, calibration: StoredGloveCalibration | null) => void;
+const listeners = new Set<Listener>();
+
+export function onGloveCalibrationChange(listener: Listener): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
 export async function saveGloveCalibration(side: GloveSide, calibration: StoredGloveCalibration): Promise<void> {
+  listeners.forEach((l) => l(side, calibration));
   await AsyncStorage.setItem(KEY_PREFIX + side, JSON.stringify(calibration));
 }
 
 export async function clearGloveCalibration(side: GloveSide): Promise<void> {
+  listeners.forEach((l) => l(side, null));
   await AsyncStorage.removeItem(KEY_PREFIX + side);
 }
