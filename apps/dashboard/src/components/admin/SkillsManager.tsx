@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { BellRing, ChevronDown, ChevronUp, Eye, EyeOff, Pencil, Plus, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Eye, EyeOff, Pencil, Plus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -30,12 +30,10 @@ export interface GroupRow {
 }
 
 type Msg = { ok: boolean; text: string } | null;
-type PushResult = { devices: number; sent: number; failed: number } | null;
 
 const input = "w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm outline-none focus:border-accent";
-const pushText = (p: PushResult) => (p ? ` Notification sent to ${p.sent} of ${p.devices} phone${p.devices === 1 ? "" : "s"}.` : "");
 
-export function SkillsManager({ groups, devices }: { groups: GroupRow[]; devices: number }) {
+export function SkillsManager({ groups }: { groups: GroupRow[] }) {
   const router = useRouter();
   const [msg, setMsg] = useState<Msg>(null);
   const [busy, setBusy] = useState(false);
@@ -132,10 +130,8 @@ export function SkillsManager({ groups, devices }: { groups: GroupRow[]; devices
                     groups={groups}
                     groupId={g.id}
                     busy={busy}
-                    devices={devices}
                     onCancel={() => setEditing(null)}
-                    onSubmit={async ({ notify: _notify, ...v }) => {
-                      void _notify;
+                    onSubmit={async (v) => {
                       if (await run(() => api(`/api/skills/${s.id}`, { method: "PATCH", body: v }), () => "Skill saved.")) setEditing(null);
                     }}
                   />
@@ -174,13 +170,12 @@ export function SkillsManager({ groups, devices }: { groups: GroupRow[]; devices
                   groups={groups}
                   groupId={g.id}
                   busy={busy}
-                  devices={devices}
                   onCancel={() => setAddingTo(null)}
                   onSubmit={async (v) => {
                     if (
                       await run(
-                        () => api<{ push: PushResult }>("/api/skills", { body: v }),
-                        (r) => `Skill added; it's live in the app.${pushText(r.push)}`
+                        () => api("/api/skills", { body: v }),
+                        () => "Skill added; it's live in the app."
                       )
                     )
                       setAddingTo(null);
@@ -198,16 +193,6 @@ export function SkillsManager({ groups, devices }: { groups: GroupRow[]; devices
           busy={busy}
           onSubmit={(v) => run(() => api("/api/skill-groups", { body: v }), () => "Group added. Add a skill to it to show it in the app.")}
         />
-      </section>
-
-      <section className="card p-5">
-        <div className="mb-1 flex items-center gap-2 font-semibold">
-          <BellRing className="size-4 text-accent" /> Notify all collectors
-        </div>
-        <p className="mb-3 text-xs text-muted">
-          Sends a push notification to {devices} phone{devices === 1 ? "" : "s"} with the app signed in.
-        </p>
-        <NotifyForm busy={busy || devices === 0} onSubmit={(v) => run(() => api<{ push: PushResult }>("/api/skills/notify", { body: v }), (r) => `Sent.${pushText(r.push)}`)} />
       </section>
     </div>
   );
@@ -262,14 +247,13 @@ function GroupForm({
   );
 }
 
-type SkillValues = { groupId: string; name: string; summary: string; instructions: string; reward: number; notify: boolean };
+type SkillValues = { groupId: string; name: string; summary: string; instructions: string; reward: number };
 
 function SkillForm({
   initial,
   groups,
   groupId,
   busy,
-  devices,
   onSubmit,
   onCancel,
 }: {
@@ -277,7 +261,6 @@ function SkillForm({
   groups: GroupRow[];
   groupId: string;
   busy: boolean;
-  devices: number;
   onSubmit: (v: SkillValues) => unknown;
   onCancel: () => void;
 }) {
@@ -287,7 +270,6 @@ function SkillForm({
     summary: initial?.summary ?? "",
     instructions: initial?.instructions ?? "",
     reward: initial?.reward ?? 5,
-    notify: !initial && devices > 0,
   });
   return (
     <form
@@ -334,12 +316,6 @@ function SkillForm({
         />
       </label>
       <div className="flex flex-wrap items-center gap-3 md:col-span-2">
-        {!initial && (
-          <label className={clsx("flex items-center gap-2 text-sm", devices === 0 && "opacity-50")}>
-            <input type="checkbox" disabled={devices === 0} checked={v.notify} onChange={(e) => setV({ ...v, notify: e.target.checked })} />
-            Notify all collectors ({devices} phone{devices === 1 ? "" : "s"})
-          </label>
-        )}
         <div className="flex-1" />
         <Button type="button" variant="ghost" onClick={onCancel}>
           <X className="size-3.5" /> Cancel
@@ -348,31 +324,6 @@ function SkillForm({
           {initial ? "Save skill" : "Add skill"}
         </Button>
       </div>
-    </form>
-  );
-}
-
-function NotifyForm({ busy, onSubmit }: { busy: boolean; onSubmit: (v: { title: string; body: string }) => Promise<boolean> }) {
-  const [v, setV] = useState({ title: "New skills to train", body: "New skills have been added in the app. Open Train to record them." });
-  return (
-    <form
-      className="flex flex-wrap items-end gap-2"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void onSubmit(v);
-      }}
-    >
-      <label className="w-56 text-xs text-muted">
-        Title
-        <input className={input} required minLength={2} maxLength={80} value={v.title} onChange={(e) => setV({ ...v, title: e.target.value })} />
-      </label>
-      <label className="min-w-64 flex-1 text-xs text-muted">
-        Message
-        <input className={input} required minLength={2} maxLength={200} value={v.body} onChange={(e) => setV({ ...v, body: e.target.value })} />
-      </label>
-      <Button type="submit" variant="primary" loading={busy} disabled={busy}>
-        <BellRing className="size-3.5" /> Send
-      </Button>
     </form>
   );
 }

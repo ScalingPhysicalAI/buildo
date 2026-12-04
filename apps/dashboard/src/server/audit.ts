@@ -32,8 +32,7 @@ export type AuditAction =
   | "skill.create"
   | "skill.update"
   | "skill_group.create"
-  | "skill_group.update"
-  | "push.send";
+  | "skill_group.update";
 
 export async function audit(
   staffId: string | null,

@@ -19,16 +19,10 @@ export const skillCreateSchema = z.object({
   summary: z.string().trim().min(2).max(200),
   instructions: z.string().trim().min(10).max(2000),
   reward: z.number().int().min(0).max(1000),
-  notify: z.boolean().default(false),
 });
-export const skillUpdateSchema = skillCreateSchema.omit({ notify: true }).partial().extend({
+export const skillUpdateSchema = skillCreateSchema.partial().extend({
   active: z.boolean().optional(),
   sortOrder: z.number().int().min(0).max(999).optional(),
-});
-
-export const notifySchema = z.object({
-  title: z.string().trim().min(2).max(80),
-  body: z.string().trim().min(2).max(200),
 });
 
 const slugify = (s: string) =>
