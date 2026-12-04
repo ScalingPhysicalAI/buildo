@@ -2,6 +2,7 @@ packages:
   - "apps/*"
   - "services/*"
   - "packages/*/ts"
+  - "packages/looni-episode"
 
 allowBuilds:
   '@prisma/client': true

@@ -1,0 +1,17 @@
+{
+  "name": "@looni/episode",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Looni episode decryption + decrypted-artifact format. Server-side only (node:crypto).",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "verify": "tsx scripts/verify-decrypt.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "tsx": "^4.19.2",
+    "typescript": "^5"
+  }
+}

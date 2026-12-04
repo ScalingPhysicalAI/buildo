@@ -13,7 +13,7 @@
 import { createCipheriv, createDecipheriv, createHmac, timingSafeEqual } from "node:crypto";
 
 const AUTH_TAG_LEN = 10;
-const REPLAY_WINDOW = 128n;
+const REPLAY_WINDOW = BigInt(128);
 
 function prf(masterKey: Buffer, masterSalt: Buffer, label: number, length: number): Buffer {
   // RFC 3711 §4.3.1 with key_derivation_rate = 0: x = label<<48 XOR salt,
@@ -69,7 +69,7 @@ export class SrtpSession {
 
     let st = this.streams.get(ssrc);
     if (!st) {
-      st = { roc: 0, sl: seq, highest: 0n, window: 0n, initialized: false };
+      st = { roc: 0, sl: seq, highest: BigInt(0), window: BigInt(0), initialized: false };
       this.streams.set(ssrc, st);
     }
 
@@ -83,14 +83,14 @@ export class SrtpSession {
       }
     }
     if (v < 0) throw new SrtpError("index underflow");
-    const index = (BigInt(v) << 16n) | BigInt(seq);
+    const index = (BigInt(v) << BigInt(16)) | BigInt(seq);
 
     // Replay check (before auth, like libsrtp).
     if (st.initialized) {
       const delta = index - st.highest;
-      if (delta <= 0n) {
+      if (delta <= BigInt(0)) {
         if (-delta >= REPLAY_WINDOW) throw new SrtpError("replay: too old");
-        if ((st.window >> -delta) & 1n) throw new SrtpError("replay: duplicate");
+        if ((st.window >> -delta) & BigInt(1)) throw new SrtpError("replay: duplicate");
       }
     }
 
@@ -108,7 +108,7 @@ export class SrtpSession {
     iv[5] ^= (ssrc >>> 16) & 0xff;
     iv[6] ^= (ssrc >>> 8) & 0xff;
     iv[7] ^= ssrc & 0xff;
-    for (let i = 0; i < 6; i++) iv[13 - i] ^= Number((index >> BigInt(8 * i)) & 0xffn);
+    for (let i = 0; i < 6; i++) iv[13 - i] ^= Number((index >> BigInt(8 * i)) & BigInt(0xff));
     const d = createDecipheriv("aes-128-ctr", this.encKey, iv);
     const payload = Buffer.concat([d.update(packet.subarray(headerLen, authEnd)), d.final()]);
 
@@ -116,15 +116,15 @@ export class SrtpSession {
     if (!st.initialized) {
       st.initialized = true;
       st.highest = index;
-      st.window = 1n;
+      st.window = BigInt(1);
       st.sl = seq;
     } else {
       const delta = index - st.highest;
-      if (delta > 0n) {
-        st.window = delta >= REPLAY_WINDOW ? 1n : ((st.window << delta) | 1n) & ((1n << REPLAY_WINDOW) - 1n);
+      if (delta > BigInt(0)) {
+        st.window = delta >= REPLAY_WINDOW ? BigInt(1) : ((st.window << delta) | BigInt(1)) & ((BigInt(1) << REPLAY_WINDOW) - BigInt(1));
         st.highest = index;
       } else {
-        st.window |= 1n << -delta;
+        st.window |= BigInt(1) << -delta;
       }
       if (v === st.roc && seq > st.sl) st.sl = seq;
       else if (v === st.roc + 1) {

@@ -1,0 +1,190 @@
+// The decrypted-artifact format: what the backend pipeline (apps/portal)
+// writes to private storage after decrypting an episode, and what the
+// dashboard reads. No keys and nothing encrypted in here; the dashboard
+// never sees a key, it only serves these artifacts to authorised staff.
+//
+// Layout (private Blob store, per collection):
+//   decrypted/<collectionId>/manifest.json
+//   decrypted/<collectionId>/video-<side>-<NNN>.bin   (FRAMES_PER_CHUNK frames each)
+//   decrypted/<collectionId>/gloves-<side>.bin
+
+import type { DecryptedEpisode } from "./decrypt";
+
+export const ARTIFACT_VERSION = 1;
+export const FRAMES_PER_CHUNK = 120;
+export const GLOVE_STRIDE = 80; // floats per glove sample
+
+export type Side = "left" | "right";
+export const SIDES: Side[] = ["left", "right"];
+
+export interface VideoStats {
+  packets: number;
+  good: number;
+  bad: number;
+  frames: number;
+  incomplete: number;
+  width: number;
+  height: number;
+}
+
+export interface ArtifactManifest {
+  version: number;
+  createdAt: string;
+  episodeName: string | null;
+  environment: string | null;
+  durationSec: number | null;
+  decrypt: {
+    glassesPair: number | null;
+    glovesPair: { left: number | null; right: number | null };
+    warnings: string[];
+    data: { good: number; bad: number; unencrypted: number; sessions: number };
+    video: Record<Side, VideoStats>;
+    gloves: Record<Side, { good: number; bad: number; present: boolean }>;
+  };
+  video: Record<Side, { count: number; width: number; height: number; timesMs: number[]; chunks: string[] }>;
+  /** Hand detections from the glasses' on-board tracker: [frameIndex, x, y, score]. */
+  detections: Record<Side, [number, number, number, number][]>;
+  gloves: Record<Side, { count: number; durationMs: number; file: string | null }>;
+  /** Episode events on the video timeline (start/stop/slave_lost/...). */
+  events: { tMs: number; event: string; detail?: string }[];
+  boardSummary: unknown;
+}
+
+type CamObj = { rtp_ts?: number | null; x?: number; y?: number; found?: boolean; score?: number } | null | undefined;
+
+/** Builds the manifest; `chunks`/`file` names are filled in by the writer. */
+export function buildManifest(ep: DecryptedEpisode): ArtifactManifest {
+  const video = {} as ArtifactManifest["video"];
+  const detections = { left: [], right: [] } as ArtifactManifest["detections"];
+  const rtpIndex = {} as Record<Side, Map<number, number>>;
+  for (const side of SIDES) {
+    const v = ep.video[side];
+    video[side] = { count: v.frames.length, width: v.stats.width, height: v.stats.height, timesMs: v.frames.map((f) => Math.round(f.t * 1000)), chunks: [] };
+    rtpIndex[side] = new Map(v.frames.map((f) => [f.rtpTs, f.index]));
+  }
+
+  // Glasses clock (t_us) -> video timeline, learned from frames whose rtp_ts
+  // matches a decoded video frame.
+  const offsets: number[] = [];
+  for (const m of ep.data.messages) {
+    if (m.type !== "frame") continue;
+    for (const side of SIDES) {
+      const cam = m[side] as CamObj;
+      if (!cam || cam.rtp_ts == null) continue;
+      const idx = rtpIndex[side].get(cam.rtp_ts);
+      if (idx === undefined) continue;
+      if (side === "left" || offsets.length < 50) offsets.push(ep.video[side].frames[idx].t * 1000 - Number(m.t_us) / 1000);
+      if (cam.found && typeof cam.x === "number" && typeof cam.y === "number" && cam.x >= 0) {
+        detections[side].push([idx, cam.x, cam.y, Number(cam.score ?? 0)]);
+      }
+    }
+  }
+  offsets.sort((a, b) => a - b);
+  const offset = offsets.length ? offsets[Math.floor(offsets.length / 2)] : null;
+
+  const events: ArtifactManifest["events"] = [];
+  for (const m of ep.data.messages) {
+    if (m.type !== "episode") continue;
+    const tMs = offset !== null && typeof m.t_us === "number" ? Math.max(0, Math.round(m.t_us / 1000 + offset)) : 0;
+    events.push({ tMs, event: String(m.event), detail: typeof m.reason === "string" ? m.reason : undefined });
+  }
+
+  const gloves = {} as ArtifactManifest["gloves"];
+  for (const side of SIDES) {
+    const s = ep.gloves[side].samples;
+    gloves[side] = { count: s.length, durationMs: s.length ? s[s.length - 1].tMs - s[0].tMs : 0, file: null };
+  }
+
+  return {
+    version: ARTIFACT_VERSION,
+    createdAt: new Date().toISOString(),
+    episodeName: (ep.episode?.episodeName as string) ?? (ep.episode?.name as string) ?? null,
+    environment: (ep.episode?.environment as string) ?? null,
+    durationSec: (ep.episode?.durationSec as number) ?? null,
+    decrypt: {
+      glassesPair: ep.glassesPair,
+      glovesPair: ep.glovesPair,
+      warnings: ep.warnings,
+      data: ep.data.stats,
+      video: { left: ep.video.left.stats, right: ep.video.right.stats },
+      gloves: {
+        left: { good: ep.gloves.left.good, bad: ep.gloves.left.bad, present: ep.gloves.left.present },
+        right: { good: ep.gloves.right.good, bad: ep.gloves.right.bad, present: ep.gloves.right.present },
+      },
+    },
+    video,
+    detections,
+    gloves,
+    events,
+    boardSummary: ep.meta?.summary ?? null,
+  };
+}
+
+export function chunkCount(frames: number): number {
+  return Math.ceil(frames / FRAMES_PER_CHUNK);
+}
+
+/** "LVF1" | u32 n | n x (u32 index, u32 tMs, u32 byteLength) | JPEG bytes... */
+export function videoChunk(ep: DecryptedEpisode, side: Side, chunk: number): Buffer {
+  const frames = ep.video[side].frames.slice(chunk * FRAMES_PER_CHUNK, (chunk + 1) * FRAMES_PER_CHUNK);
+  const header = Buffer.alloc(8 + frames.length * 12);
+  header.write("LVF1", 0, "ascii");
+  header.writeUInt32LE(frames.length, 4);
+  frames.forEach((f, i) => {
+    header.writeUInt32LE(f.index, 8 + i * 12);
+    header.writeUInt32LE(Math.round(f.t * 1000), 12 + i * 12);
+    header.writeUInt32LE(f.jpeg.length, 16 + i * 12);
+  });
+  return Buffer.concat([header, ...frames.map((f) => f.jpeg)]);
+}
+
+/** "LGV1" | u32 n | Float32 n x [tMs (relative), 12 x quat wxyz (NaN = absent), 5 x 6 fsr (NaN = absent), seq]. */
+export function gloveBinary(ep: DecryptedEpisode, side: Side): Buffer {
+  const s = ep.gloves[side].samples;
+  const out = Buffer.alloc(8 + s.length * GLOVE_STRIDE * 4);
+  out.write("LGV1", 0, "ascii");
+  out.writeUInt32LE(s.length, 4);
+  const f = new Float32Array(out.buffer, out.byteOffset + 8, s.length * GLOVE_STRIDE);
+  const t0 = s.length ? s[0].tMs : 0;
+  s.forEach((x, i) => {
+    const o = i * GLOVE_STRIDE;
+    f[o] = x.tMs - t0;
+    x.imu.forEach((q, j) => {
+      for (let k = 0; k < 4; k++) f[o + 1 + j * 4 + k] = q ? q[k] : NaN;
+    });
+    x.fsr.forEach((ch, j) => {
+      for (let k = 0; k < 6; k++) f[o + 49 + j * 6 + k] = ch ? ch[k] : NaN;
+    });
+    f[o + 79] = x.seq;
+  });
+  return out;
+}
+
+export interface ArtifactFile {
+  name: string;
+  body: Buffer;
+  contentType: string;
+}
+
+/**
+ * Every file of one episode's artifact set, manifest last (so a reader that
+ * finds the manifest knows every file it references already exists).
+ */
+export function artifactFiles(ep: DecryptedEpisode): { manifest: ArtifactManifest; files: ArtifactFile[] } {
+  const manifest = buildManifest(ep);
+  const files: ArtifactFile[] = [];
+  for (const side of SIDES) {
+    for (let c = 0; c < chunkCount(manifest.video[side].count); c++) {
+      const name = `video-${side}-${String(c).padStart(3, "0")}.bin`;
+      files.push({ name, body: videoChunk(ep, side, c), contentType: "application/octet-stream" });
+      manifest.video[side].chunks.push(name);
+    }
+    if (manifest.gloves[side].count) {
+      const name = `gloves-${side}.bin`;
+      files.push({ name, body: gloveBinary(ep, side), contentType: "application/octet-stream" });
+      manifest.gloves[side].file = name;
+    }
+  }
+  files.push({ name: "manifest.json", body: Buffer.from(JSON.stringify(manifest)), contentType: "application/json" });
+  return { manifest, files };
+}

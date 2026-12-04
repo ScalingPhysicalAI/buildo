@@ -4,14 +4,15 @@
 // extract_glasses_frames.py). Every JPEG and every data/glove record must be
 // byte/field-identical.
 //
-//   pnpm --filter @looni/dashboard verify:decrypt [episodes-dir] [server_keys.json]
+//   pnpm --filter @looni/episode verify [episodes-dir] [server_keys.json]
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
-import { decryptEpisode, type DeviceKey, type RawEpisodeFiles } from "../src/server/crypto/episode";
+import { artifactFiles } from "../src/artifact";
+import { decryptEpisode, type DeviceKey, type RawEpisodeFiles } from "../src/decrypt";
 
-const root = process.argv[2] ?? join(__dirname, "..", "..", "portal", ".decrypted-episodes");
-const keysPath = process.argv[3] ?? join(__dirname, "..", "..", "portal", "keys", "server_keys.json");
+const root = process.argv[2] ?? join(__dirname, "..", "..", "..", "apps", "portal", ".decrypted-episodes");
+const keysPath = process.argv[3] ?? join(__dirname, "..", "..", "..", "apps", "portal", "keys", "server_keys.json");
 
 const manifest = JSON.parse(readFileSync(keysPath, "utf8")) as { keys: { pair: number; device: string; key_hex: string }[] };
 const ring = new Map<number, DeviceKey>();
@@ -26,7 +27,7 @@ for (const [name, file] of [
   ["glasses", "glasses_enc_key.bin"],
   ["gloves", "glove_enc_key.bin"],
 ] as const) {
-  const p = join(__dirname, "..", "..", "mobile", file);
+  const p = join(__dirname, "..", "..", "..", "apps", "mobile", file);
   if (existsSync(p)) {
     const e = ring.get(0) ?? { pairNumber: 0, glasses: null, gloves: null };
     e[name] = readFileSync(p);
@@ -67,6 +68,27 @@ for (const id of readdirSync(root)) {
       `gloves L ${ep.gloves.left.good} R ${ep.gloves.right.good} | ${ms} ms`
   );
   for (const w of ep.warnings) console.log(`  warn: ${w}`);
+
+  // Artifact round trip: every frame read back out of the chunk files must
+  // equal the decrypted frame, in order.
+  const { manifest, files } = artifactFiles(ep);
+  const byName = new Map(files.map((f) => [f.name, f.body]));
+  for (const side of ["left", "right"] as const) {
+    const out: Buffer[] = [];
+    for (const name of manifest.video[side].chunks) {
+      const b = byName.get(name)!;
+      const n = b.readUInt32LE(4);
+      let off = 8 + n * 12;
+      for (let i = 0; i < n; i++) {
+        const len = b.readUInt32LE(16 + i * 12);
+        out.push(b.subarray(off, off + len));
+        off += len;
+      }
+    }
+    const frames = ep.video[side].frames;
+    if (out.length !== frames.length || out.some((f, i) => !f.equals(frames[i].jpeg))) fail(`artifact ${side}: chunked frames differ from decrypted frames`);
+  }
+  if (!byName.has("manifest.json") || files[files.length - 1].name !== "manifest.json") fail("artifact: manifest must be written last");
 
   const refData = join(refDir, "data.jsonl");
   if (existsSync(refData)) {
