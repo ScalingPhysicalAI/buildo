@@ -1,3 +1,4 @@
+import { withBase } from "@/lib/base-path";
 import type { Metadata } from "next";
 import { Barlow, Bebas_Neue, Space_Mono } from "next/font/google";
 
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
   title: { default: "Looni Dashboard", template: "%s · Looni Dashboard" },
   description: "Internal review dashboard for Looni data collection.",
   robots: { index: false, follow: false },
-  icons: { icon: "/looni-mark.png" },
+  icons: { icon: withBase("/looni-mark.png") },
 };
 
 // Sets the theme before first paint (no light/dark flash).

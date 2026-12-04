@@ -19,6 +19,9 @@ importers:
 
   apps/dashboard:
     dependencies:
+      '@looni/episode':
+        specifier: workspace:*
+        version: link:../../packages/looni-episode
       '@prisma/client':
         specifier: ^6.19.3
         version: 6.19.3(prisma@6.19.3(typescript@5.9.3))(typescript@5.9.3)
@@ -28,9 +31,6 @@ importers:
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
-      fflate:
-        specifier: ^0.8.3
-        version: 0.8.3
       lucide-react:
         specifier: ^1.48.0
         version: 1.48.0(react@19.2.8)
@@ -295,6 +295,9 @@ importers:
       '@buildo/schema':
         specifier: workspace:*
         version: link:../../packages/buildo-schema/ts
+      '@looni/episode':
+        specifier: workspace:*
+        version: link:../../packages/looni-episode
       '@mujoco/mujoco':
         specifier: ^3.12.0
         version: 3.14.0
@@ -399,6 +402,18 @@ importers:
         specifier: ^4.4.3
         version: 4.6.5
     devDependencies:
+      typescript:
+        specifier: ^5
+        version: 5.9.3
+
+  packages/looni-episode:
+    devDependencies:
+      '@types/node':
+        specifier: ^20
+        version: 20.19.43
+      tsx:
+        specifier: ^4.19.2
+        version: 4.23.15
       typescript:
         specifier: ^5
         version: 5.9.3

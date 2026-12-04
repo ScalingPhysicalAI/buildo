@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { EpisodeWorkspace } from "@/components/episode/EpisodeWorkspace";
 import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/Badge";
-import { ReviewBadge } from "@/components/ui/ReviewBadge";
+import { EpisodeStatus } from "@/components/ui/EpisodeStatus";
 import { fmtDate, fmtDuration } from "@/lib/format";
 import { getAccessibleCollection, isSuper } from "@/server/access";
 import { audit } from "@/server/audit";
@@ -25,15 +25,18 @@ export default async function EpisodePage({ params }: { params: Promise<{ id: st
     if (e instanceof HttpError) notFound();
     throw e;
   }
+  if (!c.videoUrl) notFound(); // only fully uploaded episodes are viewable
   await audit(staff.id, "episode.view", { targetType: "collection", targetId: id, detail: { collectorId: c.userId } });
 
   const superAdmin = isSuper(staff);
-  const [review, annotations, providers, staffList] = await Promise.all([
+  const [review, annotations, providers, staffList, artifact] = await Promise.all([
     prisma.episodeReview.findUnique({ where: { collectionId: id }, include: { reviewer: { select: { name: true } } } }),
     prisma.episodeAnnotation.findMany({ where: { collectionId: id }, orderBy: { startMs: "asc" }, include: { author: { select: { id: true, name: true } } } }),
     prisma.sttProvider.findMany({ where: { enabled: true }, select: { id: true, name: true, kind: true }, orderBy: { name: "asc" } }),
     superAdmin ? prisma.staffUser.findMany({ where: { active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }) : [],
+    prisma.episodeArtifact.findUnique({ where: { collectionId: id }, select: { status: true } }),
   ]);
+  const pipeline = artifact?.status ?? "PENDING";
 
   return (
     <>
@@ -55,7 +58,9 @@ export default async function EpisodePage({ params }: { params: Promise<{ id: st
             <span className="font-mono text-xs">{c.id}</span>
           </div>
         </div>
-        <div className="ml-auto">{c.videoUrl ? <ReviewBadge status={review?.status} /> : <Badge tone="warn">Upload not finished</Badge>}</div>
+        <div className="ml-auto">
+          <EpisodeStatus pipeline={pipeline} review={review?.status} />
+        </div>
       </div>
       <EpisodeWorkspace
         episodeId={id}

@@ -25,6 +25,9 @@ async function main() {
     console.error('Usage: staff:create-admin --email <email> [--name "Full Name"]');
     process.exit(1);
   }
+  const dbUrl = process.env.DATABASE_URL;
+  if (!dbUrl) throw new Error("DATABASE_URL is not set");
+  console.log(`Database: ${new URL(dbUrl).host}`);
   const prisma = new PrismaClient();
   const password = `${randomBytes(18).toString("base64url")}7`;
   const passwordHash = await bcrypt.hash(password, 12);

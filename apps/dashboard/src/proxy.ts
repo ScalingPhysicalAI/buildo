@@ -6,33 +6,45 @@ import { NextResponse, type NextRequest } from "next/server";
 //   1. rejects cross-site state-changing API calls (CSRF), on top of the
 //      SameSite=Strict session cookie;
 //   2. bounces page requests without a session cookie straight to /login.
+// Paths here are relative to basePath (Next strips it from nextUrl.pathname).
 
 const COOKIE = process.env.NODE_ENV === "production" ? "__Host-looni_staff" : "looni_staff";
 const PUBLIC_PAGES = ["/login"];
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+// Extra origins allowed to POST, e.g. the portal domain when the dashboard is
+// served through the portal's /looni-dashboard rewrite.
+const ALLOWED_ORIGINS = (process.env.DASHBOARD_ALLOWED_ORIGINS ?? "")
+  .split(",")
+  .map((s) => s.trim().replace(/\/+$/, ""))
+  .filter(Boolean);
+
+function sameOrigin(request: NextRequest): boolean {
+  const origin = request.headers.get("origin");
+  if (!origin) return false;
+  if (ALLOWED_ORIGINS.includes(origin)) return true;
+  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  try {
+    return !!host && new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+}
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   if (pathname.startsWith("/api/")) {
-    if (!SAFE_METHODS.has(request.method)) {
-      const origin = request.headers.get("origin");
-      const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
-      let sameOrigin = false;
-      try {
-        sameOrigin = !!origin && !!host && new URL(origin).host === host;
-      } catch {
-        sameOrigin = false;
-      }
-      if (!sameOrigin) return NextResponse.json({ error: "Cross-origin request blocked" }, { status: 403 });
+    if (!SAFE_METHODS.has(request.method) && !sameOrigin(request)) {
+      return NextResponse.json({ error: "Cross-origin request blocked" }, { status: 403 });
     }
     return NextResponse.next();
   }
 
   const hasCookie = !!request.cookies.get(COOKIE)?.value;
   if (!hasCookie && !PUBLIC_PAGES.includes(pathname)) {
-    const url = new URL("/login", request.url);
-    if (pathname !== "/") url.searchParams.set("next", pathname);
+    const url = request.nextUrl.clone(); // keeps basePath
+    url.pathname = "/login";
+    url.search = pathname !== "/" ? `?next=${encodeURIComponent(pathname)}` : "";
     return NextResponse.redirect(url);
   }
   return NextResponse.next();

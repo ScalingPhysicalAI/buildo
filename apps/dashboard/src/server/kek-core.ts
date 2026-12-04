@@ -2,8 +2,9 @@
 // imports ./kek (guarded) instead.
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 
-// Envelope encryption for secrets stored in the database (device-pair keys,
-// STT provider API keys, TOTP secrets): AES-256-GCM under DASHBOARD_KEK,
+// Envelope encryption for secrets stored in the database (STT provider API
+// keys, TOTP secrets). Device keys never touch this app: only the backend
+// decrypt pipeline (apps/portal) holds them: AES-256-GCM under DASHBOARD_KEK,
 // which lives only in the host's secret store. A DB dump alone reveals
 // nothing; the KEK alone reveals nothing.
 //
@@ -40,6 +41,3 @@ export function open(sealed: string, aad: string): Buffer {
 export function fingerprint(key: Buffer): string {
   return createHash("sha256").update("looni-key-fp\0").update(key).digest("hex").slice(0, 16);
 }
-
-/** AAD binding a wrapped device key to its pair and device. */
-export const keyAad = (pairNumber: number, device: "glasses" | "gloves") => `device-pair:${pairNumber}:${device}`;

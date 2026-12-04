@@ -5,6 +5,7 @@ import { Download, Mic, MicOff, Pencil, Plus, Sparkles, Trash2, Wand2 } from "lu
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api } from "@/lib/api";
+import { withBase } from "@/lib/base-path";
 import { fmtClock } from "@/lib/format";
 
 import { type PlayerClock, useClock } from "../player/clock";
@@ -213,7 +214,7 @@ export function AnnotationsPanel({
       form.set("videoStartMs", "0");
       form.set("rate", "1");
       form.set("language", lang.split("-")[0]);
-      const res = await fetch("/api/stt/transcribe", { method: "POST", body: form });
+      const res = await fetch(withBase("/api/stt/transcribe"), { method: "POST", body: form });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Transcription failed");
       const segs = (data.segments as { startMs: number; endMs: number; text: string }[]).map((s) => ({

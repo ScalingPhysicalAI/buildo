@@ -13,7 +13,7 @@ const ITEMS = [
   { href: "/episodes", label: "Episodes", icon: Film, superOnly: false },
   { href: "/collectors", label: "Data collectors", icon: UserSquare2, superOnly: false },
   { href: "/team", label: "Team & access", icon: Users, superOnly: true },
-  { href: "/devices", label: "Device keys", icon: Cpu, superOnly: true },
+  { href: "/pipeline", label: "Data pipeline", icon: Cpu, superOnly: true },
   { href: "/audit", label: "Audit log", icon: ScrollText, superOnly: true },
   { href: "/settings", label: "Settings", icon: Settings, superOnly: false },
 ];

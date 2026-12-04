@@ -35,7 +35,6 @@ export default async function CollectorsPage({ searchParams }: { searchParams: P
                     <div className="truncate font-semibold group-hover:text-accent">{c.name}</div>
                     <div className="truncate text-xs text-muted">{c.email}</div>
                   </div>
-                  {c.kit !== null && <span className="rounded-md bg-bg-alt px-1.5 py-0.5 font-mono text-[11px] text-muted">kit #{c.kit}</span>}
                 </div>
                 <dl className="mt-4 grid grid-cols-3 gap-2 text-center">
                   <div className="rounded-lg bg-bg-alt/70 py-2">
