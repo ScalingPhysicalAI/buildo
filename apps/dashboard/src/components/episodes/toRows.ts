@@ -1,3 +1,4 @@
+import type { PipelineStatus } from "../ui/EpisodeStatus";
 import type { EpisodeRow } from "./EpisodesTable";
 
 type Listed = {
@@ -10,6 +11,7 @@ type Listed = {
   skill: { name: string; category: string };
   review: { status: EpisodeRow["status"]; assignee: { id: string; name: string } | null } | null;
   annotations: number;
+  pipeline: PipelineStatus;
 };
 
 export function toRows(rows: Listed[]): EpisodeRow[] {
@@ -18,7 +20,7 @@ export function toRows(rows: Listed[]): EpisodeRow[] {
     createdAt: r.createdAt.toISOString(),
     durationSec: r.durationSec,
     sizeBytes: r.sizeBytes,
-    uploaded: !!r.videoUrl,
+    pipeline: r.pipeline,
     user: r.user,
     skill: r.skill,
     status: r.review?.status ?? null,

@@ -1,7 +1,6 @@
-import { getAccessibleCollection } from "@/server/access";
+import { streamArtifact } from "@/server/artifacts";
 import { requireStaffApi } from "@/server/auth";
-import { getDecryptedEpisode } from "@/server/episode-store";
-import { gloveBinary } from "@/server/episode-views";
+import { readyEpisode } from "@/server/episode-data";
 import { handler, HttpError, NO_STORE } from "@/server/http";
 
 type Ctx = { params: Promise<{ id: string; side: string }> };
@@ -10,14 +9,8 @@ export const GET = handler(async (_req: Request, { params }: Ctx) => {
   const { staff } = await requireStaffApi();
   const { id, side } = await params;
   if (side !== "left" && side !== "right") throw new HttpError(400, "side must be left or right");
-  const c = await getAccessibleCollection(staff, id);
-  const bin = gloveBinary(await getDecryptedEpisode(c), side);
-  const stream = new ReadableStream<Uint8Array>({
-    start(controller) {
-      const CHUNK = 1 << 20;
-      for (let o = 0; o < bin.length; o += CHUNK) controller.enqueue(new Uint8Array(bin.subarray(o, o + CHUNK)));
-      controller.close();
-    },
-  });
-  return new Response(stream, { headers: { ...NO_STORE, "content-type": "application/octet-stream" } });
+  const { manifest, manifestUrl } = await readyEpisode(staff, id);
+  const name = manifest.gloves[side].file;
+  if (!name) throw new HttpError(404, "No glove data for this side");
+  return new Response(await streamArtifact(manifestUrl, name), { headers: { ...NO_STORE, "content-type": "application/octet-stream" } });
 });

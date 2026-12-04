@@ -26,12 +26,11 @@ export default async function CollectorPage({ params, searchParams }: { params: 
   }
   const user = await prisma.user.findUnique({ where: { id }, select: { id: true, name: true, email: true, createdAt: true } });
   if (!user) notFound();
-  const [list, opts, agg, skills, kit, reviewers] = await Promise.all([
+  const [list, opts, agg, skills, reviewers] = await Promise.all([
     listEpisodes(staff, { collector: id, page: Number(page) || 1 }),
     filterOptions(staff),
     prisma.skillCollectionSession.aggregate({ where: { userId: id, videoUrl: { not: null } }, _count: true, _sum: { durationSec: true, sizeBytes: true } }),
-    prisma.skillCollectionSession.groupBy({ by: ["skillId"], where: { userId: id }, _count: true, orderBy: { _count: { skillId: "desc" } }, take: 8 }),
-    prisma.devicePair.findFirst({ where: { issuedToUserId: id }, select: { pairNumber: true, label: true } }),
+    prisma.skillCollectionSession.groupBy({ by: ["skillId"], where: { userId: id, videoUrl: { not: null } }, _count: true, orderBy: { _count: { skillId: "desc" } }, take: 8 }),
     isSuper(staff) ? prisma.collectorAssignment.findMany({ where: { collectorId: id }, include: { staff: { select: { name: true } } } }) : [],
   ]);
   const skillNames = await prisma.skillDefinition.findMany({ where: { id: { in: skills.map((s) => s.skillId) } }, select: { id: true, name: true } });
@@ -48,7 +47,6 @@ export default async function CollectorPage({ params, searchParams }: { params: 
           <h1 className="font-display text-[38px] leading-none tracking-wide">{user.name}</h1>
           <p className="text-sm text-muted">
             {user.email} · joined {fmtDate(user.createdAt)}
-            {kit && ` · kit #${kit.pairNumber}${kit.label ? ` (${kit.label})` : ""}`}
           </p>
         </div>
       </div>

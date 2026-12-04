@@ -10,16 +10,15 @@ import { fmtBytes, fmtDuration, fmtRelative } from "@/lib/format";
 import type { ReviewStatus } from "@/lib/review";
 
 import { Avatar } from "../ui/Avatar";
-import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
-import { ReviewBadge } from "../ui/ReviewBadge";
+import { EpisodeStatus, type PipelineStatus } from "../ui/EpisodeStatus";
 
 export interface EpisodeRow {
   id: string;
   createdAt: string;
   durationSec: number | null;
   sizeBytes: number | null;
-  uploaded: boolean;
+  pipeline: PipelineStatus;
   user: { id: string; name: string; email: string };
   skill: { name: string; category: string };
   status: ReviewStatus | null;
@@ -139,7 +138,9 @@ export function EpisodesTable({
                   {fmtDuration(r.durationSec)}
                   <div className="text-xs text-muted">{fmtBytes(r.sizeBytes)}</div>
                 </td>
-                <td className="py-3">{r.uploaded ? <ReviewBadge status={r.status} /> : <Badge tone="warn">Uploading</Badge>}</td>
+                <td className="py-3">
+                  <EpisodeStatus pipeline={r.pipeline} review={r.status} />
+                </td>
                 <td className="py-3 text-muted">{r.assignee?.name ?? "—"}</td>
                 <td className="py-3 pr-4 text-right whitespace-nowrap text-muted">{fmtRelative(r.createdAt)}</td>
               </tr>

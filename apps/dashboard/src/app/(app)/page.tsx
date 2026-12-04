@@ -3,8 +3,8 @@ import Link from "next/link";
 
 import { UploadsBars } from "@/components/charts/UploadsBars";
 import { Avatar } from "@/components/ui/Avatar";
-import { Badge } from "@/components/ui/Badge";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { EpisodeStatus } from "@/components/ui/EpisodeStatus";
 import { ReviewBadge } from "@/components/ui/ReviewBadge";
 import { Stat } from "@/components/ui/Stat";
 import { fmtBytes, fmtDuration, fmtRelative } from "@/lib/format";
@@ -86,7 +86,7 @@ export default async function OverviewPage() {
                       {e.user.name} · {fmtDuration(e.durationSec)} · {fmtRelative(e.createdAt)}
                     </div>
                   </div>
-                  {e.videoUrl ? <ReviewBadge status={e.review?.status} /> : <Badge tone="warn">Uploading</Badge>}
+                  <EpisodeStatus pipeline={e.pipeline} review={e.review?.status} />
                 </Link>
               </li>
             ))}

@@ -1,10 +1,11 @@
 "use client";
 
 import clsx from "clsx";
-import { ClipboardCheck, Info, Keyboard, Loader2, Lock, MessageSquareText, ShieldAlert } from "lucide-react";
+import { ClipboardCheck, Info, Keyboard, Loader2, Lock, MessageSquareText, RefreshCw, ShieldAlert } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { api } from "@/lib/api";
+import { withBase } from "@/lib/base-path";
 import type { EpisodeManifest, Side } from "@/server/episode-views";
 
 import { PlayerClock, useClock } from "../player/clock";
@@ -15,6 +16,7 @@ import { type GloveTrack, loadGloves, loadVideo } from "../player/loader";
 import { Timeline } from "../player/Timeline";
 import { type Layout, VideoStage } from "../player/VideoStage";
 import { type Annotation, AnnotationsPanel, type ProviderOption } from "./AnnotationsPanel";
+import { Button } from "../ui/Button";
 import { DetailsPanel } from "./DetailsPanel";
 import { ReviewPanel, type ReviewState } from "./ReviewPanel";
 
@@ -47,6 +49,8 @@ export function EpisodeWorkspace(p: Props) {
   const clock = useMemo(() => new PlayerClock(), []);
   const [manifest, setManifest] = useState<EpisodeManifest | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [preparing, setPreparing] = useState<{ status: string; error: string | null } | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [stores, setStores] = useState<Partial<Record<Side, FrameStore>>>({});
   const [gloves, setGloves] = useState<Partial<Record<Side, GloveTrack | null>>>({});
   const [buffered, setBuffered] = useState(0);
@@ -74,8 +78,18 @@ export function EpisodeWorkspace(p: Props) {
     let made: FrameStore[] = [];
     (async () => {
       try {
-        const m = await api<EpisodeManifest>(`/api/episodes/${p.episodeId}/manifest`);
+        const res = await fetch(withBase(`/api/episodes/${p.episodeId}/manifest`), { cache: "no-store", signal: ac.signal });
+        if (res.status === 409) {
+          // The backend pipeline hasn't finished decrypting this one yet.
+          const info = (await res.json()) as { status: string; error: string | null };
+          setPreparing(info);
+          if (info.status === "PENDING" || info.status === "PROCESSING") setTimeout(() => !ac.signal.aborted && setReloadKey((k) => k + 1), 5000);
+          return;
+        }
+        if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `Couldn't load (${res.status})`);
+        const m = (await res.json()) as EpisodeManifest;
         if (ac.signal.aborted) return;
+        setPreparing(null);
         setManifest(m);
         const s: Partial<Record<Side, FrameStore>> = {};
         for (const side of ["left", "right"] as Side[]) {
@@ -118,7 +132,7 @@ export function EpisodeWorkspace(p: Props) {
       clock.destroy();
       made.forEach((st) => st.destroy());
     };
-  }, [p.episodeId, clock]);
+  }, [p.episodeId, clock, reloadKey]);
 
   const detections = useMemo(() => {
     const out = { left: new Map<number, [number, number, number]>(), right: new Map<number, [number, number, number]>() };
@@ -223,6 +237,10 @@ export function EpisodeWorkspace(p: Props) {
     );
   }
 
+  if (preparing) {
+    return <PreparingState episodeId={p.episodeId} superAdmin={p.superAdmin} status={preparing.status} error={preparing.error} onRetry={() => setReloadKey((k) => k + 1)} />;
+  }
+
   const hasVideo = !!(stores.left || stores.right);
   const watermark = `${p.viewer.email} · ${new Date().toISOString().slice(0, 16).replace("T", " ")}`;
 
@@ -231,11 +249,11 @@ export function EpisodeWorkspace(p: Props) {
       <div className="min-w-0 space-y-4">
         <div ref={stageRef} className="overflow-hidden rounded-2xl bg-[#0d0c0a] shadow-card">
           {!manifest ? (
-            <div className="flex aspect-[4/3] max-h-[70vh] w-full flex-col items-center justify-center gap-3 text-white/70">
+            <div className="flex aspect-[4/3] max-h-[62vh] w-full flex-col items-center justify-center gap-3 text-white/70">
               <Loader2 className="size-7 animate-spin text-accent" />
-              <div className="text-sm">Fetching and decrypting on the server…</div>
+              <div className="text-sm">Loading decrypted recording…</div>
               <div className="flex items-center gap-1.5 text-xs text-white/40">
-                <Lock className="size-3" /> verified record by record · keys never leave the server
+                <Lock className="size-3" /> decrypted by the backend pipeline · no keys in this app
               </div>
             </div>
           ) : hasVideo ? (
@@ -348,6 +366,49 @@ export function EpisodeWorkspace(p: Props) {
             ))}
         </div>
       </aside>
+    </div>
+  );
+}
+
+function PreparingState({ episodeId, superAdmin, status, error, onRetry }: { episodeId: string; superAdmin: boolean; status: string; error: string | null; onRetry: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const working = status === "PENDING" || status === "PROCESSING";
+  return (
+    <div className="card flex flex-col items-center px-6 py-16 text-center">
+      {working ? <Loader2 className="mb-3 size-8 animate-spin text-accent" /> : <ShieldAlert className="mb-3 size-8 text-warn" />}
+      <div className="font-semibold">
+        {working ? "The backend is preparing this recording" : status === "NO_KEY" ? "No device key matches this recording" : "Decryption failed"}
+      </div>
+      <p className="mt-1 max-w-md text-sm text-muted">
+        {working
+          ? "It's decrypted once on the server, then it plays here. This page checks again every few seconds."
+          : status === "NO_KEY"
+            ? "The backend pipeline has no key for the glasses/gloves pair this was recorded with. Add that pair's key to the backend's LOONI_DEVICE_KEYS secret, then retry."
+            : (error ?? "Unknown error")}
+      </p>
+      {superAdmin && (
+        <Button
+          className="mt-5"
+          variant="primary"
+          loading={busy}
+          onClick={async () => {
+            setBusy(true);
+            setMsg(null);
+            try {
+              const r = await api<{ status?: string; error?: string }>(`/api/episodes/${episodeId}/process`, { method: "POST" });
+              setMsg(r.status === "READY" ? "Done." : `Pipeline: ${r.status}${r.error ? ` (${r.error})` : ""}`);
+              onRetry();
+            } catch (e) {
+              setMsg((e as Error).message);
+            }
+            setBusy(false);
+          }}
+        >
+          <RefreshCw className="size-4" /> {working ? "Process now" : "Retry decryption"}
+        </Button>
+      )}
+      {msg && <p className="mt-3 text-xs text-muted">{msg}</p>}
     </div>
   );
 }

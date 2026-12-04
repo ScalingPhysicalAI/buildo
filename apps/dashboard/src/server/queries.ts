@@ -10,6 +10,17 @@ import { prisma } from "./db";
 // queries with collectionWhere/collectorWhere, so an executive's numbers only
 // ever include their assigned collectors.
 
+/** Only fully uploaded episodes are ever listed. */
+const UPLOADED = { videoUrl: { not: null } } as const;
+
+export type PipelineStatus = "PENDING" | "PROCESSING" | "READY" | "FAILED" | "NO_KEY";
+
+export async function artifactsFor(ids: string[]) {
+  if (!ids.length) return new Map<string, PipelineStatus>();
+  const rows = await prisma.episodeArtifact.findMany({ where: { collectionId: { in: ids } }, select: { collectionId: true, status: true } });
+  return new Map(rows.map((r) => [r.collectionId, r.status as PipelineStatus]));
+}
+
 export async function reviewsFor(ids: string[]) {
   if (!ids.length) return new Map<string, Awaited<ReturnType<typeof prisma.episodeReview.findMany>>[number] & { assignee: { id: string; name: string } | null }>();
   const rows = await prisma.episodeReview.findMany({ where: { collectionId: { in: ids } }, include: { assignee: { select: { id: true, name: true } } } });
@@ -23,15 +34,15 @@ export async function overview(staff: Staff) {
   since14.setHours(0, 0, 0, 0);
 
   const [collectors, agg, recentRows, perDayRows, topRows] = await Promise.all([
-    prisma.user.count({ where: { ...uw, skillCollections: { some: {} } } }),
+    prisma.user.count({ where: { ...uw, skillCollections: { some: UPLOADED } } }),
     prisma.skillCollectionSession.aggregate({ where: { ...cw, videoUrl: { not: null } }, _count: true, _sum: { durationSec: true, sizeBytes: true } }),
     prisma.skillCollectionSession.findMany({
-      where: cw,
+      where: { ...cw, ...UPLOADED },
       orderBy: { createdAt: "desc" },
       take: 8,
       include: { user: { select: { id: true, name: true } }, skill: { select: { name: true } } },
     }),
-    prisma.skillCollectionSession.findMany({ where: { ...cw, createdAt: { gte: since14 } }, select: { createdAt: true } }),
+    prisma.skillCollectionSession.findMany({ where: { ...cw, ...UPLOADED, createdAt: { gte: since14 } }, select: { createdAt: true } }),
     prisma.skillCollectionSession.groupBy({ by: ["userId"], where: { ...cw, videoUrl: { not: null } }, _count: true, _sum: { durationSec: true }, orderBy: { _count: { userId: "desc" } }, take: 6 }),
   ]);
 
@@ -56,6 +67,7 @@ export async function overview(staff: Staff) {
   const topUsers = await prisma.user.findMany({ where: { id: { in: topRows.map((t) => t.userId) } }, select: { id: true, name: true, email: true } });
   const userMap = new Map(topUsers.map((u) => [u.id, u]));
   const reviewMap = await reviewsFor(recentRows.map((r) => r.id));
+  const artifactMap = await artifactsFor(recentRows.map((r) => r.id));
 
   return {
     collectors,
@@ -65,7 +77,7 @@ export async function overview(staff: Staff) {
     byStatus,
     days,
     top: topRows.map((t) => ({ user: userMap.get(t.userId)!, episodes: t._count, seconds: t._sum.durationSec ?? 0 })).filter((t) => t.user),
-    recent: recentRows.map((r) => ({ ...r, review: reviewMap.get(r.id) ?? null })),
+    recent: recentRows.map((r) => ({ ...r, review: reviewMap.get(r.id) ?? null, pipeline: artifactMap.get(r.id) ?? "PENDING" })),
   };
 }
 
@@ -82,7 +94,7 @@ export const PAGE_SIZE = 25;
 
 export async function listEpisodes(staff: Staff, f: EpisodeFilters) {
   const cw = await collectionWhere(staff);
-  const and: Prisma.SkillCollectionSessionWhereInput[] = [cw];
+  const and: Prisma.SkillCollectionSessionWhereInput[] = [cw, UPLOADED];
   if (f.collector) and.push({ userId: f.collector });
   if (f.skill) and.push({ skill: { slug: f.skill } });
   if (f.q) {
@@ -129,16 +141,17 @@ export async function listEpisodes(staff: Staff, f: EpisodeFilters) {
     }),
   ]);
   const reviews = await reviewsFor(rows.map((r) => r.id));
+  const pipeline = await artifactsFor(rows.map((r) => r.id));
   const annCounts = await prisma.episodeAnnotation.groupBy({ by: ["collectionId"], where: { collectionId: { in: rows.map((r) => r.id) } }, _count: true });
   const ann = new Map(annCounts.map((a) => [a.collectionId, a._count]));
-  return { total, page, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)), rows: rows.map((r) => ({ ...r, review: reviews.get(r.id) ?? null, annotations: ann.get(r.id) ?? 0 })) };
+  return { total, page, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)), rows: rows.map((r) => ({ ...r, review: reviews.get(r.id) ?? null, annotations: ann.get(r.id) ?? 0, pipeline: pipeline.get(r.id) ?? ("PENDING" as PipelineStatus) })) };
 }
 
 export async function filterOptions(staff: Staff) {
   const uw = await collectorWhere(staff);
   const [collectors, skills, staffList] = await Promise.all([
-    prisma.user.findMany({ where: { ...uw, skillCollections: { some: {} } }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
-    prisma.skillDefinition.findMany({ where: { collections: { some: {} } }, select: { slug: true, name: true }, orderBy: { name: "asc" } }),
+    prisma.user.findMany({ where: { ...uw, skillCollections: { some: UPLOADED } }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    prisma.skillDefinition.findMany({ where: { collections: { some: UPLOADED } }, select: { slug: true, name: true }, orderBy: { name: "asc" } }),
     prisma.staffUser.findMany({ where: { active: true }, select: { id: true, name: true, role: true }, orderBy: { name: "asc" } }),
   ]);
   return { collectors, skills, staff: staffList };
@@ -155,7 +168,7 @@ export async function listCollectors(staff: Staff, q?: string) {
   const ids = users.map((u) => u.id);
   const [stats, last, collections] = await Promise.all([
     prisma.skillCollectionSession.groupBy({ by: ["userId"], where: { userId: { in: ids }, videoUrl: { not: null } }, _count: true, _sum: { durationSec: true, sizeBytes: true } }),
-    prisma.skillCollectionSession.groupBy({ by: ["userId"], where: { userId: { in: ids } }, _max: { createdAt: true } }),
+    prisma.skillCollectionSession.groupBy({ by: ["userId"], where: { userId: { in: ids }, ...UPLOADED }, _max: { createdAt: true } }),
     prisma.skillCollectionSession.findMany({ where: { userId: { in: ids }, videoUrl: { not: null } }, select: { id: true, userId: true } }),
   ]);
   const reviews = await prisma.episodeReview.findMany({ where: { collectionId: { in: collections.map((c) => c.id) } }, select: { collectionId: true, status: true } });
@@ -169,8 +182,6 @@ export async function listCollectors(staff: Staff, q?: string) {
   }
   const s = new Map(stats.map((x) => [x.userId, x]));
   const l = new Map(last.map((x) => [x.userId, x._max.createdAt]));
-  const pairs = await prisma.devicePair.findMany({ where: { issuedToUserId: { in: ids } }, select: { issuedToUserId: true, pairNumber: true } });
-  const kit = new Map(pairs.map((p) => [p.issuedToUserId!, p.pairNumber]));
   return users
     .map((u) => ({
       ...u,
@@ -180,7 +191,6 @@ export async function listCollectors(staff: Staff, q?: string) {
       lastUpload: l.get(u.id) ?? null,
       approved: approved.get(u.id) ?? 0,
       rejected: rejected.get(u.id) ?? 0,
-      kit: kit.get(u.id) ?? null,
     }))
     .sort((a, b) => b.episodes - a.episodes || a.name.localeCompare(b.name));
 }

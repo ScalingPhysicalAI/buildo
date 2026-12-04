@@ -1,5 +1,6 @@
 "use client";
 
+import { withBase } from "@/lib/base-path";
 import type { EpisodeManifest, Side } from "@/server/episode-views";
 
 import { FrameStore } from "./frames";
@@ -51,7 +52,7 @@ export async function loadVideo(
     let next = -1;
     for (let c = want; c < chunks; c++) if (!done.has(c)) { next = c; break; }
     if (next === -1) for (let c = 0; c < chunks; c++) if (!done.has(c)) { next = c; break; }
-    const res = await fetch(`/api/episodes/${episodeId}/video/${side}?from=${next * CHUNK}&count=${CHUNK}`, { cache: "no-store", signal });
+    const res = await fetch(withBase(`/api/episodes/${episodeId}/video/${side}?from=${next * CHUNK}&count=${CHUNK}`), { cache: "no-store", signal });
     if (!res.ok) throw new Error(`Couldn't load ${side} video (${res.status})`);
     for (const f of parseVideoChunk(await res.arrayBuffer())) store.put(f.index, f.blob);
     done.add(next);
@@ -60,7 +61,7 @@ export async function loadVideo(
 }
 
 export async function loadGloves(episodeId: string, side: Side, signal: AbortSignal): Promise<GloveTrack | null> {
-  const res = await fetch(`/api/episodes/${episodeId}/gloves/${side}`, { cache: "no-store", signal });
+  const res = await fetch(withBase(`/api/episodes/${episodeId}/gloves/${side}`), { cache: "no-store", signal });
   if (!res.ok) return null;
   const buf = await res.arrayBuffer();
   const dv = new DataView(buf);

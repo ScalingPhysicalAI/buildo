@@ -1,3 +1,4 @@
+import { withBase } from "@/lib/base-path";
 import { ShieldCheck } from "lucide-react";
 import Image from "next/image";
 
@@ -15,7 +16,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="flex min-h-dvh">
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-line bg-surface-2/60 px-3 py-4 backdrop-blur md:flex">
         <div className="mb-6 flex items-center gap-2.5 px-2">
-          <Image src="/looni-mark.png" alt="" width={30} height={30} className="rounded-lg" />
+          <Image src={withBase("/looni-mark.png")} alt="" width={30} height={30} className="rounded-lg" />
           <div className="font-display text-xl leading-none tracking-wider">LOONI DASHBOARD</div>
         </div>
         <Nav superAdmin={isSuper(staff)} queueCount={queueCount} />

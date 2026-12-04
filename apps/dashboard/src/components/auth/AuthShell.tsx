@@ -1,3 +1,4 @@
+import { withBase } from "@/lib/base-path";
 import Image from "next/image";
 
 import { ThemeToggle } from "../ThemeToggle";
@@ -15,7 +16,7 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
       </div>
       <div className="relative w-full max-w-[400px]">
         <div className="mb-6 flex items-center gap-3">
-          <Image src="/looni-mark.png" alt="" width={40} height={40} className="rounded-xl" priority />
+          <Image src={withBase("/looni-mark.png")} alt="" width={40} height={40} className="rounded-xl" priority />
           <div>
             <div className="font-display text-2xl leading-none tracking-wider">LOONI DASHBOARD</div>
             <div className="text-xs text-muted">Internal · staff only</div>
