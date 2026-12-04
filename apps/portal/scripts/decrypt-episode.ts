@@ -7,11 +7,13 @@
 // checks the Python implementation against); video is SRTP (RFC 3711),
 // which has no Node equivalent of the hardware team's own verified
 // pylibsrtp-based tool, so that part shells out to enc_tool.py itself
-// rather than reimplementing SRTP from scratch here. glove-data.bin (fixed
-// 318-byte frames) is a separate, independent encryption scheme from
-// glasses -- see temp_test_device/DATA_ENCRYPTION.md and glove_enc.py --
-// decrypted here in Node too, same HKDF/AES-CTR/HMAC primitives, different
-// key/label/frame layout, its own --glove-key.
+// rather than reimplementing SRTP from scratch here. glove-left-data.bin /
+// glove-right-data.bin (fixed 318-byte frames, one file per physical
+// glove) are a separate, independent encryption scheme from glasses -- see
+// temp_test_device/DATA_ENCRYPTION.md and glove_enc.py -- decrypted here in
+// Node too, same HKDF/AES-CTR/HMAC primitives, different key/label/frame
+// layout, its own --glove-key, each side using its own sid from meta.json's
+// glove.<side>.hello.
 //
 // Usage:
 //   tsx scripts/decrypt-episode.ts --collection <id> --key /path/to/enc_key.bin [--glove-key /path/to/glove_enc_key.bin] [--out dir] [--enc-tool /path/to/enc_tool.py] [--frames-tool /path/to/extract_glasses_frames.py] [--python python3] [--admin-secret <secret>] [--server <url>]
@@ -42,6 +44,16 @@ import { unzipSync } from "fflate";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_ENC_TOOL = join(HERE, "..", "..", "mobile", "enc_tool.py");
 const DEFAULT_FRAMES_TOOL = join(HERE, "extract_glasses_frames.py");
+// enc_tool.py's video decrypt and extract_glasses_frames.py both need the
+// "cryptography" and "pylibsrtp" packages, which plain system `python3`
+// essentially never has -- apps/portal/.venv-decrypt is this project's own
+// venv with both installed (nothing else in the repo documents this, so
+// it's easy to not know it exists and silently get "ModuleNotFoundError",
+// which still leaves data.jsonl's own Node-side decrypt looking like it
+// fully succeeded). Prefer it when present; fall back to plain `python3`
+// (e.g. on a machine that set up those packages globally instead).
+const VENV_PYTHON = join(HERE, "..", ".venv-decrypt", "bin", "python3");
+const DEFAULT_PYTHON = existsSync(VENV_PYTHON) ? VENV_PYTHON : "python3";
 
 // Nothing else in this script touches Prisma/the DB anymore (it talks to
 // the portal over HTTP instead) -- loading PrismaClient used to pull in
@@ -85,7 +97,7 @@ function parseArgs(): Args {
     out: get("--out") ?? join(HERE, "..", ".decrypted-episodes", get("--collection") ?? "episode"),
     encTool: get("--enc-tool") ?? DEFAULT_ENC_TOOL,
     framesTool: get("--frames-tool") ?? DEFAULT_FRAMES_TOOL,
-    python: get("--python") ?? "python3",
+    python: get("--python") ?? DEFAULT_PYTHON,
     adminSecret: get("--admin-secret") ?? process.env.ADMIN_SECRET,
     server: get("--server") ?? process.env.NEXT_PUBLIC_APP_URL ?? "https://portal.starforgerobotics.com",
   };
@@ -152,7 +164,7 @@ function decryptDataChannel(rawLines: string[], key: Buffer): { decrypted: strin
       seqTBuf,
       ct,
     ]);
-    const mac = createHmac("sha256", keys.subarray(16, 32)).update(macInput).digest().subarray(0, 16);
+    const mac = createHmac("sha256", keys.subarray(16, 48)).update(macInput).digest().subarray(0, 16);
     const tag = Buffer.from(String(m.tag), "base64");
     if (mac.length !== tag.length || !timingSafeEqual(mac, tag)) {
       stats.bad++;
@@ -180,19 +192,20 @@ function decryptDataChannel(rawLines: string[], key: Buffer): { decrypted: strin
   return { decrypted, stats };
 }
 
-// -- Glove data channel (glove-data.bin) -----------------------------------
+// -- Glove data channels (glove-left-data.bin / glove-right-data.bin) -----
 // Independent scheme from glasses above -- see temp_test_device's
 // DATA_ENCRYPTION.md and glove_enc.py (the reference this ports). One key
-// per board (dev: tools/glove_enc_key.bin, shared); one session id (`sid`,
-// from the glove's own hello, read from meta.json here -- never repeated
-// per frame the way glasses repeats `sid` on every JSON line); fixed
-// 318-byte frames, no JSON.
+// per board (dev: tools/glove_enc_key.bin, shared by both gloves); each
+// glove has its own session id (`sid`, from that glove's own hello, read
+// from meta.json's glove.<side>.hello here -- never repeated per frame the
+// way glasses repeats `sid` on every JSON line); fixed 318-byte frames, no
+// JSON.
 
 const GLOVE_HKDF_INFO = "glove data v1"; // must match dataCipher.cpp's kHkdfInfo
 const GLOVE_HMAC_LABEL = Buffer.from("glove-data-v1\0"); // + its trailing NUL
 const GLOVE_CLEAR_LEN = 16; // bootId(4) + seq(4) + assembledAtMs(8)
 const GLOVE_PLAIN_LEN = 302; // sizeof(WireHandPacket)
-const GLOVE_WIRE_LEN = GLOVE_PLAIN_LEN + 16; // 318 bytes, what's actually in glove-data.bin per frame
+const GLOVE_WIRE_LEN = GLOVE_PLAIN_LEN + 16; // 318 bytes, what's actually in each glove-<side>-data.bin frame
 const GLOVE_IMU_SLOTS = 12;
 const GLOVE_FSR_FINGERS = 5;
 const GLOVE_IMU_SECTION_OFFSET = GLOVE_CLEAR_LEN; // 16
@@ -333,31 +346,46 @@ async function main() {
     console.log("No data.jsonl in this capture.");
   }
 
-  // Glove data channel: decrypted here, in Node -- independent scheme and
-  // key from glasses above (see decryptGloveFrames's own comment).
-  const gloveDataPath = join(rawDir, "glove-data.bin");
-  if (existsSync(gloveDataPath)) {
-    if (!args.gloveKey) {
-      console.log("\nSkipping glove decrypt -- glove-data.bin is present but no --glove-key was given.");
-    } else {
-      const metaPath = join(rawDir, "meta.json");
-      const meta = existsSync(metaPath) ? JSON.parse(readFileSync(metaPath, "utf8")) : null;
-      const sidHex = meta?.glove?.hello?.sid;
-      if (typeof sidHex !== "string") {
-        console.log("\nSkipping glove decrypt -- meta.json has no glove.hello.sid (hello never arrived, or this capture predates glove support).");
-      } else {
-        const gloveKey = readFileSync(args.gloveKey);
-        const gloveRaw = readFileSync(gloveDataPath);
-        const { decrypted, stats } = decryptGloveFrames(gloveRaw, gloveKey, sidHex);
-        writeFileSync(join(decryptedDir, "glove-data.jsonl"), decrypted.join("\n") + (decrypted.length ? "\n" : ""));
-        console.log(`glove: ${stats.good} frames verified and decrypted, ${stats.bad} rejected (sid=${sidHex})`);
-        if (stats.bad > 0) {
-          console.log("  ^ any rejected count above means either the wrong --glove-key or a real protocol problem -- not expected on a clean capture.");
-        }
-      }
+  // Glove data channels: decrypted here, in Node -- independent scheme and
+  // key from glasses above (see decryptGloveFrames's own comment). Each
+  // physical glove has its own file and its own sid, so each is decrypted
+  // independently; one side missing or failing never blocks the other.
+  const metaPath = join(rawDir, "meta.json");
+  const meta = existsSync(metaPath) ? JSON.parse(readFileSync(metaPath, "utf8")) : null;
+  for (const side of ["left", "right"] as const) {
+    const gloveDataPath = join(rawDir, `glove-${side}-data.bin`);
+    if (!existsSync(gloveDataPath)) {
+      console.log(`No glove-${side}-data.bin in this capture.`);
+      continue;
     }
-  } else {
-    console.log("No glove-data.bin in this capture.");
+    if (!args.gloveKey) {
+      console.log(`\nSkipping ${side} glove decrypt -- glove-${side}-data.bin is present but no --glove-key was given.`);
+      continue;
+    }
+    const sidHex = meta?.glove?.[side]?.hello?.sid;
+    if (typeof sidHex !== "string") {
+      const frameCount = meta?.glove?.[side]?.frameCount;
+      // 0 frames + no hello is the ordinary, expected shape for a capture
+      // where that glove was never connected/streaming -- EpisodeRecorder
+      // always creates glove-<side>-data.bin up front regardless (see its
+      // own comment), so an empty file here is normal, not a bug. Frames
+      // present with NO hello is the real anomaly (can't derive a key
+      // without the sid from that glove's hello) -- worth a louder message.
+      console.log(
+        frameCount === 0
+          ? `\nNo ${side} glove data to decrypt -- 0 frames were recorded (that glove wasn't connected/streaming during this capture).`
+          : `\nSkipping ${side} glove decrypt -- ${frameCount ?? "some"} frame(s) were recorded but meta.json has no glove.${side}.hello.sid (hello never arrived, or this capture predates per-side glove support) -- those frames can't be decrypted.`
+      );
+      continue;
+    }
+    const gloveKey = readFileSync(args.gloveKey);
+    const gloveRaw = readFileSync(gloveDataPath);
+    const { decrypted, stats } = decryptGloveFrames(gloveRaw, gloveKey, sidHex);
+    writeFileSync(join(decryptedDir, `glove-${side}-data.jsonl`), decrypted.join("\n") + (decrypted.length ? "\n" : ""));
+    console.log(`${side} glove: ${stats.good} frames verified and decrypted, ${stats.bad} rejected (sid=${sidHex})`);
+    if (stats.bad > 0) {
+      console.log("  ^ any rejected count above means either the wrong --glove-key or a real protocol problem -- not expected on a clean capture.");
+    }
   }
 
   // Video: SRTP, shelled out to the hardware team's own tested tool --
