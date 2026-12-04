@@ -9,6 +9,7 @@ import {
   type Role,
   type SafeUser,
 } from "./api";
+import { registerForPush, unregisterPush } from "./push";
 
 interface AuthState {
   user: SafeUser | null;
@@ -53,7 +54,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(newUser);
   }
 
+  // Register this phone for dashboard notifications once someone is signed in.
+  const userId = user?.id;
+  useEffect(() => {
+    if (userId) void registerForPush();
+  }, [userId]);
+
   async function logout() {
+    await unregisterPush();
     await apiLogout();
     setUser(null);
   }

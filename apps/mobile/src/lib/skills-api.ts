@@ -39,9 +39,21 @@ export interface SkillCatalogEntry extends SkillDefinition {
   collection: SkillCollectionSession | null;
 }
 
+export interface SkillGroup {
+  key: string;
+  title: string;
+  description: string;
+  skillSlugs: string[];
+}
+
 export async function fetchSkillCatalog(): Promise<SkillCatalogEntry[]> {
-  const data = await request<{ skills: SkillCatalogEntry[] }>("/api/skills/catalog");
-  return data.skills;
+  return (await fetchSkillCatalogWithGroups()).skills;
+}
+
+/** The catalog plus the Train tab's groups (absent from older servers). */
+export async function fetchSkillCatalogWithGroups(): Promise<{ skills: SkillCatalogEntry[]; groups: SkillGroup[] | null }> {
+  const data = await request<{ skills: SkillCatalogEntry[]; groups?: SkillGroup[] }>("/api/skills/catalog");
+  return { skills: data.skills, groups: Array.isArray(data.groups) ? data.groups : null };
 }
 
 export async function fetchSkillCollections(): Promise<SkillCollectionSession[]> {

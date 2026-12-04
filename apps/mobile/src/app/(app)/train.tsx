@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from "expo-router";
-import { Briefcase, ChevronRight, Hospital, House, Store, Warehouse } from "lucide-react-native";
+import { Briefcase, ChevronRight, Hospital, House, Layers, Store, Warehouse } from "lucide-react-native";
 import { useCallback, useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -8,7 +8,7 @@ import { Card } from "../../components/Card";
 import { useAuth } from "../../lib/auth-context";
 import { useSkills } from "../../lib/skills-context";
 import { useTheme } from "../../lib/theme-context";
-import { USE_CASES, type UseCase, type UseCaseKey } from "../../lib/use-cases";
+import type { UseCase } from "../../lib/use-cases";
 import type { SkillCatalogEntry } from "../../lib/skills-api";
 import { fonts, radii, spacing, type Colors } from "../../theme";
 
@@ -20,7 +20,8 @@ const GREETINGS = [
   "Small steps, steady progress.",
 ];
 
-const USE_CASE_ICON: Record<UseCaseKey, typeof House> = {
+// Built-in groups keep their icons; groups added from the dashboard use Layers.
+const USE_CASE_ICON: Record<string, typeof House> = {
   HOME: House,
   SHOP: Store,
   OFFICE: Briefcase,
@@ -45,7 +46,7 @@ function UseCaseCard({ useCase, catalog }: { useCase: UseCase; catalog: SkillCat
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { done, total } = useCaseProgress(useCase, catalog);
-  const Icon = USE_CASE_ICON[useCase.key];
+  const Icon = USE_CASE_ICON[useCase.key] ?? Layers;
   const complete = done === total;
 
   return (
@@ -72,7 +73,7 @@ export default function TrainScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user } = useAuth();
-  const { catalog, refreshCatalog } = useSkills();
+  const { catalog, useCases, refreshCatalog } = useSkills();
   const firstName = user?.name?.split(" ")[0] ?? "there";
   const [greeting, setGreeting] = useState(pickGreeting);
 
@@ -91,7 +92,7 @@ export default function TrainScreen() {
       <Text style={styles.greeting}>Hi, {firstName}</Text>
       <Text style={styles.greetingSub}>{greeting}</Text>
 
-      {USE_CASES.map((useCase) => (
+      {useCases.map((useCase) => (
         <UseCaseCard key={useCase.key} useCase={useCase} catalog={catalog} />
       ))}
     </ScrollView>

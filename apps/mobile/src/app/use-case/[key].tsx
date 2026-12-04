@@ -20,7 +20,7 @@ function closeOrGoTrain() {
 
 export default function UseCaseScreen() {
   const { key } = useLocalSearchParams<{ key: string }>();
-  const { catalog, refreshCatalog } = useSkills();
+  const { catalog, useCases, refreshCatalog } = useSkills();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
@@ -31,7 +31,7 @@ export default function UseCaseScreen() {
     }, [refreshCatalog])
   );
 
-  const useCase = getUseCase(key);
+  const useCase = getUseCase(key, useCases);
   if (!useCase) return <Redirect href="/(app)/train" />;
 
   const total = useCase.skillSlugs.length;

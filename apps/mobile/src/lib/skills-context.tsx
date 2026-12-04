@@ -8,15 +8,18 @@ import { useAuth } from "./auth-context";
 import {
   createCustomSkill as apiCreateCustomSkill,
   createSkillCollection as apiCreateSkillCollection,
-  fetchSkillCatalog as apiFetchSkillCatalog,
+  fetchSkillCatalogWithGroups as apiFetchSkillCatalog,
   startTraining as apiStartTraining,
   type SkillCatalogEntry,
   type SkillCollectionSession,
   type SkillDefinition,
 } from "./skills-api";
+import { resolveUseCases, type UseCase } from "./use-cases";
 
 interface SkillsState {
   catalog: SkillCatalogEntry[];
+  /** The Train tab's groups: from the server, or the built-in list. */
+  useCases: UseCase[];
   isLoading: boolean;
   refreshCatalog: () => Promise<void>;
   recordUpload: (
@@ -35,10 +38,13 @@ const SkillsContext = createContext<SkillsState | null>(null);
 export function SkillsProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const [catalog, setCatalog] = useState<SkillCatalogEntry[]>([]);
+  const [serverGroups, setServerGroups] = useState<UseCase[] | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
   const refreshCatalog = useCallback(async () => {
-    setCatalog(await apiFetchSkillCatalog());
+    const { skills, groups } = await apiFetchSkillCatalog();
+    setCatalog(skills);
+    setServerGroups(groups);
   }, []);
 
   useEffect(() => {
@@ -79,6 +85,7 @@ export function SkillsProvider({ children }: { children: ReactNode }) {
     <SkillsContext.Provider
       value={{
         catalog,
+        useCases: resolveUseCases(user ? serverGroups : null),
         isLoading,
         refreshCatalog,
         recordUpload,
