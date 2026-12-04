@@ -601,3 +601,32 @@ model StaffAuditLog {
   @@index([action, createdAt])
   @@index([targetType, targetId])
 }
+
+enum ArtifactStatus {
+  PENDING // uploaded, not decrypted yet
+  PROCESSING // the backend pipeline is decrypting it right now
+  READY // decrypted artifacts are in private storage; viewable in the dashboard
+  FAILED // decryption failed (see error); retried by the backfill job
+  NO_KEY // no device key in the pipeline matches this recording
+}
+
+// Output of the backend decrypt pipeline (apps/portal/src/lib/episode-pipeline.ts)
+// for one uploaded episode. The pipeline is the only component holding device
+// keys; the dashboard only ever reads these decrypted artifacts.
+model EpisodeArtifact {
+  collectionId String         @id
+  status       ArtifactStatus @default(PENDING)
+  // Private Blob URL of decrypted/<collectionId>/manifest.json.
+  manifestUrl  String?
+  glassesPair  Int?
+  frameCount   Int?
+  gloveSamples Int?
+  error        String?
+  attempts     Int            @default(0)
+  startedAt    DateTime?
+  processedAt  DateTime?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  @@index([status])
+}

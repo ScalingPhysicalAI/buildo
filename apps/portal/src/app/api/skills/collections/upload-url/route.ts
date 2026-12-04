@@ -1,8 +1,13 @@
 import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 
 import { getSessionUserId } from "@/lib/auth";
+import { processEpisode } from "@/lib/episode-pipeline";
 import { prisma } from "@/lib/prisma";
+
+// The upload-completed callback also runs the decrypt pipeline (in after(),
+// once the webhook has been answered), which can take a while for long episodes.
+export const maxDuration = 300;
 
 // Two-phase route Vercel Blob's client `upload()` calls itself: once to mint
 // a short-lived, path-scoped token before the phone uploads anything (this
@@ -68,6 +73,9 @@ export async function POST(request: Request) {
           where: { id: collectionId },
           data: { videoUrl: blob.url },
         });
+        // Decrypt now, server-side, so the dashboard can show it within
+        // seconds. Failures are recorded and retried by the backfill job.
+        after(() => processEpisode(collectionId).then(() => undefined));
       },
     });
 
