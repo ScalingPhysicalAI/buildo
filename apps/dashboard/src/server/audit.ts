@@ -28,7 +28,12 @@ export type AuditAction =
   | "stt.provider_create"
   | "stt.provider_update"
   | "stt.provider_delete"
-  | "stt.transcribe";
+  | "stt.transcribe"
+  | "skill.create"
+  | "skill.update"
+  | "skill_group.create"
+  | "skill_group.update"
+  | "push.send";
 
 export async function audit(
   staffId: string | null,

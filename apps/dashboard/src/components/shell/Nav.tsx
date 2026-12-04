@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { ClipboardCheck, Cpu, Film, LayoutDashboard, LogOut, ScrollText, Settings, Users, UserSquare2 } from "lucide-react";
+import { ClipboardCheck, Cpu, Film, LayoutDashboard, ListChecks, LogOut, ScrollText, Settings, Users, UserSquare2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
@@ -12,6 +12,7 @@ const ITEMS = [
   { href: "/queue", label: "My review queue", icon: ClipboardCheck, superOnly: false },
   { href: "/episodes", label: "Episodes", icon: Film, superOnly: false },
   { href: "/collectors", label: "Data collectors", icon: UserSquare2, superOnly: false },
+  { href: "/skills", label: "Skills", icon: ListChecks, superOnly: true },
   { href: "/team", label: "Team & access", icon: Users, superOnly: true },
   { href: "/pipeline", label: "Data pipeline", icon: Cpu, superOnly: true },
   { href: "/audit", label: "Audit log", icon: ScrollText, superOnly: true },
