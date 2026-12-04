@@ -1,0 +1,177 @@
+@import "tailwindcss";
+
+/* Looni palette (same family as apps/mobile/src/theme): warm sand + brand gold,
+   a light "paper" theme and a dark "hero" theme. Components use the semantic
+   tokens below via Tailwind (bg-surface, text-muted, border-line, ...). */
+:root {
+  --bg: #faf4e6;
+  --bg-alt: #f0e6d2;
+  --surface: #ffffff;
+  --surface-2: #fffdf8;
+  --text: #1a1712;
+  --muted: #7a6f5e;
+  --line: rgba(138, 111, 74, 0.16);
+  --line-strong: rgba(138, 111, 74, 0.32);
+  --accent: #b4850f;
+  --accent-ink: #1a1712;
+  --accent-soft: #f4e4b8;
+  --sand: #b89c72;
+  --ok: #16a34a;
+  --ok-soft: #e7f6ec;
+  --bad: #dc2626;
+  --bad-soft: #fbeaea;
+  --warn: #c2410c;
+  --warn-soft: #fdecdc;
+  --info: #2563eb;
+  --info-soft: #e5edfd;
+  --stage: #f1f0ec;
+  --stage-grid: #e1e0d9;
+  --chart-bar: #b4850f;
+  --shadow: 0 1px 2px rgba(26, 23, 18, 0.06), 0 8px 24px -12px rgba(26, 23, 18, 0.18);
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg: #141210;
+  --bg-alt: #1c1a16;
+  --surface: #1f1d18;
+  --surface-2: #262318;
+  --text: #f0ead9;
+  --muted: #a79a82;
+  --line: rgba(226, 192, 68, 0.14);
+  --line-strong: rgba(226, 192, 68, 0.3);
+  --accent: #e2c044;
+  --accent-ink: #1a1712;
+  --accent-soft: #2a2416;
+  --sand: #c9a227;
+  --ok: #3ddc73;
+  --ok-soft: #16301f;
+  --bad: #f2605b;
+  --bad-soft: #3a1a1a;
+  --warn: #fb923c;
+  --warn-soft: #3a2414;
+  --info: #7aa2ff;
+  --info-soft: #18223a;
+  --stage: #171512;
+  --stage-grid: #26231d;
+  --chart-bar: #b8921f;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px -16px rgba(0, 0, 0, 0.7);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-bg-alt: var(--bg-alt);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--text);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-sand: var(--sand);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --font-sans: var(--font-barlow), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-bebas), var(--font-barlow), ui-sans-serif, sans-serif;
+  --font-mono: var(--font-space-mono), ui-monospace, monospace;
+  --shadow-card: var(--shadow);
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--text);
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--accent-soft);
+}
+
+/* Shared primitives */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+.input {
+  width: 100%;
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  padding: 0.55rem 0.75rem;
+  font-size: 0.925rem;
+  color: var(--text);
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.label {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 0.35rem;
+}
+.kbd {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  padding: 0 0.3rem;
+  color: var(--muted);
+}
+
+/* Player range input */
+input[type="range"].scrub {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+}
+input[type="range"].scrub::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--accent);
+  margin-top: -5px;
+  border: 2px solid var(--surface);
+}
+input[type="range"].scrub::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 99px;
+  background: var(--line-strong);
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+.pulse-dot {
+  animation: pulse-dot 1.2s ease-in-out infinite;
+}
