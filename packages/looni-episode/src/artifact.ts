@@ -30,6 +30,8 @@ export interface VideoStats {
 export interface ArtifactManifest {
   version: number;
   createdAt: string;
+  /** "preview": recorded on the app's Preview screen, unencrypted (nothing was decrypted). */
+  source?: "device" | "preview";
   episodeName: string | null;
   environment: string | null;
   durationSec: number | null;
@@ -115,6 +117,7 @@ export function buildManifest(ep: DecryptedEpisode): ArtifactManifest {
   return {
     version: ARTIFACT_VERSION,
     createdAt: new Date().toISOString(),
+    source: ep.source ?? "device",
     episodeName: (ep.episode?.episodeName as string) ?? (ep.episode?.name as string) ?? null,
     environment: (ep.episode?.environment as string) ?? null,
     durationSec: (ep.episode?.durationSec as number) ?? null,

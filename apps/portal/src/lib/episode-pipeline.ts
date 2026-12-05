@@ -3,7 +3,7 @@ import "server-only";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 
-import { artifactFiles, decryptEpisode, parseDeviceKeys, type ArtifactFile, type DeviceKey, type RawEpisodeFiles } from "@looni/episode";
+import { artifactFiles, decryptEpisode, isPreviewRecording, parseDeviceKeys, previewEpisode, type ArtifactFile, type DeviceKey, type RawEpisodeFiles } from "@looni/episode";
 import { put } from "@vercel/blob";
 import { unzipSync } from "fflate";
 
@@ -19,6 +19,10 @@ import { prisma } from "@/lib/prisma";
 //
 // Triggered automatically when an upload completes (see the upload-url
 // route), and by POST /api/admin/episodes/process for backfills/retries.
+//
+// Preview recordings (made on the app's Preview screen, with the devices in
+// their unencrypted test mode) skip decryption and the keys entirely: their
+// plain frames go straight into the same artifacts.
 
 const MAX_ZIP_BYTES = 600 * 1024 * 1024;
 const STALE_PROCESSING_MS = 10 * 60 * 1000;
@@ -47,7 +51,7 @@ function readTree(dir: string): RawEpisodeFiles {
   return out;
 }
 
-const WANTED = /^(meta\.json|episode\.json|data\.jsonl|video-(left|right)\.rtp|glove(-(left|right))?-data\.bin)$/;
+const WANTED = /^(meta\.json|episode\.json|data\.jsonl|video-(left|right)\.rtp|glove(-(left|right))?-data\.bin|preview-(video|glove)-(left|right)\.bin)$/;
 
 async function loadRaw(collectionId: string, videoUrl: string): Promise<RawEpisodeFiles> {
   // Local development only: read captures from disk instead of Blob.
@@ -114,13 +118,14 @@ export async function processEpisode(collectionId: string, opts: { force?: boole
   });
 
   try {
-    const ring = keyRing();
-    const ep = decryptEpisode(await loadRaw(collectionId, collection.videoUrl), ring);
+    const raw = await loadRaw(collectionId, collection.videoUrl);
+    const preview = isPreviewRecording(raw);
+    const ep = preview ? previewEpisode(raw) : decryptEpisode(raw, keyRing());
     const frames = ep.video.left.frames.length + ep.video.right.frames.length;
     const gloveSamples = ep.gloves.left.samples.length + ep.gloves.right.samples.length;
     const anyKeyMatched = ep.glassesPair !== null || ep.glovesPair.left !== null || ep.glovesPair.right !== null;
     // Encrypted content present but no configured key opens it.
-    if (!anyKeyMatched && ep.warnings.some((w) => /no registered device key/i.test(w))) {
+    if (!preview && !anyKeyMatched && ep.warnings.some((w) => /no registered device key/i.test(w))) {
       await prisma.episodeArtifact.update({
         where: { collectionId },
         data: { status: "NO_KEY", error: ep.warnings.join(" "), processedAt: new Date() },

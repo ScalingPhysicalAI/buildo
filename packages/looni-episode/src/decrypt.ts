@@ -175,32 +175,44 @@ function decryptGloves(raw: Buffer, key: Buffer, sidHex: string): { samples: Glo
     iv.writeBigUInt64BE(BigInt(seq), 6);
     const d = createDecipheriv("aes-128-ctr", aesKey, iv);
     const plain = Buffer.concat([frame.subarray(0, GLOVE_CLEAR_LEN), d.update(frame.subarray(GLOVE_CLEAR_LEN, GLOVE_PLAIN_LEN)), d.final()]);
-
-    const physical: ([number, number, number, number] | null)[] = [];
-    for (let i = 0; i < IMU_SLOTS; i++) {
-      const o = GLOVE_CLEAR_LEN + i * IMU_SLOT_SIZE;
-      physical.push(
-        plain.readUInt8(o) === 1 ? [plain.readFloatLE(o + 1), plain.readFloatLE(o + 5), plain.readFloatLE(o + 9), plain.readFloatLE(o + 13)] : null
-      );
-    }
-    const fsr: (number[] | null)[] = [];
-    const buttons: number[] = [];
-    for (let i = 0; i < FSR_FINGERS; i++) {
-      const o = FSR_OFFSET + i * FSR_SIZE;
-      buttons.push(plain.readUInt8(o + 1));
-      fsr.push(plain.readUInt8(o) === 1 ? [0, 1, 2, 3, 4, 5].map((c) => plain.readInt16LE(o + 2 + c * 2)) : null);
-    }
     good++;
-    samples.push({
-      bootId: plain.readUInt32LE(0),
-      seq,
-      tMs: Number(plain.readBigUInt64LE(8)),
-      imu: IMU_PHYSICAL_FOR_LOGICAL.map((p) => physical[p]),
-      fsr,
-      buttons,
-    });
+    samples.push(parsePlainGloveFrame(plain));
   }
   return { samples, good, bad };
+}
+
+/** Size of a plain (decrypted, or test-mode) glove frame. */
+export const PLAIN_GLOVE_FRAME_BYTES = GLOVE_PLAIN_LEN;
+
+/**
+ * One plain 302-byte glove frame (the WireHandPacket layout) -> a sample.
+ * Used for decrypted frames and for test-mode (preview) frames, which the
+ * glove sends unencrypted in exactly this layout.
+ */
+export function parsePlainGloveFrame(plain: Buffer): GloveSample {
+  const seq = plain.readUInt32LE(4);
+  const physical: ([number, number, number, number] | null)[] = [];
+  for (let i = 0; i < IMU_SLOTS; i++) {
+    const o = GLOVE_CLEAR_LEN + i * IMU_SLOT_SIZE;
+    physical.push(
+      plain.readUInt8(o) === 1 ? [plain.readFloatLE(o + 1), plain.readFloatLE(o + 5), plain.readFloatLE(o + 9), plain.readFloatLE(o + 13)] : null
+    );
+  }
+  const fsr: (number[] | null)[] = [];
+  const buttons: number[] = [];
+  for (let i = 0; i < FSR_FINGERS; i++) {
+    const o = FSR_OFFSET + i * FSR_SIZE;
+    buttons.push(plain.readUInt8(o + 1));
+    fsr.push(plain.readUInt8(o) === 1 ? [0, 1, 2, 3, 4, 5].map((c) => plain.readInt16LE(o + 2 + c * 2)) : null);
+  }
+  return {
+    bootId: plain.readUInt32LE(0),
+    seq,
+    tMs: Number(plain.readBigUInt64LE(8)),
+    imu: IMU_PHYSICAL_FOR_LOGICAL.map((p) => physical[p]),
+    fsr,
+    buttons,
+  };
 }
 
 // ---------------------------------------------------------------- video
@@ -317,7 +329,7 @@ export interface GloveCalibration {
   fsrBaseline: number[][];
 }
 
-function parseCalibration(v: unknown): GloveCalibration | null {
+export function parseCalibration(v: unknown): GloveCalibration | null {
   const c = v as Partial<GloveCalibration> | null | undefined;
   if (!c || typeof c.boot !== "number" || !Array.isArray(c.rest) || !Array.isArray(c.yaw) || !Array.isArray(c.fsrBaseline)) return null;
   if (c.rest.length !== 12 || c.yaw.length !== 12) return null;
@@ -333,6 +345,8 @@ export interface DecryptedEpisode {
   video: Record<"left" | "right", { frames: VideoFrame[]; stats: VideoStats }>;
   gloves: Record<"left" | "right", { samples: GloveSample[]; good: number; bad: number; sid: string | null; present: boolean; calibration: GloveCalibration | null }>;
   warnings: string[];
+  /** "preview": recorded from the app's unencrypted test mode, nothing was decrypted. */
+  source?: "device" | "preview";
 }
 
 const SIDES = ["left", "right"] as const;
