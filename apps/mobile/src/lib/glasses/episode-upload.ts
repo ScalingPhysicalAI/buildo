@@ -12,7 +12,7 @@
 // confirmed directly from a real bundling failure, not a guess. The actual
 // wire protocol underneath (a JSON token request, then an authenticated
 // PUT) is simple enough to replicate with plain fetch.
-import type { File } from "expo-file-system";
+import { type File, UploadType } from "expo-file-system";
 
 import { getToken } from "../api";
 import { EPISODE_UPLOAD_URL } from "../skills-api";
@@ -67,30 +67,38 @@ export async function uploadEpisodeZip(
   }
   const { clientToken } = (await tokenRes.json()) as { clientToken: string };
 
-  // Same "fetch the local file into a real Blob first" pattern already
-  // proven in api.ts's uploadKycId() -- RN's New Architecture networking
-  // rejects the old FormData.append({uri,...}) shortcut.
-  const fileResponse = await fetch(zipFile.uri);
-  const blob = await fileResponse.blob();
-
   // Phase 2: PUT straight to Vercel's blob API with that token -- this
   // request never touches our server at all. Vercel's own infrastructure
-  // calls our route's completion webhook once this lands, independent of
-  // how the PUT itself was made.
-  const putRes = await fetch(`${BLOB_API_URL}/?pathname=${encodeURIComponent(pathname)}`, {
-    method: "PUT",
+  // calls our route's completion webhook once this lands.
+  //
+  // The file is sent by expo-file-system's native uploader, which streams it
+  // from disk. Do NOT go back to fetch(file.uri).blob(): that copies the
+  // whole zip into the Java heap (via base64), and a ~60 MB recording ran
+  // the app out of memory (OutOfMemoryError, crash).
+  if (typeof zipFile.upload !== "function") {
+    throw new Error("This app build is too old to upload large files; install the latest build.");
+  }
+  const putRes = await zipFile.upload(`${BLOB_API_URL}/?pathname=${encodeURIComponent(pathname)}`, {
+    httpMethod: "PUT",
+    uploadType: UploadType.BINARY_CONTENT,
     headers: {
       authorization: `Bearer ${clientToken}`,
       "x-vercel-blob-store-id": storeIdFromClientToken(clientToken),
       "x-api-version": "13",
       "x-vercel-blob-access": "private",
       "x-content-type": "application/zip",
+      "content-type": "application/zip",
     },
-    body: blob,
   });
-  if (!putRes.ok) {
-    throw new Error(`Upload failed (${putRes.status})`);
+  if (putRes.status < 200 || putRes.status >= 300) {
+    let reason = "";
+    try {
+      reason = (JSON.parse(putRes.body) as { error?: { message?: string } }).error?.message ?? "";
+    } catch {
+      reason = putRes.body.slice(0, 200);
+    }
+    throw new Error(`Upload failed (${putRes.status})${reason ? `: ${reason}` : ""}`);
   }
-  const result = (await putRes.json()) as { url: string };
+  const result = JSON.parse(putRes.body) as { url: string };
   return result.url;
 }
