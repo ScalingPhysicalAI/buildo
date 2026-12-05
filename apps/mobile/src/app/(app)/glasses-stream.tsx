@@ -7,10 +7,10 @@
 // the duration instead of the normal encrypted 318). Both revert to normal
 // mode automatically when the test ends (the unsolicited test_done push),
 // or immediately on Cancel/leaving this screen.
-import { router } from "expo-router";
-import { ChevronDown, ChevronLeft, ChevronUp } from "lucide-react-native";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { ChevronDown, ChevronLeft, ChevronUp, Circle, Square, Trash2, Upload } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "../../components/Button";
@@ -18,7 +18,14 @@ import { Card } from "../../components/Card";
 import { LogActions, Row, Section } from "../../components/DebugPanels";
 import { GlassesVideoPanel } from "../../components/GlassesVideoPanel";
 import { GloveHandView } from "../../components/GloveHandView";
+import { Alert } from "../../lib/alert";
 import { useDevices } from "../../lib/device-context";
+import { formatDuration } from "../../lib/format";
+import { deleteSavedRecording, listSavedRecordings, type SavedRecording } from "../../lib/glasses/episode-storage";
+import { PreviewRecorder } from "../../lib/glasses/preview-recorder";
+import { uploadSavedRecording } from "../../lib/glasses/recording-upload";
+import type { RtpJpegFrame } from "../../lib/glasses/rtsp-client";
+import { useSkills } from "../../lib/skills-context";
 import { TestUnsupportedError } from "../../lib/glasses/glasses-session";
 import type { GloveSession, GloveSessionState } from "../../lib/gloves/glove-session";
 import type { WireHandPacket } from "../../lib/gloves/protocol";
@@ -121,6 +128,8 @@ export default function TestConnectionScreen() {
   const session = devices.glassesSession;
   const leftGlove = devices.leftGloveSession;
   const rightGlove = devices.rightGloveSession;
+  const { catalog, recordUpload, refreshCatalog } = useSkills();
+  const params = useLocalSearchParams<{ skill?: string }>();
 
   const [glassesState, setGlassesState] = useState(() => session.state);
   const [leftRtsp, setLeftRtsp] = useState<string | null>(null);
@@ -148,6 +157,112 @@ export default function TestConnectionScreen() {
   const left = useGloveTestState(leftGlove, "left glove", pushLog);
   const right = useGloveTestState(rightGlove, "right glove", pushLog);
   const glassesElapsed = useElapsedWhileTesting(glassesState === "testing");
+
+  // ---- Recording what the preview shows (plain test-mode data) for upload.
+  const [skillSlug, setSkillSlug] = useState<string | null>(params.skill ?? null);
+  const [pickingSkill, setPickingSkill] = useState(false);
+  const skill = catalog.find((c) => c.slug === skillSlug) ?? null;
+  const recorderRef = useRef<PreviewRecorder | null>(null);
+  const [recording, setRecording] = useState(false);
+  const [recStats, setRecStats] = useState({ elapsedSec: 0, frames: 0, gloveFrames: 0 });
+  const [saved, setSaved] = useState<SavedRecording[]>([]);
+  const [uploading, setUploading] = useState<string | null>(null);
+
+  const reloadSaved = useCallback(() => {
+    try {
+      setSaved(listSavedRecordings().filter((r) => r.episodeName.startsWith("preview_")));
+    } catch (err) {
+      console.warn("[preview] couldn't list saved recordings:", err);
+    }
+  }, []);
+  useFocusEffect(reloadSaved);
+
+  // Stable identities: GlassesVideoPanel reconnects when onFrame changes.
+  const onLeftFrame = useCallback((f: RtpJpegFrame) => recorderRef.current?.addVideoFrame("left", f.jpeg, f.rtpTimestamp), []);
+  const onRightFrame = useCallback((f: RtpJpegFrame) => recorderRef.current?.addVideoFrame("right", f.jpeg, f.rtpTimestamp), []);
+  useEffect(() => {
+    const offL = leftGlove.link.on("testFrame", (f) => recorderRef.current?.addGloveFrame("left", f));
+    const offR = rightGlove.link.on("testFrame", (f) => recorderRef.current?.addGloveFrame("right", f));
+    return () => {
+      offL();
+      offR();
+    };
+  }, [leftGlove, rightGlove]);
+
+  useEffect(() => {
+    if (!recording) return;
+    const t = setInterval(() => {
+      const s = recorderRef.current?.stats;
+      if (s) setRecStats({ elapsedSec: s.elapsedSec, frames: s.frames.left + s.frames.right, gloveFrames: s.gloveFrames.left + s.gloveFrames.right });
+    }, 500);
+    return () => clearInterval(t);
+  }, [recording]);
+
+  const stopRecording = useCallback(
+    (reason?: string) => {
+      const rec = recorderRef.current;
+      if (!rec) return;
+      recorderRef.current = null;
+      setRecording(false);
+      const summary = rec.finish();
+      reloadSaved();
+      const nothing = !summary.frames.left && !summary.frames.right && !summary.gloveFrames.left && !summary.gloveFrames.right;
+      if (nothing) {
+        rec.discard();
+        reloadSaved();
+        Alert.alert("Nothing was recorded", "No video or glove data arrived while recording. Check the live feed is showing, then try again.");
+      } else if (reason) {
+        Alert.alert("Recording saved", `${reason} ${formatDuration(summary.durationSec)} saved -- upload it below.`);
+      }
+    },
+    [reloadSaved]
+  );
+
+  // Leaving the screen saves whatever was recorded (it can be uploaded later).
+  useEffect(
+    () => () => {
+      recorderRef.current?.finish();
+    },
+    []
+  );
+
+  function onRecord() {
+    if (!skill) {
+      setPickingSkill(true);
+      return;
+    }
+    recorderRef.current = new PreviewRecorder({ skillSlug: skill.slug, skillName: skill.name, environment: skill.category.toLowerCase() });
+    setRecStats({ elapsedSec: 0, frames: 0, gloveFrames: 0 });
+    setRecording(true);
+  }
+
+  async function onUpload(rec: SavedRecording) {
+    setUploading(rec.episodeName);
+    try {
+      await uploadSavedRecording(rec, recordUpload);
+      await refreshCatalog().catch(() => undefined);
+      Alert.alert("Uploaded", `${rec.skillName} (${formatDuration(rec.durationSec)}) is on its way to the dashboard.`);
+    } catch (err) {
+      Alert.alert("Upload failed", `${err instanceof Error ? err.message : String(err)}\n\nThe recording is still saved on your phone. Try again.`);
+    } finally {
+      reloadSaved();
+      setUploading(null);
+    }
+  }
+
+  function onDelete(rec: SavedRecording) {
+    Alert.alert("Delete this recording?", `${formatDuration(rec.durationSec)} of ${rec.skillName}. It hasn't been uploaded, so it will be gone for good.`, [
+      { text: "Keep it", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: () => {
+          deleteSavedRecording(rec);
+          reloadSaved();
+        },
+      },
+    ]);
+  }
 
   useEffect(() => {
     const unsubState = session.on("state", ({ state }) => {
@@ -211,6 +326,11 @@ export default function TestConnectionScreen() {
   const isStarting = glassesState === "starting_wifi" || left.state === "starting_wifi" || right.state === "starting_wifi";
   const isBusyElsewhere = glassesState === "recording" || left.state === "streaming" || right.state === "streaming";
 
+  // The test session ending (time limit, Cancel, a device dropping) ends the recording too.
+  useEffect(() => {
+    if (recording && !isTesting) stopRecording("The test session ended, so recording stopped.");
+  }, [recording, isTesting, stopRecording]);
+
   // Glasses and both gloves each start their own Wi-Fi join independently
   // and AT THE SAME TIME, not one after the other. Sequencing them (await
   // glasses fully, only then start a glove) used to leave the later
@@ -272,6 +392,7 @@ export default function TestConnectionScreen() {
   }
 
   async function onCancel() {
+    if (recording) stopRecording();
     setBusy(true);
     await Promise.allSettled([session.stopTest(), leftGlove.stopTest(), rightGlove.stopTest()]);
     setBusy(false);
@@ -283,7 +404,7 @@ export default function TestConnectionScreen() {
         <ChevronLeft size={22} color={colors.textPrimary} />
       </Pressable>
       <Text style={styles.title}>Preview</Text>
-      <Text style={styles.subtitle}>Live feed only -- nothing here is saved.</Text>
+      <Text style={styles.subtitle}>Live feed from the test mode. Pick a skill and press Record to save it and upload it to the dashboard.</Text>
 
       <Section title="Status">
         <Row label="Glasses" value={formatTestRow(glassesState, glassesElapsed)} />
@@ -320,11 +441,96 @@ export default function TestConnectionScreen() {
       </View>
       {!anyReady ? <Text style={styles.sectionHint}>Connect over Bluetooth from the Pair screen first.</Text> : null}
 
+      <Section title="Record for upload">
+        <Pressable onPress={() => !recording && setPickingSkill(true)} style={styles.skillPicker} disabled={recording}>
+          <Text style={styles.skillPickerLabel}>Skill</Text>
+          <Text style={[styles.skillPickerValue, !skill && styles.skillPickerEmpty]} numberOfLines={1}>
+            {skill ? `${skill.name} · ${skill.category}` : "Choose a skill…"}
+          </Text>
+          <ChevronDown size={16} color={colors.textMuted} />
+        </Pressable>
+        {recording ? (
+          <>
+            <View style={styles.recRow}>
+              <Circle size={12} color={colors.recording} fill={colors.recording} />
+              <Text style={styles.recText}>
+                Recording {formatDuration(recStats.elapsedSec)} · {recStats.frames} frames · {recStats.gloveFrames} glove packets
+              </Text>
+            </View>
+            <Button label="Stop & save" icon={<Square size={16} color={colors.white} />} onPress={() => stopRecording()} style={styles.recBtn} />
+          </>
+        ) : (
+          <Button
+            label="Record"
+            icon={<Circle size={16} color={colors.white} />}
+            onPress={onRecord}
+            disabled={!isTesting || !!uploading}
+            style={styles.recBtn}
+          />
+        )}
+        {!isTesting && !recording ? <Text style={styles.sectionHint}>Start the test first; Record saves what the live feed shows.</Text> : null}
+      </Section>
+
+      {saved.length > 0 && (
+        <Section title="Saved preview recordings">
+          {saved.map((rec) => (
+            <View key={rec.episodeName} style={styles.savedCard}>
+              <Text style={styles.savedTitle}>
+                {rec.skillName} · {formatDuration(rec.durationSec)}
+              </Text>
+              <Text style={styles.sectionHint}>{rec.recordedAt ? new Date(rec.recordedAt).toLocaleString() : ""} · not uploaded yet</Text>
+              <View style={styles.commandRow}>
+                <Button
+                  label="Delete"
+                  variant="secondary"
+                  icon={<Trash2 size={16} color={colors.textPrimary} />}
+                  onPress={() => onDelete(rec)}
+                  disabled={!!uploading}
+                  style={styles.commandBtn}
+                />
+                <Button
+                  label="Upload"
+                  icon={<Upload size={16} color={colors.white} />}
+                  onPress={() => onUpload(rec)}
+                  loading={uploading === rec.episodeName}
+                  disabled={!!uploading}
+                  style={styles.commandBtn}
+                />
+              </View>
+            </View>
+          ))}
+        </Section>
+      )}
+
+      <Modal visible={pickingSkill} transparent animationType="fade" onRequestClose={() => setPickingSkill(false)}>
+        <Pressable style={styles.modalBackdrop} onPress={() => setPickingSkill(false)}>
+          <Pressable style={[styles.modalSheet, { paddingBottom: insets.bottom + spacing.md }]} onPress={() => undefined}>
+            <Text style={styles.sectionTitle}>Which skill is this recording for?</Text>
+            <ScrollView style={{ maxHeight: 420, marginTop: spacing.sm }}>
+              {catalog.map((c) => (
+                <Pressable
+                  key={c.slug}
+                  onPress={() => {
+                    setSkillSlug(c.slug);
+                    setPickingSkill(false);
+                  }}
+                  style={[styles.skillOption, c.slug === skillSlug && styles.skillOptionActive]}
+                >
+                  <Text style={styles.skillOptionName}>{c.name}</Text>
+                  <Text style={styles.skillOptionCat}>{c.category}</Text>
+                </Pressable>
+              ))}
+              {!catalog.length ? <Text style={styles.sectionHint}>No skills loaded. Check you&apos;re signed in and online.</Text> : null}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
       {leftRtsp || rightRtsp ? (
         <Section title="Live video">
           <View style={styles.videoBox}>
-            <GlassesVideoPanel label="Left (master)" url={leftRtsp} localPort={15000} localAddress={gatewayIp} onLog={pushLog} />
-            <GlassesVideoPanel label="Right (slave)" url={rightRtsp} localPort={15010} localAddress={gatewayIp} onLog={pushLog} />
+            <GlassesVideoPanel label="Left (master)" url={leftRtsp} localPort={15000} localAddress={gatewayIp} onLog={pushLog} onFrame={onLeftFrame} />
+            <GlassesVideoPanel label="Right (slave)" url={rightRtsp} localPort={15010} localAddress={gatewayIp} onLog={pushLog} onFrame={onRightFrame} />
           </View>
         </Section>
       ) : null}
@@ -421,6 +627,87 @@ const makeStyles = (colors: Colors) =>
     flexDirection: "row",
     gap: spacing.sm,
     marginTop: spacing.md,
+  },
+  skillPicker: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    backgroundColor: colors.surface,
+  },
+  skillPickerLabel: {
+    fontFamily: fonts.technical,
+    fontSize: 11,
+    color: colors.textMuted,
+    textTransform: "uppercase",
+  },
+  skillPickerValue: {
+    flex: 1,
+    fontFamily: fonts.bodyMedium,
+    fontSize: 14,
+    color: colors.textPrimary,
+  },
+  skillPickerEmpty: {
+    color: colors.textMuted,
+  },
+  recRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    marginTop: spacing.md,
+  },
+  recText: {
+    fontFamily: fonts.technical,
+    fontSize: 12,
+    color: colors.textPrimary,
+  },
+  recBtn: {
+    marginTop: spacing.md,
+  },
+  savedCard: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.md,
+    padding: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  savedTitle: {
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 14,
+    color: colors.textPrimary,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.45)",
+    justifyContent: "flex-end",
+  },
+  modalSheet: {
+    backgroundColor: colors.background,
+    borderTopLeftRadius: radii.lg,
+    borderTopRightRadius: radii.lg,
+    padding: spacing.lg,
+  },
+  skillOption: {
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    borderRadius: radii.md,
+  },
+  skillOptionActive: {
+    backgroundColor: colors.sandSurface,
+  },
+  skillOptionName: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: 14,
+    color: colors.textPrimary,
+  },
+  skillOptionCat: {
+    fontFamily: fonts.technical,
+    fontSize: 11,
+    color: colors.textMuted,
   },
   commandBtn: {
     flex: 1,

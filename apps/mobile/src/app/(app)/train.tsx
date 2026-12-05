@@ -1,11 +1,12 @@
 import { router, useFocusEffect } from "expo-router";
-import { Briefcase, ChevronRight, Hospital, House, Layers, Store, Warehouse } from "lucide-react-native";
+import { Briefcase, ChevronRight, Hospital, House, Layers, Store, Upload, Warehouse } from "lucide-react-native";
 import { useCallback, useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Card } from "../../components/Card";
 import { useAuth } from "../../lib/auth-context";
+import { listSavedRecordings, type SavedRecording } from "../../lib/glasses/episode-storage";
 import { useSkills } from "../../lib/skills-context";
 import { useTheme } from "../../lib/theme-context";
 import type { UseCase } from "../../lib/use-cases";
@@ -76,13 +77,23 @@ export default function TrainScreen() {
   const { catalog, useCases, refreshCatalog } = useSkills();
   const firstName = user?.name?.split(" ")[0] ?? "there";
   const [greeting, setGreeting] = useState(pickGreeting);
+  // Recordings still on the phone, i.e. not uploaded yet.
+  const [waiting, setWaiting] = useState<SavedRecording[]>([]);
 
   useFocusEffect(
     useCallback(() => {
       setGreeting(pickGreeting());
       refreshCatalog().catch(() => {});
+      try {
+        setWaiting(listSavedRecordings());
+      } catch (err) {
+        console.warn("[train] couldn't list saved recordings:", err);
+      }
     }, [refreshCatalog])
   );
+
+  // Only real catalog skills (the debug screen's test recordings use made-up names).
+  const pending = waiting.filter((w) => catalog.some((c) => c.slug === w.skillSlug));
 
   return (
     <ScrollView
@@ -91,6 +102,21 @@ export default function TrainScreen() {
     >
       <Text style={styles.greeting}>Hi, {firstName}</Text>
       <Text style={styles.greetingSub}>{greeting}</Text>
+
+      {pending.length > 0 && (
+        <Pressable onPress={() => router.push(`/skill/${pending[0].skillSlug}`)} style={styles.waitingBanner}>
+          <Upload size={18} color={colors.sandDark} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.waitingTitle}>
+              {pending.length === 1 ? "1 recording isn't uploaded yet" : `${pending.length} recordings aren't uploaded yet`}
+            </Text>
+            <Text style={styles.waitingSub}>
+              {[...new Set(pending.map((w) => w.skillName))].join(", ")} · tap to upload
+            </Text>
+          </View>
+          <ChevronRight size={18} color={colors.textMuted} />
+        </Pressable>
+      )}
 
       {useCases.map((useCase) => (
         <UseCaseCard key={useCase.key} useCase={useCase} catalog={catalog} />
@@ -110,6 +136,26 @@ const makeStyles = (colors: Colors) =>
       fontFamily: fonts.display,
       fontSize: 28,
       color: colors.textPrimary,
+    },
+    waitingBanner: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+      backgroundColor: colors.sandSurface,
+      borderRadius: radii.lg,
+      padding: spacing.md,
+      marginBottom: spacing.sm,
+    },
+    waitingTitle: {
+      fontFamily: fonts.bodySemiBold,
+      fontSize: 14,
+      color: colors.textPrimary,
+    },
+    waitingSub: {
+      fontFamily: fonts.body,
+      fontSize: 12,
+      color: colors.textMuted,
+      marginTop: 2,
     },
     greetingSub: {
       fontFamily: fonts.body,

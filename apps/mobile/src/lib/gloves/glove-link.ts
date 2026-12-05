@@ -86,6 +86,9 @@ interface GloveLinkEvents {
   // the normal encrypted 318 (see DATA_ENCRYPTION.md / testActive below).
   // Never saved or forwarded anywhere, purely for a live preview.
   testPacket: WireHandPacket;
+  // The same test frame's raw 302 plain bytes (wire order, a private copy):
+  // what the Preview screen's recorder saves for upload.
+  testFrame: Uint8Array;
   episodeEvent: EpisodeMessage;
   connectionStateChange: { connected: boolean };
   bleDisconnected: Record<string, never>;
@@ -674,6 +677,7 @@ export class GloveLink extends TinyEmitter<GloveLinkEvents> {
     if (packet.seq <= this.highestDataSeq) return;
     this.highestDataSeq = packet.seq;
     this.emit("testPacket", packet);
+    this.emit("testFrame", Uint8Array.from(frame));
   }
 
   // Deliberately does NOT call `this.ble.destroy()`. NordicUartLink.destroy()

@@ -19,7 +19,7 @@
 import { Buffer } from "buffer";
 
 import { Directory, File, FileMode, Paths, type FileHandle } from "expo-file-system";
-import { zipSync, type Zippable } from "fflate";
+import { Zip, ZipPassThrough } from "fflate";
 
 import { getSavedGloveCalibration, onGloveCalibrationChange, type StoredGloveCalibration } from "../gloves/glove-calibration-store";
 import type { GloveSide } from "../gloves/protocol";
@@ -37,6 +37,9 @@ import type { GloveSide } from "../gloves/protocol";
 // without changing which bytes get written or when -- it's the same data,
 // just handed to the native layer in fewer, bigger pieces.
 const GLOVE_FLUSH_BATCH_SIZE = 16;
+
+// How much of a file buildZip() reads at once.
+const ZIP_CHUNK_BYTES = 1024 * 1024;
 
 export interface EpisodeMeta {
   episodeName: string;
@@ -62,7 +65,7 @@ interface VideoSessionBoundary {
   enc: string | null;
 }
 
-const EPISODES_ROOT = "episodes";
+export const EPISODES_ROOT = "episodes";
 
 function bigEndianUint32(n: number): Uint8Array {
   const buf = new Uint8Array(4);
@@ -286,27 +289,9 @@ export class EpisodeRecorder {
     return summary;
   }
 
-  // Zips the whole episode directory in memory -- fine at the sizes a real
-  // episode runs; no native zip module needed, which is what keeps this
-  // shippable without a rebuild.
+  /** Zips this episode; see zipEpisodeDirectory. */
   buildZip(): { file: File; sizeBytes: number } {
-    const data: Zippable = {};
-    const walk = (dir: Directory) => {
-      for (const entry of dir.list()) {
-        const relativePath = Paths.relative(this.directory, entry);
-        if (entry instanceof Directory) {
-          walk(entry);
-        } else {
-          data[relativePath] = entry.bytesSync();
-        }
-      }
-    };
-    walk(this.directory);
-
-    const zipped = zipSync(data, { level: 6 });
-    const zipFile = new File(Paths.cache, `${this.meta.episodeName}.zip`);
-    zipFile.write(zipped);
-    return { file: zipFile, sizeBytes: zipped.length };
+    return zipEpisodeDirectory(this.directory, this.meta.episodeName);
   }
 
   delete() {
@@ -326,4 +311,130 @@ function utf8Bytes(s: string): Uint8Array {
 
 export function deleteLocalFile(file: File) {
   if (file.exists) file.delete();
+}
+
+/**
+ * Writes an episode folder to one zip in the cache, streaming: each file is
+ * read and written in ZIP_CHUNK_BYTES pieces, so memory use stays flat
+ * however long the recording is. (The old version read every file into
+ * memory at once and compressed it, which failed on multi-minute
+ * recordings.) Entries are stored uncompressed: the video and glove files
+ * are encrypted, so compressing them gains nothing and only costs time.
+ */
+export function zipEpisodeDirectory(directory: Directory, episodeName: string): { file: File; sizeBytes: number } {
+  const zipFile = new File(Paths.cache, `${episodeName}.zip`);
+  zipFile.create({ overwrite: true });
+  const out = zipFile.open(FileMode.Truncate);
+  let sizeBytes = 0;
+  let failure: Error | null = null;
+  try {
+    // fflate calls ondata synchronously from push()/end() here, so every
+    // chunk is on disk before the next one is read.
+    const zip = new Zip((err, chunk) => {
+      if (err) {
+        failure = err;
+        return;
+      }
+      out.writeBytes(chunk);
+      sizeBytes += chunk.length;
+    });
+    const walk = (dir: Directory) => {
+      for (const entry of dir.list()) {
+        if (entry instanceof Directory) {
+          walk(entry);
+          continue;
+        }
+        // Our own upload bookkeeping, not part of the recording.
+        if (entry.name === UPLOAD_STATE_FILE) continue;
+        const stream = new ZipPassThrough(Paths.relative(directory, entry));
+        zip.add(stream);
+        const handle = entry.open(FileMode.ReadOnly);
+        try {
+          const total = handle.size ?? 0;
+          let read = 0;
+          while (read < total) {
+            const piece = handle.readBytes(Math.min(ZIP_CHUNK_BYTES, total - read));
+            if (!piece.length) break;
+            read += piece.length;
+            stream.push(piece, false);
+          }
+        } finally {
+          handle.close();
+        }
+        stream.push(new Uint8Array(0), true);
+      }
+    };
+    walk(directory);
+    zip.end();
+  } finally {
+    out.close();
+  }
+  if (failure) throw failure;
+  return { file: zipFile, sizeBytes };
+}
+
+// ---------------------------------------------------------------------------
+// Recordings saved on the phone that haven't been uploaded yet. A recording
+// folder is deleted only after its upload succeeds, so every finished
+// folder still on disk is one that still needs uploading -- even after the
+// user left the screen or restarted the app.
+// ---------------------------------------------------------------------------
+
+const UPLOAD_STATE_FILE = "upload.json";
+
+export interface SavedRecording {
+  episodeName: string;
+  skillSlug: string;
+  skillName: string;
+  environment: string;
+  durationSec: number;
+  recordedAt: string;
+  /** The server record created by an earlier upload attempt, reused on retry. */
+  collectionId: string | null;
+  directory: Directory;
+}
+
+function readJson(file: File): Record<string, unknown> | null {
+  try {
+    return file.exists ? (JSON.parse(file.textSync()) as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Finished recordings still on the phone, newest first; optionally for one skill. */
+export function listSavedRecordings(skillSlug?: string): SavedRecording[] {
+  const root = new Directory(Paths.document, EPISODES_ROOT);
+  if (!root.exists) return [];
+  const out: SavedRecording[] = [];
+  for (const entry of root.list()) {
+    if (!(entry instanceof Directory)) continue;
+    // episode.json is written when a recording finishes; a folder without it
+    // is one still being recorded (or cut off mid-recording).
+    const ep = readJson(new File(entry, "episode.json"));
+    if (!ep || typeof ep.skillSlug !== "string") continue;
+    if (skillSlug && ep.skillSlug !== skillSlug) continue;
+    const state = readJson(new File(entry, UPLOAD_STATE_FILE));
+    out.push({
+      episodeName: String(ep.episodeName ?? ep.name ?? entry.name),
+      skillSlug: ep.skillSlug,
+      skillName: String(ep.skillName ?? ep.skillSlug),
+      environment: String(ep.environment ?? "general"),
+      durationSec: Number(ep.durationSec ?? 0),
+      recordedAt: String(ep.stoppedAt ?? ep.startedAt ?? ""),
+      collectionId: typeof state?.collectionId === "string" ? state.collectionId : null,
+      directory: entry,
+    });
+  }
+  return out.sort((a, b) => b.recordedAt.localeCompare(a.recordedAt));
+}
+
+/** Remembers the server record for a recording, so a retry reuses it. */
+export function rememberUploadRecord(rec: SavedRecording, collectionId: string) {
+  new File(rec.directory, UPLOAD_STATE_FILE).write(JSON.stringify({ collectionId }));
+}
+
+/** Deletes a saved recording from the phone (after upload, or when the user discards it). */
+export function deleteSavedRecording(rec: SavedRecording) {
+  if (rec.directory.exists) rec.directory.delete();
 }

@@ -1,6 +1,6 @@
 // Recording happens via the capture glasses + haptic gloves (BLE pairing,
 // video + IMU streamed to this phone over wifi), not the phone's own camera.
-import { Redirect, router, useLocalSearchParams } from "expo-router";
+import { Redirect, router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Check, Glasses, Hand, Square, Trash2, Upload, X } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -20,8 +20,8 @@ import { GlassesVideoPanel } from "../../components/GlassesVideoPanel";
 import { Alert } from "../../lib/alert";
 import { useDevices } from "../../lib/device-context";
 import { formatDuration } from "../../lib/format";
-import { deleteLocalFile, EpisodeRecorder } from "../../lib/glasses/episode-storage";
-import { uploadEpisodeZip } from "../../lib/glasses/episode-upload";
+import { deleteSavedRecording, EpisodeRecorder, listSavedRecordings, type SavedRecording } from "../../lib/glasses/episode-storage";
+import { uploadSavedRecording } from "../../lib/glasses/recording-upload";
 import type { SessionState } from "../../lib/glasses/glasses-session";
 import type { HelloMessage, PeerMessage } from "../../lib/glasses/protocol";
 import type { RawRtpPacket } from "../../lib/glasses/rtsp-client";
@@ -70,7 +70,7 @@ const MIN_RECORDING_SECONDS = 10;
 
 export default function SkillDetailScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
-  const { catalog, recordUpload } = useSkills();
+  const { catalog, recordUpload, refreshCatalog } = useSkills();
   const devices = useDevices();
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
@@ -79,10 +79,24 @@ export default function SkillDetailScreen() {
 
   const [phase, setPhase] = useState<Phase>("instructions");
   const [elapsed, setElapsed] = useState(0);
-  const [busy, setBusy] = useState(false);
   const [ring] = useState(() => new Animated.Value(1));
   const episodeRef = useRef<string | null>(null);
   const recorderRef = useRef<EpisodeRecorder | null>(null);
+  // Finished recordings of this skill still on the phone, i.e. not uploaded
+  // yet (a recording is deleted from the phone only once its upload lands).
+  // Read from disk, so they survive leaving this screen or restarting the app.
+  const [saved, setSaved] = useState<SavedRecording[]>([]);
+  const [uploading, setUploading] = useState<string | null>(null);
+  // The recording just made on this screen (shown in the review card).
+  const [currentEpisode, setCurrentEpisode] = useState<string | null>(null);
+  const reloadSaved = useCallback(() => {
+    try {
+      setSaved(listSavedRecordings(slug));
+    } catch (err) {
+      console.warn("[skill] couldn't list saved recordings:", err);
+    }
+  }, [slug]);
+  useFocusEffect(reloadSaved);
 
   const [sessionState, setSessionState] = useState<SessionState>(devices.glassesSession.state);
   const [hello, setHello] = useState<HelloMessage | null>(null);
@@ -197,6 +211,7 @@ export default function SkillDetailScreen() {
   if (!entry) return <Redirect href="/(app)/train" />;
 
   const displayStatus = getDisplayStatus(entry.collection);
+  const current = saved.find((r) => r.episodeName === currentEpisode) ?? null;
   const minRecordingSeconds = MIN_RECORDING_SECONDS;
   const canStop = elapsed >= minRecordingSeconds;
 
@@ -211,6 +226,7 @@ export default function SkillDetailScreen() {
     }
     const episodeName = `ep_${entry!.slug}_${Date.now()}`;
     episodeRef.current = episodeName;
+    setCurrentEpisode(episodeName);
     recorderRef.current = new EpisodeRecorder({
       episodeName,
       environment: entry!.category.toLowerCase(),
@@ -257,40 +273,38 @@ export default function SkillDetailScreen() {
       }
     }
     recorderRef.current?.finish();
+    recorderRef.current = null;
+    reloadSaved();
     setPhase("review");
   }
 
-  function handleDiscard() {
-    recorderRef.current?.delete();
-    recorderRef.current = null;
-    setPhase("instructions");
+  function handleDelete(rec: SavedRecording) {
+    Alert.alert("Delete this recording?", `${formatDuration(rec.durationSec)} of ${rec.skillName}. It hasn't been uploaded, so it will be gone for good.`, [
+      { text: "Keep it", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: () => {
+          deleteSavedRecording(rec);
+          reloadSaved();
+          if (rec.episodeName === episodeRef.current) setPhase("instructions");
+        },
+      },
+    ]);
   }
 
-  async function handleUpload() {
-    const recorder = recorderRef.current;
-    if (!recorder) {
-      Alert.alert("Nothing to upload", "This recording's local data is gone -- record again.");
-      return;
-    }
-    setBusy(true);
+  async function handleUpload(rec: SavedRecording) {
+    setUploading(rec.episodeName);
     try {
-      const { file: zipFile, sizeBytes } = recorder.buildZip();
-      // Row created first so the upload has an id to attach to --
-      // videoUrl stays null on it until the blob upload actually lands
-      // (see onUploadCompleted in the upload-url route).
-      const collection = await recordUpload(entry!.slug, `${episodeRef.current}.zip`, elapsed, sizeBytes);
-      await uploadEpisodeZip(zipFile, collection.id, entry!.category, entry!.slug);
-      deleteLocalFile(zipFile);
-      recorder.delete();
-      recorderRef.current = null;
-      setPhase("instructions");
+      await uploadSavedRecording(rec, recordUpload);
+      if (rec.episodeName === episodeRef.current) setPhase("instructions");
+      await refreshCatalog().catch(() => undefined);
+      Alert.alert("Uploaded", `${rec.skillName} (${formatDuration(rec.durationSec)}) is on the server now.`);
     } catch (err) {
-      Alert.alert(
-        "Upload failed",
-        err instanceof Error ? err.message : "Try again -- the recording is still saved on your phone."
-      );
+      Alert.alert("Upload failed", `${err instanceof Error ? err.message : String(err)}\n\nThe recording is still saved on your phone. You can upload it again from this skill.`);
     } finally {
-      setBusy(false);
+      reloadSaved();
+      setUploading(null);
     }
   }
 
@@ -386,7 +400,7 @@ export default function SkillDetailScreen() {
             <Text style={styles.reviewSourceText}>Captured from glasses + gloves</Text>
           </View>
           <Text style={styles.reviewTitle}>Recording ready</Text>
-          <Text style={styles.reviewMeta}>{formatDuration(elapsed)} recorded</Text>
+          <Text style={styles.reviewMeta}>{formatDuration(current?.durationSec ?? elapsed)} recorded</Text>
 
           {/* No preview -- the video is encrypted on the wire now and this
               app has no key to decode it with, by design (see
@@ -402,14 +416,16 @@ export default function SkillDetailScreen() {
               label="Delete"
               variant="secondary"
               icon={<Trash2 size={18} color={colors.textPrimary} />}
-              onPress={handleDiscard}
+              onPress={() => (current ? handleDelete(current) : setPhase("instructions"))}
+              disabled={!!uploading}
               style={{ flex: 1 }}
             />
             <Button
               label="Upload"
               icon={<Upload size={18} color={colors.white} />}
-              onPress={handleUpload}
-              loading={busy}
+              onPress={() => current && handleUpload(current)}
+              loading={!!current && uploading === current.episodeName}
+              disabled={!current || !!uploading}
               style={{ flex: 1 }}
             />
           </View>
@@ -426,6 +442,33 @@ export default function SkillDetailScreen() {
             </Text>
           </View>
 
+          {saved.map((rec) => (
+            <View key={rec.episodeName} style={styles.pendingCard}>
+              <Text style={styles.pendingTitle}>Not uploaded yet</Text>
+              <Text style={styles.reviewMeta}>
+                {formatDuration(rec.durationSec)} recorded{rec.recordedAt ? ` · ${new Date(rec.recordedAt).toLocaleString()}` : ""}
+              </Text>
+              <View style={styles.reviewActions}>
+                <Button
+                  label="Delete"
+                  variant="secondary"
+                  icon={<Trash2 size={18} color={colors.textPrimary} />}
+                  onPress={() => handleDelete(rec)}
+                  disabled={!!uploading}
+                  style={{ flex: 1 }}
+                />
+                <Button
+                  label="Upload"
+                  icon={<Upload size={18} color={colors.white} />}
+                  onPress={() => handleUpload(rec)}
+                  loading={uploading === rec.episodeName}
+                  disabled={!!uploading}
+                  style={{ flex: 1 }}
+                />
+              </View>
+            </View>
+          ))}
+
           <Text style={styles.tipsLabel}>Capture tips</Text>
           {CAPTURE_TIPS.map((tip) => (
             <Text key={tip} style={styles.tipText}>
@@ -439,7 +482,7 @@ export default function SkillDetailScreen() {
               <Button
                 label="Preview"
                 variant="secondary"
-                onPress={() => router.push("/glasses-stream")}
+                onPress={() => router.push(`/glasses-stream?skill=${encodeURIComponent(entry.slug)}`)}
                 style={{ marginTop: spacing.sm }}
               />
             </>
@@ -582,6 +625,19 @@ const makeStyles = (colors: Colors) =>
     fontFamily: fonts.bodyMedium,
     fontSize: 14,
     color: colors.sandDark,
+  },
+  pendingCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.sandDark,
+    padding: spacing.md,
+    marginTop: spacing.lg,
+  },
+  pendingTitle: {
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 15,
+    color: colors.textPrimary,
   },
   reviewCard: {
     backgroundColor: colors.surface,
