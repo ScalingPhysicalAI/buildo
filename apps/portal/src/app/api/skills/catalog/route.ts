@@ -20,7 +20,9 @@ export async function GET(request: Request) {
       where: { OR: [{ active: true, isCustom: false }, { isCustom: true, createdByUserId: userId }] },
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
     }),
-    prisma.skillCollectionSession.findMany({ where: { userId }, orderBy: { createdAt: "asc" } }),
+    // Only uploads that actually arrived: a record whose file never landed
+    // (failed or abandoned upload) mustn't mark the skill as done.
+    prisma.skillCollectionSession.findMany({ where: { userId, videoUrl: { not: null } }, orderBy: { createdAt: "asc" } }),
     prisma.skillGroup.findMany({ where: { active: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] }),
   ]);
 
