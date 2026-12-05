@@ -6,13 +6,15 @@ type Listed = {
   createdAt: Date;
   durationSec: number | null;
   sizeBytes: number | null;
-  videoUrl: string | null;
+  fileName: string | null;
   user: { id: string; name: string; email: string };
   skill: { name: string; category: string };
-  review: { status: EpisodeRow["status"]; assignee: { id: string; name: string } | null } | null;
-  annotations: number;
+  review: { status: EpisodeRow["status"]; reviewer: { id: string; name: string } | null } | null;
   pipeline: PipelineStatus;
 };
+
+/** The app names Preview-screen recordings preview_<skill>_<time>.zip. */
+export const isPreviewFile = (fileName: string | null) => !!fileName?.startsWith("preview_");
 
 export function toRows(rows: Listed[]): EpisodeRow[] {
   return rows.map((r) => ({
@@ -24,7 +26,7 @@ export function toRows(rows: Listed[]): EpisodeRow[] {
     user: r.user,
     skill: r.skill,
     status: r.review?.status ?? null,
-    assignee: r.review?.assignee ?? null,
-    annotations: r.annotations,
+    reviewer: r.review && r.review.status !== "PENDING" ? r.review.reviewer : null,
+    preview: isPreviewFile(r.fileName),
   }));
 }

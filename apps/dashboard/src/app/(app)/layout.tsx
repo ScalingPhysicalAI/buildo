@@ -5,13 +5,14 @@ import Image from "next/image";
 import { Nav, SignOut } from "@/components/shell/Nav";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Avatar } from "@/components/ui/Avatar";
-import { isSuper } from "@/server/access";
+import { isSuper, ROLE_LABEL } from "@/server/access";
 import { requireStaffPage } from "@/server/auth";
-import { prisma } from "@/server/db";
+import { queueSummary } from "@/server/queries";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { staff } = await requireStaffPage();
-  const queueCount = await prisma.episodeReview.count({ where: { assigneeId: staff.id, status: { in: ["PENDING", "IN_REVIEW"] } } });
+  // Admins: episodes from their team still to review (super admins have no queue).
+  const queueCount = isSuper(staff) ? 0 : (await queueSummary(staff)).toReview;
   return (
     <div className="flex min-h-dvh">
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-line bg-surface-2/60 px-3 py-4 backdrop-blur md:flex">
@@ -28,7 +29,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               <div className="truncate text-sm font-semibold">{staff.name}</div>
               <div className="flex items-center gap-1 text-[11px] text-muted">
                 {isSuper(staff) && <ShieldCheck className="size-3 text-accent" />}
-                {isSuper(staff) ? "Super admin" : "Executive"}
+                {ROLE_LABEL[staff.role]}
               </div>
             </div>
             <SignOut />

@@ -9,8 +9,7 @@
     "start": "next start -p 3100",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "staff:create-admin": "tsx scripts/create-super-admin.ts",
-    "kek:generate": "node -e \"console.log(require('crypto').randomBytes(32).toString('base64'))\""
+    "staff:create-admin": "tsx scripts/create-super-admin.ts"
   },
   "prisma": {
     "schema": "../portal/prisma/schema.prisma"
@@ -23,7 +22,6 @@
     "lucide-react": "^1.48.0",
     "next": "16.3.2",
     "prisma": "^6.19.3",
-    "qrcode": "^1.5.4",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "server-only": "^0.0.1",
@@ -32,7 +30,6 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
-    "@types/qrcode": "^1.5.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",

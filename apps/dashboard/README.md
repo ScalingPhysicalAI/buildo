@@ -1,8 +1,8 @@
 # Looni Dashboard (`apps/dashboard`)
 
 Internal staff dashboard for Looni data collection: watch every uploaded
-episode (both glasses cameras + the glove hand pose, in sync), annotate it
-(typed or speech-to-text), and verify it. Served at
+episode (both glasses cameras + the glove hand pose, in sync) and review it.
+Served at
 `portal.starforgerobotics.com/looni-dashboard`.
 
 ## Architecture: nobody gets keys
@@ -29,11 +29,21 @@ phone ──(encrypted zip)──▶ private Blob ──▶ portal backend: decr
 
 ## Roles
 
-| | Super admin | Executive |
+Two roles. Super admins are never created from the UI (see Deploy, step 4).
+
+| | Super admin | Admin |
 |---|---|---|
-| Collectors / episodes | all | only collectors assigned to them (optionally until a date) |
-| Watch, annotate, verify | ✓ | watch ✓; annotate / verify if granted |
-| Allot episodes, team & access, data pipeline, audit log, STT providers | ✓ | — |
+| Collectors / episodes | all | only the collectors on their team |
+| Watch and review | ✓ | ✓ (their team's recordings) |
+| Lands on | Overview (every team's backlog) | Review queue |
+| Add admins, build teams, ban / delete collectors | ✓ | — |
+| Remove a collector from their own team | ✓ | ✓ |
+| Skills, data pipeline, audit log | ✓ | — |
+
+A collector is on at most one team, and their admin sees everything they ever
+recorded. Moving a collector to another team moves their recordings with them.
+Banning a collector blocks their app sign-in and uploads. Deleting an account
+erases their personal details; their recordings and reviews are kept.
 
 Only fully uploaded episodes are ever listed. Until the pipeline has decrypted
 one, it shows as "Preparing".
@@ -49,11 +59,10 @@ one, it shows as "Preparing".
 2. **New project for the dashboard**, from the same repo:
    - Root directory: `apps/dashboard`.
    - Connect the same Neon database and Blob store.
-   - Env vars, as listed in `.env.example`: `DASHBOARD_KEK`,
+   - Env vars, as listed in `.env.example`:
      `PIPELINE_SECRET` (same value as the portal's), `PORTAL_URL`,
      `DASHBOARD_BASE_PATH=/looni-dashboard`,
-     `DASHBOARD_ALLOWED_ORIGINS=https://portal.starforgerobotics.com`,
-     `STAFF_REQUIRE_2FA=true`.
+     `DASHBOARD_ALLOWED_ORIGINS=https://portal.starforgerobotics.com`.
 3. Set the portal's `LOONI_DASHBOARD_ORIGIN` to the dashboard's URL and
    redeploy the portal.
 4. Create the first super admin. This is the only way to create one; no
@@ -75,13 +84,11 @@ against `http://localhost:3000`.
 
 ## Security
 
-- **Sign-in:** no self sign-up. Temporary passwords must be changed at first
-  sign-in. TOTP 2FA is mandatory for super admins, and for everyone with
-  `STAFF_REQUIRE_2FA=true`.
+- **Sign-in:** email and password; no self sign-up. Temporary passwords must
+  be changed at first sign-in.
 - **Sessions:** a random 256-bit token in a `__Host-`, httpOnly, Secure,
   SameSite=Strict cookie, stored hashed in the DB. 12 h absolute / 2 h idle.
-  Revoked immediately when a user is disabled, changes role, or has their
-  password or 2FA reset.
+  Revoked immediately when a user is disabled or has their password reset.
 - **Authorization:** every query is scoped server-side
   (`src/server/access.ts`); out-of-scope ids return 404.
 - **Web hardening:** origin check on every mutating API call, strict CSP, no

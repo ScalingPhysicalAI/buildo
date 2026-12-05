@@ -7,7 +7,7 @@ import { api } from "@/lib/api";
 
 import { Button } from "../ui/Button";
 
-const GATE_PATH: Record<string, string> = { ok: "/", mfa: "/login/verify", "setup-2fa": "/setup-2fa", "change-password": "/change-password", login: "/login" };
+const GATE_PATH: Record<string, string> = { ok: "/", "change-password": "/change-password", login: "/login" };
 
 function useGo() {
   const router = useRouter();
@@ -60,124 +60,6 @@ export function LoginForm() {
         Sign in
       </Button>
       <p className="text-xs text-muted">No self sign-up. Ask a super admin for an account.</p>
-    </form>
-  );
-}
-
-function CodeInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  return (
-    <input
-      className="input text-center font-mono text-2xl tracking-[0.5em]"
-      inputMode="numeric"
-      autoComplete="one-time-code"
-      pattern="[0-9]{6}"
-      maxLength={6}
-      placeholder="000000"
-      required
-      autoFocus
-      value={value}
-      onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, 6))}
-    />
-  );
-}
-
-export function VerifyForm() {
-  const go = useGo();
-  const [code, setCode] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  return (
-    <form
-      className="space-y-4"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        setBusy(true);
-        setError(null);
-        try {
-          const { gate } = await api<{ gate: string }>("/api/auth/verify", { body: { code } });
-          go(gate);
-        } catch (err) {
-          setError((err as Error).message);
-          setCode("");
-          setBusy(false);
-        }
-      }}
-    >
-      <CodeInput value={code} onChange={setCode} />
-      <ErrorText error={error} />
-      <Button variant="primary" className="w-full" loading={busy} type="submit" disabled={code.length !== 6}>
-        Verify
-      </Button>
-    </form>
-  );
-}
-
-export function SetupTotpForm() {
-  const go = useGo();
-  const [setup, setSetup] = useState<{ secret: string; qr: string } | null>(null);
-  const [code, setCode] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  if (!setup) {
-    return (
-      <div className="space-y-4">
-        <p className="text-sm text-muted">
-          You&apos;ll need an authenticator app (Google Authenticator, 1Password, Authy, Microsoft Authenticator…).
-        </p>
-        <ErrorText error={error} />
-        <Button
-          variant="primary"
-          className="w-full"
-          loading={busy}
-          onClick={async () => {
-            setBusy(true);
-            setError(null);
-            try {
-              setSetup(await api("/api/auth/totp/setup", { method: "POST" }));
-            } catch (err) {
-              setError((err as Error).message);
-            }
-            setBusy(false);
-          }}
-        >
-          Set up two-factor
-        </Button>
-      </div>
-    );
-  }
-  return (
-    <form
-      className="space-y-4"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        setBusy(true);
-        setError(null);
-        try {
-          const { gate } = await api<{ gate: string }>("/api/auth/totp/enable", { body: { code } });
-          go(gate);
-        } catch (err) {
-          setError((err as Error).message);
-          setBusy(false);
-        }
-      }}
-    >
-      <div className="flex justify-center rounded-xl bg-white p-3">
-        {/* eslint-disable-next-line @next/next/no-img-element -- data: URL QR code */}
-        <img src={setup.qr} alt="Scan with your authenticator app" width={200} height={200} />
-      </div>
-      <details className="text-xs text-muted">
-        <summary className="cursor-pointer">Can&apos;t scan? Enter this key instead</summary>
-        <code className="mt-2 block rounded-lg bg-bg-alt p-2 font-mono text-[11px] break-all text-ink">{setup.secret}</code>
-      </details>
-      <div>
-        <label className="label">6-digit code from the app</label>
-        <CodeInput value={code} onChange={setCode} />
-      </div>
-      <ErrorText error={error} />
-      <Button variant="primary" className="w-full" loading={busy} type="submit" disabled={code.length !== 6}>
-        Turn on two-factor
-      </Button>
     </form>
   );
 }

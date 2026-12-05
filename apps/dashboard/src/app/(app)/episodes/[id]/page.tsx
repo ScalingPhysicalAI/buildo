@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { EpisodeWorkspace } from "@/components/episode/EpisodeWorkspace";
+import { isPreviewFile } from "@/components/episodes/toRows";
 import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/Badge";
 import { EpisodeStatus } from "@/components/ui/EpisodeStatus";
@@ -12,6 +13,7 @@ import { audit } from "@/server/audit";
 import { requireStaffPage } from "@/server/auth";
 import { prisma } from "@/server/db";
 import { HttpError } from "@/server/http";
+import { listEpisodes } from "@/server/queries";
 
 export const metadata = { title: "Episode" };
 
@@ -29,19 +31,19 @@ export default async function EpisodePage({ params }: { params: Promise<{ id: st
   await audit(staff.id, "episode.view", { targetType: "collection", targetId: id, detail: { collectorId: c.userId } });
 
   const superAdmin = isSuper(staff);
-  const [review, annotations, providers, staffList, artifact] = await Promise.all([
+  const [review, artifact, queue] = await Promise.all([
     prisma.episodeReview.findUnique({ where: { collectionId: id }, include: { reviewer: { select: { name: true } } } }),
-    prisma.episodeAnnotation.findMany({ where: { collectionId: id }, orderBy: { startMs: "asc" }, include: { author: { select: { id: true, name: true } } } }),
-    prisma.sttProvider.findMany({ where: { enabled: true }, select: { id: true, name: true, kind: true }, orderBy: { name: "asc" } }),
-    superAdmin ? prisma.staffUser.findMany({ where: { active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }) : [],
     prisma.episodeArtifact.findUnique({ where: { collectionId: id }, select: { status: true } }),
+    // For admins: what to open after this one (oldest waiting first, like the queue).
+    superAdmin ? null : listEpisodes(staff, { status: "PENDING", oldestFirst: true }),
   ]);
+  const nextId = queue ? (queue.rows.find((r) => r.id !== id)?.id ?? null) : undefined;
   const pipeline = artifact?.status ?? "PENDING";
 
   return (
     <>
-      <Link href="/episodes" className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-ink">
-        <ArrowLeft className="size-4" /> Episodes
+      <Link href={superAdmin ? "/episodes" : "/queue"} className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-ink">
+        <ArrowLeft className="size-4" /> {superAdmin ? "Episodes" : "Review queue"}
       </Link>
       <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="min-w-0">
@@ -55,6 +57,7 @@ export default async function EpisodePage({ params }: { params: Promise<{ id: st
             <span>·</span>
             <span>{fmtDuration(c.durationSec)}</span>
             <Badge>{c.skill.category}</Badge>
+            {isPreviewFile(c.fileName) && <Badge tone="info">Preview recording</Badge>}
             <span className="font-mono text-xs">{c.id}</span>
           </div>
         </div>
@@ -66,19 +69,14 @@ export default async function EpisodePage({ params }: { params: Promise<{ id: st
         episodeId={id}
         viewer={{ id: staff.id, name: staff.name, email: staff.email }}
         superAdmin={superAdmin}
-        canAnnotate={superAdmin || staff.canAnnotate}
-        canReview={superAdmin || staff.canReview}
+        nextId={nextId}
         review={{
           status: review?.status ?? "PENDING",
           note: review?.note ?? null,
           qualityScore: review?.qualityScore ?? null,
-          assigneeId: review?.assigneeId ?? null,
           reviewer: review?.reviewer ?? null,
           reviewedAt: review?.reviewedAt?.toISOString() ?? null,
         }}
-        staff={staffList}
-        initialAnnotations={annotations.map((a) => ({ ...a, createdAt: undefined, updatedAt: undefined }))}
-        providers={providers}
       />
     </>
   );

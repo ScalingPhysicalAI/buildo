@@ -7,23 +7,31 @@ import { usePathname, useRouter } from "next/navigation";
 
 import { api } from "@/lib/api";
 
-const ITEMS = [
-  { href: "/", label: "Overview", icon: LayoutDashboard, superOnly: false },
-  { href: "/queue", label: "My review queue", icon: ClipboardCheck, superOnly: false },
-  { href: "/episodes", label: "Episodes", icon: Film, superOnly: false },
-  { href: "/collectors", label: "Data collectors", icon: UserSquare2, superOnly: false },
-  { href: "/skills", label: "Skills", icon: ListChecks, superOnly: true },
-  { href: "/team", label: "Team & access", icon: Users, superOnly: true },
-  { href: "/pipeline", label: "Data pipeline", icon: Cpu, superOnly: true },
-  { href: "/audit", label: "Audit log", icon: ScrollText, superOnly: true },
-  { href: "/settings", label: "Settings", icon: Settings, superOnly: false },
+type Item = { href: string; label: string; icon: typeof Film };
+
+// Two roles, two menus. Super admins run the whole operation; admins run a team.
+const SUPER_ITEMS: Item[] = [
+  { href: "/", label: "Overview", icon: LayoutDashboard },
+  { href: "/episodes", label: "Episodes", icon: Film },
+  { href: "/collectors", label: "Data collectors", icon: UserSquare2 },
+  { href: "/team", label: "Admins & teams", icon: Users },
+  { href: "/skills", label: "Skills", icon: ListChecks },
+  { href: "/pipeline", label: "Data pipeline", icon: Cpu },
+  { href: "/audit", label: "Audit log", icon: ScrollText },
+  { href: "/settings", label: "Settings", icon: Settings },
+];
+const ADMIN_ITEMS: Item[] = [
+  { href: "/queue", label: "Review queue", icon: ClipboardCheck },
+  { href: "/collectors", label: "My team", icon: UserSquare2 },
+  { href: "/episodes", label: "All team episodes", icon: Film },
+  { href: "/settings", label: "Settings", icon: Settings },
 ];
 
 export function Nav({ superAdmin, queueCount, row = false }: { superAdmin: boolean; queueCount: number; row?: boolean }) {
   const path = usePathname();
   return (
     <nav className={row ? "flex gap-1 overflow-x-auto" : "flex flex-col gap-0.5"}>
-      {ITEMS.filter((i) => superAdmin || !i.superOnly).map(({ href, label, icon: Icon }) => {
+      {(superAdmin ? SUPER_ITEMS : ADMIN_ITEMS).map(({ href, label, icon: Icon }) => {
         const active = href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`);
         return (
           <Link

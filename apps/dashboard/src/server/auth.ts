@@ -22,7 +22,7 @@ const ABSOLUTE_TTL_MS = 12 * 60 * 60 * 1000; // re-login at least every 12 h
 const IDLE_TTL_MS = 2 * 60 * 60 * 1000; // ... or after 2 h of inactivity
 const TOUCH_EVERY_MS = 5 * 60 * 1000;
 
-export type Staff = Omit<StaffUser, "passwordHash" | "totpSecretEnc">;
+export type Staff = Omit<StaffUser, "passwordHash">;
 export interface StaffContext {
   staff: Staff;
   session: StaffSession;
@@ -50,19 +50,13 @@ export function passwordProblem(pw: string): string | null {
   return null;
 }
 
-export function twoFactorRequired(staff: Pick<StaffUser, "role">): boolean {
-  if (staff.role === "SUPER_ADMIN" && IS_PROD) return true;
-  return process.env.STAFF_REQUIRE_2FA === "true";
-}
-
-export async function createSession(staffId: string, mfaPassed: boolean): Promise<void> {
+export async function createSession(staffId: string): Promise<void> {
   const token = randomBytes(32).toString("base64url");
   const h = await headers();
   await prisma.staffSession.create({
     data: {
       staffId,
       tokenHash: sha256(token),
-      mfaPassed,
       ip: h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null,
       userAgent: h.get("user-agent")?.slice(0, 300) ?? null,
       expiresAt: new Date(Date.now() + ABSOLUTE_TTL_MS),
@@ -108,24 +102,22 @@ export async function readSession(): Promise<StaffContext | null> {
   }
   const { staff, ...rest } = session;
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { passwordHash, totpSecretEnc, ...safe } = staff;
+  const { passwordHash, ...safe } = staff;
   return { staff: safe, session: rest };
 }
 
-export type Gate = "ok" | "login" | "mfa" | "setup-2fa" | "change-password";
+// Sign-in is email + password. Someone given a temporary password must
+// choose their own before anything else unlocks.
+export type Gate = "ok" | "login" | "change-password";
 
 export function gateFor(ctx: StaffContext | null): Gate {
   if (!ctx) return "login";
-  if (ctx.staff.totpEnabledAt && !ctx.session.mfaPassed) return "mfa";
-  if (!ctx.staff.totpEnabledAt && twoFactorRequired(ctx.staff)) return "setup-2fa";
   if (ctx.staff.mustChangePassword) return "change-password";
   return "ok";
 }
 
 const GATE_PATH: Record<Exclude<Gate, "ok">, string> = {
   login: "/login",
-  mfa: "/login/verify",
-  "setup-2fa": "/setup-2fa",
   "change-password": "/change-password",
 };
 
@@ -139,8 +131,8 @@ export async function requireStaffPage(opts: { superOnly?: boolean } = {}): Prom
 }
 
 /**
- * For route handlers. `allow` lets the onboarding endpoints (2FA setup,
- * password change) run before the session is fully unlocked.
+ * For route handlers. `allow` lets the password-change endpoint run before
+ * the session is fully unlocked.
  */
 export async function requireStaffApi(opts: { superOnly?: boolean; allow?: Gate[] } = {}): Promise<StaffContext> {
   const ctx = await readSession();

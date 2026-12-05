@@ -6,26 +6,38 @@ import type { Staff } from "./auth";
 import { prisma } from "./db";
 import { HttpError } from "./http";
 
-// Row-level access control. Every query that returns collector or episode
-// data goes through one of these, so an executive can only ever reach the
-// collectors a super admin assigned to them (and only until the grant's
-// expiry). Out-of-scope ids answer 404, not 403, so ids can't be probed.
+// Row-level access control. There is one rule: a super admin sees everything;
+// an admin sees the collectors on their team (CollectorAssignment) and every
+// episode those collectors recorded. Every query that returns collector or
+// episode data goes through one of these. Out-of-scope ids answer 404, not
+// 403, so ids can't be probed.
 
 export const isSuper = (s: Pick<Staff, "role">) => s.role === "SUPER_ADMIN";
 
-/** "all" for super admins, otherwise the currently-valid assigned collector ids. */
-export async function visibleCollectorIds(staff: Staff): Promise<"all" | string[]> {
+export const ROLE_LABEL = { SUPER_ADMIN: "Super admin", ADMIN: "Admin" } as const;
+
+export async function collectorIdsOnTeams(): Promise<string[]> {
+  return (await prisma.collectorAssignment.findMany({ select: { collectorId: true } })).map((r) => r.collectorId);
+}
+
+/**
+ * Which portal accounts count as data collectors: anyone who has recorded at
+ * least once, or who is on a team. Developers and robot owners never show up.
+ */
+export async function collectorBase(): Promise<Prisma.UserWhereInput> {
+  return { OR: [{ skillCollections: { some: {} } }, { id: { in: await collectorIdsOnTeams() } }] };
+}
+
+/** "all" for super admins, otherwise the ids of the collectors on this admin's team. */
+export async function visibleCollectorIds(staff: Pick<Staff, "id" | "role">): Promise<"all" | string[]> {
   if (isSuper(staff)) return "all";
-  const rows = await prisma.collectorAssignment.findMany({
-    where: { staffId: staff.id, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
-    select: { collectorId: true },
-  });
+  const rows = await prisma.collectorAssignment.findMany({ where: { staffId: staff.id }, select: { collectorId: true } });
   return rows.map((r) => r.collectorId);
 }
 
 export async function collectorWhere(staff: Staff): Promise<Prisma.UserWhereInput> {
   const ids = await visibleCollectorIds(staff);
-  return ids === "all" ? {} : { id: { in: ids } };
+  return ids === "all" ? await collectorBase() : { id: { in: ids } };
 }
 
 export async function collectionWhere(staff: Staff): Promise<Prisma.SkillCollectionSessionWhereInput> {
@@ -46,9 +58,4 @@ export async function getAccessibleCollection(staff: Staff, collectionId: string
   if (!c) throw new HttpError(404, "Not found");
   await assertCollectorAccess(staff, c.userId);
   return c;
-}
-
-export function requireCapability(staff: Staff, cap: "canAnnotate" | "canReview") {
-  if (isSuper(staff)) return;
-  if (!staff[cap]) throw new HttpError(403, cap === "canAnnotate" ? "You don't have annotation rights" : "You don't have review rights");
 }

@@ -1,21 +1,20 @@
 "use client";
 
 import clsx from "clsx";
-import { ClipboardCheck, Info, Keyboard, Loader2, Lock, MessageSquareText, RefreshCw, ShieldAlert } from "lucide-react";
+import { ClipboardCheck, Info, Keyboard, Loader2, Lock, RefreshCw, ShieldAlert } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { api } from "@/lib/api";
 import { withBase } from "@/lib/base-path";
 import type { EpisodeManifest, Side } from "@/server/episode-views";
 
-import { PlayerClock, useClock } from "../player/clock";
+import { PlayerClock } from "../player/clock";
 import { Controls } from "../player/Controls";
 import { FrameStore } from "../player/frames";
 import { HandsPanel } from "../player/HandsPanel";
 import { type GloveTrack, loadGloves, loadVideo } from "../player/loader";
 import { Timeline } from "../player/Timeline";
 import { type Layout, VideoStage } from "../player/VideoStage";
-import { type Annotation, AnnotationsPanel, type ProviderOption } from "./AnnotationsPanel";
 import { Button } from "../ui/Button";
 import { DetailsPanel } from "./DetailsPanel";
 import { ReviewPanel, type ReviewState } from "./ReviewPanel";
@@ -24,15 +23,12 @@ interface Props {
   episodeId: string;
   viewer: { id: string; name: string; email: string };
   superAdmin: boolean;
-  canAnnotate: boolean;
-  canReview: boolean;
   review: ReviewState;
-  staff: { id: string; name: string }[];
-  initialAnnotations: Annotation[];
-  providers: ProviderOption[];
+  /** Admins: the next episode waiting in their queue (null = none left). */
+  nextId?: string | null;
 }
 
-type Tab = "annotate" | "review" | "details";
+type Tab = "review" | "details";
 
 const SHORTCUTS: [string, string][] = [
   ["Space / K", "Play · pause"],
@@ -40,7 +36,6 @@ const SHORTCUTS: [string, string][] = [
   ["← / →", "−5 s · +5 s (Shift: 1 s)"],
   [", / .", "Previous · next frame"],
   ["0–9", "Jump to 0–90 %"],
-  ["M", "Add a note at this moment"],
   ["O", "Hand-tracker overlay"],
   ["F", "Fullscreen"],
 ];
@@ -57,8 +52,7 @@ export function EpisodeWorkspace(p: Props) {
   const [layout, setLayout] = useState<Layout>("left");
   const [overlay, setOverlay] = useState(true);
   const [offsetMs, setOffsetMs] = useState(0);
-  const [tab, setTab] = useState<Tab>("annotate");
-  const [annotations, setAnnotations] = useState(p.initialAnnotations);
+  const [tab, setTab] = useState<Tab>("review");
   const [showKeys, setShowKeys] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
 
@@ -196,11 +190,6 @@ export function EpisodeWorkspace(p: Props) {
         case "f":
           fullscreen();
           break;
-        case "m":
-          e.preventDefault();
-          setTab("annotate");
-          setTimeout(() => document.querySelector<HTMLInputElement>("[data-annotation-input]")?.focus(), 0);
-          break;
         case "?":
           setShowKeys((v) => !v);
           break;
@@ -218,14 +207,6 @@ export function EpisodeWorkspace(p: Props) {
       window.removeEventListener("keyup", onKeyUp);
     };
   });
-
-  const t = useClock(clock, (s) => Math.floor(s.timeMs / 100));
-  const activeId = useMemo(() => {
-    const now = t * 100;
-    const hit = annotations.filter((a) => now >= a.startMs && now <= Math.max(a.endMs, a.startMs + 1500));
-    return hit.length ? hit[hit.length - 1].id : null;
-  }, [annotations, t]);
-  const activeText = annotations.find((a) => a.id === activeId)?.text;
 
   if (error) {
     return (
@@ -257,30 +238,13 @@ export function EpisodeWorkspace(p: Props) {
               </div>
             </div>
           ) : hasVideo ? (
-            <div className="relative">
-              <VideoStage clock={clock} stores={stores} layout={layout} overlay={overlay} detections={detections} watermark={watermark} />
-              {activeText && (
-                <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center px-6">
-                  <span className="max-w-[80%] rounded-lg bg-black/70 px-3 py-1.5 text-center text-sm text-white backdrop-blur">{activeText}</span>
-                </div>
-              )}
-            </div>
+            <VideoStage clock={clock} stores={stores} layout={layout} overlay={overlay} detections={detections} watermark={watermark} />
           ) : (
             <div className="flex aspect-[16/6] items-center justify-center text-sm text-white/60">This episode has no camera video. Glove data is below.</div>
           )}
           {manifest && (
             <div className="space-y-2 border-t border-white/5 px-3 pt-2 pb-3">
-              <Timeline
-                clock={clock}
-                bufferedMs={buffered}
-                marks={annotations}
-                events={manifest.events}
-                activeId={activeId}
-                onMarkClick={(m) => {
-                  clock.seek(m.startMs);
-                  setTab("annotate");
-                }}
-              />
+              <Timeline clock={clock} bufferedMs={buffered} events={manifest.events} />
               <Controls
                 clock={clock}
                 layout={layout}
@@ -326,8 +290,7 @@ export function EpisodeWorkspace(p: Props) {
         <div className="flex border-b border-line">
           {(
             [
-              ["annotate", "Annotations", MessageSquareText],
-              ["review", "Verify", ClipboardCheck],
+              ["review", "Review", ClipboardCheck],
               ["details", "Details", Info],
             ] as const
           ).map(([k, label, Icon]) => (
@@ -344,20 +307,7 @@ export function EpisodeWorkspace(p: Props) {
           ))}
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto">
-          {tab === "annotate" && (
-            <AnnotationsPanel
-              episodeId={p.episodeId}
-              clock={clock}
-              annotations={annotations}
-              setAnnotations={setAnnotations}
-              canAnnotate={p.canAnnotate}
-              viewerId={p.viewer.id}
-              superAdmin={p.superAdmin}
-              providers={p.providers}
-              activeId={activeId}
-            />
-          )}
-          {tab === "review" && <ReviewPanel episodeId={p.episodeId} initial={p.review} canReview={p.canReview} superAdmin={p.superAdmin} staff={p.staff} />}
+          {tab === "review" && <ReviewPanel episodeId={p.episodeId} initial={p.review} nextId={p.nextId} />}
           {tab === "details" &&
             (manifest ? (
               <DetailsPanel m={manifest} />

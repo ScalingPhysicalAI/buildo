@@ -4,7 +4,7 @@
 //   pnpm --filter @looni/dashboard staff:create-admin --email ceo@company.com --name "Jane Doe"
 //
 // Prints a one-time temporary password; the first sign-in forces a password
-// change and two-factor setup.
+// change.
 import "./_env";
 
 import { randomBytes } from "node:crypto";
@@ -43,7 +43,7 @@ async function main() {
   await prisma.$disconnect();
   console.log(`${existing ? "Reset" : "Created"} super admin ${email}`);
   console.log(`Temporary password (shown once): ${password}`);
-  console.log("Sign in at the dashboard; you'll be asked to change it and set up two-factor.");
+  console.log("Sign in at the dashboard; you'll be asked to change it.");
 }
 
 main().catch((e) => {

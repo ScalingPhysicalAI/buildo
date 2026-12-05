@@ -3,15 +3,16 @@ import "server-only";
 import type { Prisma, ReviewStatus } from "@prisma/client";
 
 import type { Staff } from "./auth";
-import { collectionWhere, collectorWhere } from "./access";
+import { collectionWhere, collectorBase, collectorWhere, isSuper, visibleCollectorIds } from "./access";
 import { prisma } from "./db";
 
 // Read models for the pages. Every function takes the viewer and scopes its
-// queries with collectionWhere/collectorWhere, so an executive's numbers only
-// ever include their assigned collectors.
+// queries with collectionWhere/collectorWhere, so an admin's numbers only
+// ever include the collectors on their team.
 
 /** Only fully uploaded episodes are ever listed. */
 const UPLOADED = { videoUrl: { not: null } } as const;
+const DECIDED: ReviewStatus[] = ["APPROVED", "REJECTED", "NEEDS_RERECORD"];
 
 export type PipelineStatus = "PENDING" | "PROCESSING" | "READY" | "FAILED" | "NO_KEY";
 
@@ -22,71 +23,104 @@ export async function artifactsFor(ids: string[]) {
 }
 
 export async function reviewsFor(ids: string[]) {
-  if (!ids.length) return new Map<string, Awaited<ReturnType<typeof prisma.episodeReview.findMany>>[number] & { assignee: { id: string; name: string } | null }>();
-  const rows = await prisma.episodeReview.findMany({ where: { collectionId: { in: ids } }, include: { assignee: { select: { id: true, name: true } } } });
+  const rows = ids.length
+    ? await prisma.episodeReview.findMany({ where: { collectionId: { in: ids } }, include: { reviewer: { select: { id: true, name: true } } } })
+    : [];
   return new Map(rows.map((r) => [r.collectionId, r]));
 }
 
-export async function overview(staff: Staff) {
-  const cw = await collectionWhere(staff);
-  const uw = await collectorWhere(staff);
-  const since14 = new Date(Date.now() - 14 * 86400_000);
-  since14.setHours(0, 0, 0, 0);
+/** Ids of decided episodes among the given ones (no review row = still to review). */
+async function decidedIds(ids: string[]) {
+  if (!ids.length) return new Set<string>();
+  const rows = await prisma.episodeReview.findMany({ where: { collectionId: { in: ids }, status: { in: DECIDED } }, select: { collectionId: true } });
+  return new Set(rows.map((r) => r.collectionId));
+}
 
-  const [collectors, agg, recentRows, perDayRows, topRows] = await Promise.all([
-    prisma.user.count({ where: { ...uw, skillCollections: { some: UPLOADED } } }),
-    prisma.skillCollectionSession.aggregate({ where: { ...cw, videoUrl: { not: null } }, _count: true, _sum: { durationSec: true, sizeBytes: true } }),
-    prisma.skillCollectionSession.findMany({
-      where: { ...cw, ...UPLOADED },
-      orderBy: { createdAt: "desc" },
-      take: 8,
-      include: { user: { select: { id: true, name: true } }, skill: { select: { name: true } } },
-    }),
-    prisma.skillCollectionSession.findMany({ where: { ...cw, ...UPLOADED, createdAt: { gte: since14 } }, select: { createdAt: true } }),
-    prisma.skillCollectionSession.groupBy({ by: ["userId"], where: { ...cw, videoUrl: { not: null } }, _count: true, _sum: { durationSec: true }, orderBy: { _count: { userId: "desc" } }, take: 6 }),
-  ]);
-
-  const uploadedIds = await prisma.skillCollectionSession.findMany({ where: { ...cw, videoUrl: { not: null } }, select: { id: true } });
-  const ids = uploadedIds.map((r) => r.id);
-  const statusCounts = await prisma.episodeReview.groupBy({ by: ["status"], where: { collectionId: { in: ids } }, _count: true });
-  const byStatus = Object.fromEntries(statusCounts.map((s) => [s.status, s._count])) as Partial<Record<ReviewStatus, number>>;
-  const reviewed = statusCounts.reduce((n, s) => n + s._count, 0);
-  byStatus.PENDING = (byStatus.PENDING ?? 0) + (ids.length - reviewed);
-
+function last14Days(dates: Date[]) {
   const days: { day: string; count: number }[] = [];
-  for (let i = 13; i >= 0; i--) {
-    const d = new Date(Date.now() - i * 86400_000);
-    days.push({ day: d.toISOString().slice(0, 10), count: 0 });
-  }
+  for (let i = 13; i >= 0; i--) days.push({ day: new Date(Date.now() - i * 86400_000).toISOString().slice(0, 10), count: 0 });
   const idx = new Map(days.map((d, i) => [d.day, i]));
-  for (const r of perDayRows) {
-    const i = idx.get(r.createdAt.toISOString().slice(0, 10));
+  for (const d of dates) {
+    const i = idx.get(d.toISOString().slice(0, 10));
     if (i !== undefined) days[i].count++;
   }
+  return days;
+}
 
-  const topUsers = await prisma.user.findMany({ where: { id: { in: topRows.map((t) => t.userId) } }, select: { id: true, name: true, email: true } });
-  const userMap = new Map(topUsers.map((u) => [u.id, u]));
-  const reviewMap = await reviewsFor(recentRows.map((r) => r.id));
-  const artifactMap = await artifactsFor(recentRows.map((r) => r.id));
+/** Super admin's home: what needs a decision from them, and how each team is doing. */
+export async function superOverview() {
+  const since14 = new Date(Date.now() - 14 * 86400_000);
+  since14.setHours(0, 0, 0, 0);
+  const week = new Date(Date.now() - 7 * 86400_000);
+
+  const [episodes, agg, recentDates, admins, teamRows, uploadedByUser, failed, decidedWeek] = await Promise.all([
+    prisma.skillCollectionSession.findMany({ where: UPLOADED, select: { id: true, userId: true, createdAt: true } }),
+    prisma.skillCollectionSession.aggregate({ where: UPLOADED, _sum: { durationSec: true } }),
+    prisma.skillCollectionSession.findMany({ where: { ...UPLOADED, createdAt: { gte: since14 } }, select: { createdAt: true } }),
+    prisma.staffUser.findMany({ where: { role: "ADMIN" }, select: { id: true, name: true, active: true, lastLoginAt: true }, orderBy: { name: "asc" } }),
+    prisma.collectorAssignment.findMany({ select: { staffId: true, collectorId: true } }),
+    prisma.skillCollectionSession.groupBy({ by: ["userId"], where: UPLOADED, _count: true }),
+    prisma.episodeArtifact.count({ where: { status: { in: ["FAILED", "NO_KEY"] } } }),
+    prisma.episodeReview.groupBy({ by: ["reviewerId"], where: { status: { in: DECIDED }, reviewedAt: { gte: week } }, _count: true }),
+  ]);
+
+  const decided = await decidedIds(episodes.map((e) => e.id));
+  const teamOf = new Map(teamRows.map((t) => [t.collectorId, t.staffId]));
+  const backlog = new Map<string | null, { count: number; oldest: Date | null }>();
+  for (const e of episodes) {
+    if (decided.has(e.id)) continue;
+    const owner = teamOf.get(e.userId) ?? null;
+    const b = backlog.get(owner) ?? { count: 0, oldest: null };
+    b.count++;
+    if (!b.oldest || e.createdAt < b.oldest) b.oldest = e.createdAt;
+    backlog.set(owner, b);
+  }
+  const teamSize = new Map<string, number>();
+  for (const t of teamRows) teamSize.set(t.staffId, (teamSize.get(t.staffId) ?? 0) + 1);
+  const doneBy = new Map(decidedWeek.map((d) => [d.reviewerId, d._count]));
+
+  const collectorsWithData = new Set(uploadedByUser.map((u) => u.userId));
+  // Same rule as the "No team" tab on /collectors: active collectors on no team.
+  const unassignedCollectors = await prisma.user.count({
+    where: { AND: [await collectorBase(), { id: { notIn: [...teamOf.keys()] }, bannedAt: null, deletedAt: null }] },
+  });
+
+  const recentRows = await prisma.skillCollectionSession.findMany({
+    where: UPLOADED,
+    orderBy: { createdAt: "desc" },
+    take: 8,
+    include: { user: { select: { id: true, name: true } }, skill: { select: { name: true } } },
+  });
+  const [reviewMap, artifactMap] = await Promise.all([reviewsFor(recentRows.map((r) => r.id)), artifactsFor(recentRows.map((r) => r.id))]);
 
   return {
-    collectors,
-    episodes: agg._count,
+    collectors: new Set([...collectorsWithData, ...teamOf.keys()]).size,
+    episodes: episodes.length,
     hours: (agg._sum.durationSec ?? 0) / 3600,
-    bytes: agg._sum.sizeBytes ?? 0,
-    byStatus,
-    days,
-    top: topRows.map((t) => ({ user: userMap.get(t.userId)!, episodes: t._count, seconds: t._sum.durationSec ?? 0 })).filter((t) => t.user),
-    recent: recentRows.map((r) => ({ ...r, review: reviewMap.get(r.id) ?? null, pipeline: artifactMap.get(r.id) ?? "PENDING" })),
+    toReview: episodes.length - decided.size,
+    approved: await prisma.episodeReview.count({ where: { status: "APPROVED" } }),
+    failed,
+    unassignedCollectors,
+    unassignedBacklog: backlog.get(null) ?? { count: 0, oldest: null },
+    teams: admins.map((a) => ({
+      ...a,
+      collectors: teamSize.get(a.id) ?? 0,
+      toReview: backlog.get(a.id)?.count ?? 0,
+      oldest: backlog.get(a.id)?.oldest ?? null,
+      decidedThisWeek: doneBy.get(a.id) ?? 0,
+    })),
+    days: last14Days(recentDates.map((r) => r.createdAt)),
+    recent: recentRows.map((r) => ({ ...r, review: reviewMap.get(r.id) ?? null, pipeline: artifactMap.get(r.id) ?? ("PENDING" as PipelineStatus) })),
   };
 }
 
 export interface EpisodeFilters {
   q?: string;
-  status?: ReviewStatus | "ALL";
+  status?: ReviewStatus;
   collector?: string;
   skill?: string;
-  assignee?: string; // staff id, "me" or "none"
+  team?: string; // super admin only: an admin's id, or "none" for unassigned collectors
+  oldestFirst?: boolean;
   page?: number;
 }
 
@@ -97,11 +131,19 @@ export async function listEpisodes(staff: Staff, f: EpisodeFilters) {
   const and: Prisma.SkillCollectionSessionWhereInput[] = [cw, UPLOADED];
   if (f.collector) and.push({ userId: f.collector });
   if (f.skill) and.push({ skill: { slug: f.skill } });
+  if (f.team && isSuper(staff)) {
+    if (f.team === "none") {
+      const onTeams = await prisma.collectorAssignment.findMany({ select: { collectorId: true } });
+      and.push({ userId: { notIn: onTeams.map((r) => r.collectorId) } });
+    } else {
+      const members = await prisma.collectorAssignment.findMany({ where: { staffId: f.team }, select: { collectorId: true } });
+      and.push({ userId: { in: members.map((r) => r.collectorId) } });
+    }
+  }
   if (f.q) {
     and.push({
       OR: [
         { id: { contains: f.q } },
-        { fileName: { contains: f.q, mode: "insensitive" } },
         { user: { name: { contains: f.q, mode: "insensitive" } } },
         { user: { email: { contains: f.q, mode: "insensitive" } } },
         { skill: { name: { contains: f.q, mode: "insensitive" } } },
@@ -109,22 +151,13 @@ export async function listEpisodes(staff: Staff, f: EpisodeFilters) {
     });
   }
   // Review state lives in EpisodeReview (keyed by collectionId); a missing row means PENDING.
-  if (f.status && f.status !== "ALL") {
+  if (f.status) {
+    const scoped = (await prisma.skillCollectionSession.findMany({ where: { AND: and }, select: { id: true } })).map((r) => r.id);
     if (f.status === "PENDING") {
-      const notPending = await prisma.episodeReview.findMany({ where: { status: { not: "PENDING" } }, select: { collectionId: true } });
-      and.push({ id: { notIn: notPending.map((r) => r.collectionId) } });
+      const done = await decidedIds(scoped);
+      and.push({ id: { in: scoped.filter((id) => !done.has(id)) } });
     } else {
-      const rows = await prisma.episodeReview.findMany({ where: { status: f.status }, select: { collectionId: true } });
-      and.push({ id: { in: rows.map((r) => r.collectionId) } });
-    }
-  }
-  if (f.assignee) {
-    if (f.assignee === "none") {
-      const assigned = await prisma.episodeReview.findMany({ where: { assigneeId: { not: null } }, select: { collectionId: true } });
-      and.push({ id: { notIn: assigned.map((r) => r.collectionId) } });
-    } else {
-      const who = f.assignee === "me" ? staff.id : f.assignee;
-      const rows = await prisma.episodeReview.findMany({ where: { assigneeId: who }, select: { collectionId: true } });
+      const rows = await prisma.episodeReview.findMany({ where: { collectionId: { in: scoped }, status: f.status }, select: { collectionId: true } });
       and.push({ id: { in: rows.map((r) => r.collectionId) } });
     }
   }
@@ -134,63 +167,107 @@ export async function listEpisodes(staff: Staff, f: EpisodeFilters) {
     prisma.skillCollectionSession.count({ where }),
     prisma.skillCollectionSession.findMany({
       where,
-      orderBy: { createdAt: "desc" },
+      orderBy: { createdAt: f.oldestFirst ? "asc" : "desc" },
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
       include: { user: { select: { id: true, name: true, email: true } }, skill: { select: { slug: true, name: true, category: true } } },
     }),
   ]);
-  const reviews = await reviewsFor(rows.map((r) => r.id));
-  const pipeline = await artifactsFor(rows.map((r) => r.id));
-  const annCounts = await prisma.episodeAnnotation.groupBy({ by: ["collectionId"], where: { collectionId: { in: rows.map((r) => r.id) } }, _count: true });
-  const ann = new Map(annCounts.map((a) => [a.collectionId, a._count]));
-  return { total, page, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)), rows: rows.map((r) => ({ ...r, review: reviews.get(r.id) ?? null, annotations: ann.get(r.id) ?? 0, pipeline: pipeline.get(r.id) ?? ("PENDING" as PipelineStatus) })) };
+  const [reviews, pipeline] = await Promise.all([reviewsFor(rows.map((r) => r.id)), artifactsFor(rows.map((r) => r.id))]);
+  return {
+    total,
+    page,
+    pages: Math.max(1, Math.ceil(total / PAGE_SIZE)),
+    rows: rows.map((r) => ({ ...r, review: reviews.get(r.id) ?? null, pipeline: pipeline.get(r.id) ?? ("PENDING" as PipelineStatus) })),
+  };
+}
+
+/**
+ * Uploaded episodes still waiting for a verdict, from the given collectors.
+ * One SQL count (no row has a review, or its review is PENDING), so it stays
+ * cheap however many episodes there are.
+ */
+export async function countToReview(collectorIds: string[]): Promise<number> {
+  if (!collectorIds.length) return 0;
+  const [row] = await prisma.$queryRaw<{ n: bigint }[]>`
+    SELECT count(*) AS n
+    FROM "SkillCollectionSession" s
+    LEFT JOIN "EpisodeReview" r ON r."collectionId" = s."id"
+    WHERE s."videoUrl" IS NOT NULL
+      AND s."userId" = ANY(${collectorIds})
+      AND (r."status" IS NULL OR r."status" = 'PENDING')`;
+  return Number(row?.n ?? 0);
+}
+
+/** Counts for an admin's queue header and nav badge. */
+export async function queueSummary(staff: Staff) {
+  const team = await visibleCollectorIds(staff);
+  const week = new Date(Date.now() - 7 * 86400_000);
+  const [toReview, mineThisWeek] = await Promise.all([
+    team === "all" ? Promise.resolve(0) : countToReview(team),
+    prisma.episodeReview.count({ where: { reviewerId: staff.id, status: { in: DECIDED }, reviewedAt: { gte: week } } }),
+  ]);
+  return { toReview, mineThisWeek, teamSize: team === "all" ? 0 : team.length };
 }
 
 export async function filterOptions(staff: Staff) {
-  const uw = await collectorWhere(staff);
-  const [collectors, skills, staffList] = await Promise.all([
-    prisma.user.findMany({ where: { ...uw, skillCollections: { some: UPLOADED } }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
-    prisma.skillDefinition.findMany({ where: { collections: { some: UPLOADED } }, select: { slug: true, name: true }, orderBy: { name: "asc" } }),
-    prisma.staffUser.findMany({ where: { active: true }, select: { id: true, name: true, role: true }, orderBy: { name: "asc" } }),
+  const [uw, cw] = await Promise.all([collectorWhere(staff), collectionWhere(staff)]);
+  const [collectors, skills, admins] = await Promise.all([
+    prisma.user.findMany({ where: { AND: [uw, { skillCollections: { some: UPLOADED } }] }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    prisma.skillDefinition.findMany({ where: { collections: { some: { ...cw, ...UPLOADED } } }, select: { slug: true, name: true }, orderBy: { name: "asc" } }),
+    // Only a super admin needs the list of admins (team filter); admins never get it.
+    isSuper(staff) ? prisma.staffUser.findMany({ where: { role: "ADMIN" }, select: { id: true, name: true }, orderBy: { name: "asc" } }) : Promise.resolve([]),
   ]);
-  return { collectors, skills, staff: staffList };
+  return { collectors, skills, admins };
 }
 
-export async function listCollectors(staff: Staff, q?: string) {
+export type CollectorView = "all" | "unassigned" | "banned";
+
+export async function listCollectors(staff: Staff, opts: { q?: string; view?: CollectorView; team?: string } = {}) {
   const uw = await collectorWhere(staff);
+  const and: Prisma.UserWhereInput[] = [uw];
+  if (isSuper(staff) && opts.team) {
+    const members = await prisma.collectorAssignment.findMany({ where: { staffId: opts.team }, select: { collectorId: true } });
+    and.push({ id: { in: members.map((m) => m.collectorId) } });
+  }
+  if (opts.q) and.push({ OR: [{ name: { contains: opts.q, mode: "insensitive" } }, { email: { contains: opts.q, mode: "insensitive" } }] });
+  if (isSuper(staff) && opts.view === "unassigned") {
+    const onTeams = await prisma.collectorAssignment.findMany({ select: { collectorId: true } });
+    and.push({ id: { notIn: onTeams.map((r) => r.collectorId) }, deletedAt: null, bannedAt: null });
+  }
+  if (isSuper(staff) && opts.view === "banned") and.push({ OR: [{ bannedAt: { not: null } }, { deletedAt: { not: null } }] });
+
   const users = await prisma.user.findMany({
-    where: { ...uw, ...(q ? { OR: [{ name: { contains: q, mode: "insensitive" } }, { email: { contains: q, mode: "insensitive" } }] } : {}) },
-    select: { id: true, name: true, email: true, createdAt: true },
+    where: { AND: and },
+    select: { id: true, name: true, email: true, createdAt: true, bannedAt: true, deletedAt: true },
     orderBy: { name: "asc" },
     take: 500,
   });
   const ids = users.map((u) => u.id);
-  const [stats, last, collections] = await Promise.all([
-    prisma.skillCollectionSession.groupBy({ by: ["userId"], where: { userId: { in: ids }, videoUrl: { not: null } }, _count: true, _sum: { durationSec: true, sizeBytes: true } }),
-    prisma.skillCollectionSession.groupBy({ by: ["userId"], where: { userId: { in: ids }, ...UPLOADED }, _max: { createdAt: true } }),
-    prisma.skillCollectionSession.findMany({ where: { userId: { in: ids }, videoUrl: { not: null } }, select: { id: true, userId: true } }),
+  const [collections, teams] = await Promise.all([
+    prisma.skillCollectionSession.findMany({ where: { userId: { in: ids }, ...UPLOADED }, select: { id: true, userId: true, durationSec: true, createdAt: true } }),
+    prisma.collectorAssignment.findMany({ where: { collectorId: { in: ids } }, select: { collectorId: true, staff: { select: { id: true, name: true } } } }),
   ]);
   const reviews = await prisma.episodeReview.findMany({ where: { collectionId: { in: collections.map((c) => c.id) } }, select: { collectionId: true, status: true } });
-  const owner = new Map(collections.map((c) => [c.id, c.userId]));
-  const approved = new Map<string, number>();
-  const rejected = new Map<string, number>();
-  for (const r of reviews) {
-    const u = owner.get(r.collectionId)!;
-    if (r.status === "APPROVED") approved.set(u, (approved.get(u) ?? 0) + 1);
-    if (r.status === "REJECTED" || r.status === "NEEDS_RERECORD") rejected.set(u, (rejected.get(u) ?? 0) + 1);
+  const statusOf = new Map(reviews.map((r) => [r.collectionId, r.status]));
+  const teamOf = new Map(teams.map((t) => [t.collectorId, t.staff]));
+
+  const stats = new Map<string, { episodes: number; seconds: number; lastUpload: Date | null; toReview: number; approved: number; rejected: number; rerecord: number }>();
+  for (const c of collections) {
+    const s = stats.get(c.userId) ?? { episodes: 0, seconds: 0, lastUpload: null, toReview: 0, approved: 0, rejected: 0, rerecord: 0 };
+    s.episodes++;
+    s.seconds += c.durationSec ?? 0;
+    if (!s.lastUpload || c.createdAt > s.lastUpload) s.lastUpload = c.createdAt;
+    const st = statusOf.get(c.id) ?? "PENDING";
+    if (st === "PENDING") s.toReview++;
+    else if (st === "APPROVED") s.approved++;
+    else if (st === "REJECTED") s.rejected++;
+    else s.rerecord++;
+    stats.set(c.userId, s);
   }
-  const s = new Map(stats.map((x) => [x.userId, x]));
-  const l = new Map(last.map((x) => [x.userId, x._max.createdAt]));
+  const empty = { episodes: 0, seconds: 0, lastUpload: null, toReview: 0, approved: 0, rejected: 0, rerecord: 0 };
   return users
-    .map((u) => ({
-      ...u,
-      episodes: s.get(u.id)?._count ?? 0,
-      seconds: s.get(u.id)?._sum.durationSec ?? 0,
-      bytes: s.get(u.id)?._sum.sizeBytes ?? 0,
-      lastUpload: l.get(u.id) ?? null,
-      approved: approved.get(u.id) ?? 0,
-      rejected: rejected.get(u.id) ?? 0,
-    }))
-    .sort((a, b) => b.episodes - a.episodes || a.name.localeCompare(b.name));
+    .map((u) => ({ ...u, ...(stats.get(u.id) ?? empty), team: teamOf.get(u.id) ?? null }))
+    .sort((a, b) => b.toReview - a.toReview || b.episodes - a.episodes || a.name.localeCompare(b.name));
 }
+

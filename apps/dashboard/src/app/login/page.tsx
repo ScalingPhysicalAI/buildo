@@ -10,7 +10,7 @@ export const metadata = { title: "Sign in" };
 export default async function LoginPage() {
   if (gateFor(await readSession()) === "ok") redirect("/");
   return (
-    <AuthShell title="Sign in" subtitle="Review, verify and annotate recorded episodes.">
+    <AuthShell title="Sign in" subtitle="Review recordings from your data collectors.">
       <Suspense>
         <LoginForm />
       </Suspense>

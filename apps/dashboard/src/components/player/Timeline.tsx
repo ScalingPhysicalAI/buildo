@@ -6,29 +6,16 @@ import { fmtClock } from "@/lib/format";
 
 import { type PlayerClock, useClock } from "./clock";
 
-export interface TimelineMark {
-  id: string;
-  startMs: number;
-  endMs: number;
-  text: string;
-}
-
-// Scrubber: played/buffered bars, annotation spans, episode events, and a
+// Scrubber: played/buffered bars, episode events, and a
 // hover preview of the time under the pointer.
 export function Timeline({
   clock,
   bufferedMs,
-  marks,
   events,
-  activeId,
-  onMarkClick,
 }: {
   clock: PlayerClock;
   bufferedMs: number;
-  marks: TimelineMark[];
   events: { tMs: number; event: string }[];
-  activeId: string | null;
-  onMarkClick: (m: TimelineMark) => void;
 }) {
   const t = useClock(clock, (s) => s.timeMs);
   const dur = useClock(clock, (s) => s.durationMs) || 1;
@@ -44,17 +31,6 @@ export function Timeline({
 
   return (
     <div className="select-none">
-      <div className="relative mb-1 h-3">
-        {marks.map((m) => (
-          <button
-            key={m.id}
-            title={`${fmtClock(m.startMs)} · ${m.text}`}
-            onClick={() => onMarkClick(m)}
-            className={`absolute top-0 h-3 min-w-[3px] rounded-sm transition ${m.id === activeId ? "bg-accent" : "bg-accent/45 hover:bg-accent/80"}`}
-            style={{ left: pct(m.startMs), width: `max(3px, ${((m.endMs - m.startMs) / dur) * 100}%)` }}
-          />
-        ))}
-      </div>
       <div
         ref={ref}
         className="group relative h-5 cursor-pointer"

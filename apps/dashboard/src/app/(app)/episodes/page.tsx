@@ -17,21 +17,25 @@ type SP = Promise<Record<string, string | undefined>>;
 export default async function EpisodesPage({ searchParams }: { searchParams: SP }) {
   const { staff } = await requireStaffPage();
   const sp = await searchParams;
+  const superAdmin = isSuper(staff);
   const filters = {
     q: sp.q?.slice(0, 100) || undefined,
     status: (REVIEW_STATUSES as string[]).includes(sp.status ?? "") ? (sp.status as ReviewStatus) : undefined,
     collector: sp.collector || undefined,
     skill: sp.skill || undefined,
-    assignee: sp.assignee || undefined,
+    team: superAdmin ? sp.team || undefined : undefined,
     page: Number(sp.page) || 1,
   };
   const [list, opts] = await Promise.all([listEpisodes(staff, filters), filterOptions(staff)]);
-  const superAdmin = isSuper(staff);
+  const filtered = !!(filters.q || filters.status || filters.collector || filters.skill || filters.team);
 
   return (
     <>
-      <PageHeader title="Episodes" subtitle="Every uploaded recording you can access. Open one to play, annotate and verify it." />
-      <form className="card mb-3 grid gap-2 p-3 sm:grid-cols-2 lg:grid-cols-[1fr_auto_auto_auto_auto_auto]">
+      <PageHeader
+        title={superAdmin ? "Episodes" : "All team episodes"}
+        subtitle={superAdmin ? "Every uploaded recording. Open one to play and review it." : "Everything your team has recorded, reviewed or not."}
+      />
+      <form className={`card mb-3 grid gap-2 p-3 sm:grid-cols-2 ${superAdmin ? "lg:grid-cols-[1fr_auto_auto_auto_auto_auto]" : "lg:grid-cols-[1fr_auto_auto_auto_auto]"}`}>
         <label className="relative">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" />
           <input name="q" defaultValue={filters.q} placeholder="Search collector, skill or id…" className="input pl-9" />
@@ -44,6 +48,17 @@ export default async function EpisodesPage({ searchParams }: { searchParams: SP 
             </option>
           ))}
         </select>
+        {superAdmin && (
+          <select name="team" defaultValue={filters.team ?? ""} className="input">
+            <option value="">All teams</option>
+            <option value="none">No team</option>
+            {opts.admins.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}&apos;s team
+              </option>
+            ))}
+          </select>
+        )}
         <select name="collector" defaultValue={filters.collector ?? ""} className="input">
           <option value="">All collectors</option>
           {opts.collectors.map((c) => (
@@ -60,28 +75,17 @@ export default async function EpisodesPage({ searchParams }: { searchParams: SP 
             </option>
           ))}
         </select>
-        <select name="assignee" defaultValue={filters.assignee ?? ""} className="input">
-          <option value="">Any reviewer</option>
-          <option value="me">Assigned to me</option>
-          {superAdmin && <option value="none">Unassigned</option>}
-          {superAdmin &&
-            opts.staff.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-        </select>
         <button className="rounded-[10px] bg-accent px-4 font-semibold text-accent-ink">Filter</button>
       </form>
       {list.rows.length ? (
         <>
-          <EpisodesTable rows={toRows(list.rows)} staff={opts.staff} canAssign={superAdmin} />
+          <EpisodesTable rows={toRows(list.rows)} />
           <Pager page={list.page} pages={list.pages} total={list.total} params={{ ...sp, page: undefined }} />
         </>
       ) : (
         <div className="card">
-          <Empty icon={Film} title="No episodes match">
-            {superAdmin ? "Try clearing the filters." : "Only collectors a super admin assigned to you show up here."}
+          <Empty icon={Film} title={filtered ? "No episodes match" : "No recordings yet"}>
+            {filtered ? "Try clearing the filters." : superAdmin ? "Uploads from the app appear here once they finish." : "Recordings from collectors on your team appear here."}
           </Empty>
         </div>
       )}

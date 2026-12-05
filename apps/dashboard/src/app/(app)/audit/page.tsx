@@ -10,11 +10,9 @@ export const metadata = { title: "Audit log" };
 const PAGE = 100;
 const TONE: Record<string, string> = {
   "auth.login_failed": "text-bad",
-  "auth.mfa_failed": "text-bad",
-  "episode.decrypt": "text-accent",
-  "device.create": "text-warn",
-  "device.update": "text-warn",
-  "device.delete": "text-bad",
+  "staff.disable": "text-warn",
+  "collector.ban": "text-warn",
+  "collector.erase": "text-bad",
 };
 
 export default async function AuditPage({ searchParams }: { searchParams: Promise<{ action?: string; staff?: string; page?: string }> }) {
@@ -30,17 +28,18 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   const q = (p: number) => `?${new URLSearchParams({ ...(sp.action ? { action: sp.action } : {}), ...(sp.staff ? { staff: sp.staff } : {}), page: String(p) })}`;
   return (
     <>
-      <PageHeader title="Audit log" subtitle="Append-only record of sign-ins, every decrypted view, and every change to people, access and keys." />
+      <PageHeader title="Audit log" subtitle="Append-only record of sign-ins, every recording opened, every review, and every change to admins, teams and collector accounts." />
       <form className="card mb-3 flex flex-wrap gap-2 p-3">
         <select name="action" defaultValue={sp.action ?? ""} className="input w-auto">
           <option value="">All actions</option>
           <option value="auth.">Sign-ins</option>
           <option value="episode.">Episode views & reviews</option>
-          <option value="annotation.">Annotations</option>
-          <option value="staff.">Team changes</option>
-          <option value="assignment.">Access grants</option>
-          <option value="device.">Device keys</option>
-          <option value="stt.">Speech-to-text</option>
+          <option value="staff.">Admin accounts</option>
+          <option value="team.">Team changes</option>
+          <option value="collector.">Collector bans & deletions</option>
+          <option value="skill">Skills</option>
+          <option value="pipeline.">Pipeline</option>
+          <option value="assignment.">Access grants (before teams)</option>
         </select>
         <select name="staff" defaultValue={sp.staff ?? ""} className="input w-auto">
           <option value="">Anyone</option>

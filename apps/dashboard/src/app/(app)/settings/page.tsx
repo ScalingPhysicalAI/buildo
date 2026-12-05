@@ -1,13 +1,10 @@
-import { ShieldCheck, ShieldOff } from "lucide-react";
-import Link from "next/link";
 import { Suspense } from "react";
 
-import { SttProviders } from "@/components/admin/SttProviders";
 import { ChangePasswordForm } from "@/components/auth/forms";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { fmtRelative } from "@/lib/format";
-import { isSuper } from "@/server/access";
+import { ROLE_LABEL } from "@/server/access";
 import { requireStaffPage } from "@/server/auth";
 import { prisma } from "@/server/db";
 
@@ -15,16 +12,11 @@ export const metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
   const { staff, session } = await requireStaffPage();
-  const [providers, sessions] = await Promise.all([
-    isSuper(staff)
-      ? prisma.sttProvider.findMany({ select: { id: true, name: true, kind: true, model: true, baseUrl: true, enabled: true }, orderBy: { name: "asc" } })
-      : Promise.resolve([]),
-    prisma.staffSession.findMany({
-      where: { staffId: staff.id, revokedAt: null, expiresAt: { gt: new Date() } },
-      orderBy: { lastSeenAt: "desc" },
-      take: 10,
-    }),
-  ]);
+  const sessions = await prisma.staffSession.findMany({
+    where: { staffId: staff.id, revokedAt: null, expiresAt: { gt: new Date() } },
+    orderBy: { lastSeenAt: "desc" },
+    take: 10,
+  });
   return (
     <>
       <PageHeader title="Settings" />
@@ -37,22 +29,7 @@ export default async function SettingsPage() {
             <dt className="text-muted">Email</dt>
             <dd>{staff.email}</dd>
             <dt className="text-muted">Role</dt>
-            <dd>{isSuper(staff) ? "Super admin" : "Executive"}</dd>
-            <dt className="text-muted">Two-factor</dt>
-            <dd>
-              {staff.totpEnabledAt ? (
-                <span className="inline-flex items-center gap-1 text-ok">
-                  <ShieldCheck className="size-4" /> On
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-2 text-warn">
-                  <ShieldOff className="size-4" /> Off ·{" "}
-                  <Link className="text-accent underline" href="/setup-2fa">
-                    turn it on
-                  </Link>
-                </span>
-              )}
-            </dd>
+            <dd>{ROLE_LABEL[staff.role]}</dd>
             <dt className="text-muted">Theme</dt>
             <dd>
               <ThemeToggle />
@@ -74,16 +51,6 @@ export default async function SettingsPage() {
             <ChangePasswordForm stayOnPage />
           </Suspense>
         </section>
-        {isSuper(staff) && (
-          <section className="card p-5 lg:col-span-2">
-            <h2 className="font-semibold">Speech-to-text providers</h2>
-            <p className="mb-4 text-sm text-muted">
-              Chrome&apos;s built-in recognition is the default. Plug in any other service here; reviewers pick one in the annotation panel. Audio is sent to the provider by
-              the server, so keys stay private.
-            </p>
-            <SttProviders providers={providers} />
-          </section>
-        )}
       </div>
     </>
   );

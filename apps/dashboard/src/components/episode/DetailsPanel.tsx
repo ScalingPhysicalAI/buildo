@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, KeyRound, ShieldCheck } from "lucide-react";
+import { AlertTriangle, Eye, KeyRound, ShieldCheck } from "lucide-react";
 
 import { fmtBytes, fmtClock, fmtDate, fmtDuration } from "@/lib/format";
 import type { EpisodeManifest } from "@/server/episode-views";
@@ -36,6 +36,25 @@ export function DetailsPanel({ m }: { m: EpisodeManifest }) {
         </div>
       </section>
 
+      {m.source === "preview" ? (
+        <section>
+          <h3 className="label">
+            <span className="inline-flex items-center gap-1.5">
+              <Eye className="size-3.5 text-info" /> Preview recording
+            </span>
+          </h3>
+          <p className="text-sm text-muted">
+            Recorded on the app&apos;s Preview screen, with the glasses and gloves in their test mode. That stream isn&apos;t encrypted, so it&apos;s shown exactly as
+            recorded; nothing was decrypted.
+          </p>
+          <div className="mt-2 divide-y divide-line">
+            <Row k="Left camera" v={d.video.left.frames ? `${d.video.left.frames} frames` : "—"} />
+            <Row k="Right camera" v={d.video.right.frames ? `${d.video.right.frames} frames` : "—"} />
+            <Row k="Left glove" v={d.gloves.left.present ? `${d.gloves.left.good} samples` : "—"} />
+            <Row k="Right glove" v={d.gloves.right.present ? `${d.gloves.right.good} samples` : "—"} />
+          </div>
+        </section>
+      ) : (
       <section>
         <h3 className="label">
           <span className="inline-flex items-center gap-1.5">
@@ -56,6 +75,7 @@ export function DetailsPanel({ m }: { m: EpisodeManifest }) {
           Every record is authenticated (HMAC / SRTP auth tag) before it&apos;s decrypted on the server, in memory. Device keys never reach this browser.
         </p>
       </section>
+      )}
 
       {d.warnings.length > 0 && (
         <section className="rounded-xl border border-warn/40 bg-warn-soft p-3">
