@@ -1,5 +1,6 @@
 import "server-only";
 
+import { createHash } from "node:crypto";
 import { cache } from "react";
 import bcrypt from "bcryptjs";
 import { SignJWT, jwtVerify } from "jose";
@@ -82,12 +83,34 @@ export async function getSessionUserId(request?: Request): Promise<string | null
   }
   if (!token) return null;
 
+  let userId: string;
   try {
     const { payload } = await jwtVerify(token, getSecretKey());
-    return typeof payload.sub === "string" ? payload.sub : null;
+    if (typeof payload.sub !== "string") return null;
+    userId = payload.sub;
   } catch {
     return null;
   }
+  // A banned or erased account loses every session at once (the JWT itself
+  // can't be revoked), so check the account on each request.
+  const account = await prisma.user.findUnique({ where: { id: userId }, select: { bannedAt: true, deletedAt: true } });
+  if (!account || isLockedOut(account)) return null;
+  return userId;
+}
+
+/**
+ * The placeholder email an account gets when a dashboard super admin erases
+ * it: a one-way hash of the old email, so that email can't sign up again.
+ * Keep in sync with apps/dashboard/src/server/team.ts (erasedEmailFor).
+ */
+export function erasedEmailFor(email: string) {
+  const h = createHash("sha256").update(`looni-erased\0${email.trim().toLowerCase()}`).digest("hex").slice(0, 40);
+  return `erased-${h}@deleted.invalid`;
+}
+
+/** Banned by a dashboard super admin, or account erased. */
+export function isLockedOut(u: { bannedAt: Date | null; deletedAt: Date | null }) {
+  return u.bannedAt != null || u.deletedAt != null;
 }
 
 /**

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { prisma } from "@/lib/prisma";
-import { createSessionCookie, toSafeUser, verifyPassword } from "@/lib/auth";
+import { createSessionCookie, isLockedOut, toSafeUser, verifyPassword } from "@/lib/auth";
 import { loginSchema } from "@/lib/validations";
 
 export async function POST(request: Request) {
@@ -20,6 +20,10 @@ export async function POST(request: Request) {
 
   if (!user || !(await verifyPassword(password, user.passwordHash))) {
     return NextResponse.json({ error: "Invalid email or password" }, { status: 401 });
+  }
+
+  if (isLockedOut(user)) {
+    return NextResponse.json({ error: "This account has been disabled. Contact your team lead." }, { status: 403 });
   }
 
   const token = await createSessionCookie(user.id);

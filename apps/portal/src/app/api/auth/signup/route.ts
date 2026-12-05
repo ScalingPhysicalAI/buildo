@@ -3,7 +3,7 @@ import { randomBytes } from "crypto";
 import { Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
-import { createSessionCookie, hashPassword, toSafeUser } from "@/lib/auth";
+import { createSessionCookie, erasedEmailFor, hashPassword, toSafeUser } from "@/lib/auth";
 import { signupSchema } from "@/lib/validations";
 import { sendVerificationEmail } from "@/lib/mailer";
 
@@ -21,6 +21,11 @@ export async function POST(request: Request) {
   }
 
   const { name, email, password, role, referralCode } = parsed.data;
+
+  // An account erased by a super admin is banned for good: its email can't sign up again.
+  if (await prisma.user.findUnique({ where: { email: erasedEmailFor(email) }, select: { id: true } })) {
+    return NextResponse.json({ error: "This email can't be used to sign up. Contact your team lead." }, { status: 403 });
+  }
   const passwordHash = await hashPassword(password);
   const emailVerifyToken = randomBytes(32).toString("hex");
   const emailVerifyExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 h

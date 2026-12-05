@@ -35,6 +35,13 @@ model User {
   passwordHash String
   role         Role   @default(DEVELOPER)
 
+  // Set by a dashboard super admin. A banned account can't sign in or use
+  // any API (checked in src/lib/auth.ts). deletedAt marks an account whose
+  // personal details were erased: the row stays so the recordings it made,
+  // and their reviews, are kept.
+  bannedAt  DateTime?
+  deletedAt DateTime?
+
   walletAddress String? @unique
 
   tokenBalance Int @default(0)
@@ -262,7 +269,9 @@ enum CollectionStatus {
 model SkillCollectionSession {
   id     String @id @default(cuid())
   userId String
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Restrict: recordings outlive their collector's account. Accounts are
+  // never hard-deleted from the dashboard, only banned and anonymised.
+  user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
 
   skillId String
   skill   SkillDefinition @relation(fields: [skillId], references: [id])
@@ -468,9 +477,11 @@ model GadgetOrder {
 // access, and disabling a staff member revokes their sessions instantly.
 // ===========================================================================
 
+// Exactly two roles. A super admin is never created from the UI: the first
+// one comes from DASHBOARD_ADMIN_EMAIL/PASSWORD at first sign-in.
 enum StaffRole {
-  SUPER_ADMIN // the CEO: every collector, every episode, keys, staff, audit
-  EXECUTIVE // sees only the collectors a super admin assigned to them
+  SUPER_ADMIN // the CEO: every collector and episode, admins, skills, audit
+  ADMIN // runs a team: sees and reviews only the collectors on their team
 }
 
 model StaffUser {
@@ -478,17 +489,8 @@ model StaffUser {
   email        String    @unique
   name         String
   passwordHash String
-  role         StaffRole @default(EXECUTIVE)
+  role         StaffRole @default(ADMIN)
   active       Boolean   @default(true)
-
-  // Per-executive capabilities (super admins implicitly have all of them).
-  canAnnotate Boolean @default(true)
-  canReview   Boolean @default(true)
-
-  // RFC 6238 TOTP secret, AES-256-GCM encrypted under DASHBOARD_KEK.
-  // totpEnabledAt is set only after the first code is verified.
-  totpSecretEnc String?
-  totpEnabledAt DateTime?
 
   mustChangePassword Boolean   @default(true)
   lastLoginAt        DateTime?
@@ -499,9 +501,7 @@ model StaffUser {
   sessions        StaffSession[]
   assignments     CollectorAssignment[] @relation("AssignmentStaff")
   assignmentsMade CollectorAssignment[] @relation("AssignmentGrantor")
-  reviewsAssigned EpisodeReview[]       @relation("ReviewAssignee")
   reviewsDone     EpisodeReview[]       @relation("ReviewReviewer")
-  annotations     EpisodeAnnotation[]
   auditLogs       StaffAuditLog[]
 }
 
@@ -511,8 +511,6 @@ model StaffSession {
   staffId    String
   staff      StaffUser @relation(fields: [staffId], references: [id], onDelete: Cascade)
   tokenHash  String    @unique
-  // false until the second factor is checked (when TOTP is enabled).
-  mfaPassed  Boolean   @default(false)
   ip         String?
   userAgent  String?
   createdAt  DateTime  @default(now())
@@ -523,20 +521,21 @@ model StaffSession {
   @@index([staffId])
 }
 
-// "Executive X may see collector Y's data", optionally time-boxed. This is
-// the access grant: executives never receive device keys themselves.
+// Team membership: collector Y is on admin X's team. A collector is on at
+// most one team (unique collectorId); with no row they are "unassigned" and
+// only super admins see them. An admin sees and reviews everything their
+// team members recorded, including recordings made before they joined, so
+// moving a collector to another team hands over all their data with them.
 model CollectorAssignment {
   id          String     @id @default(cuid())
   staffId     String
   staff       StaffUser  @relation("AssignmentStaff", fields: [staffId], references: [id], onDelete: Cascade)
-  collectorId String // User.id of the data collector
+  collectorId String     @unique // User.id of the data collector
   grantedById String?
   grantedBy   StaffUser? @relation("AssignmentGrantor", fields: [grantedById], references: [id], onDelete: SetNull)
-  expiresAt   DateTime?
   createdAt   DateTime   @default(now())
 
-  @@unique([staffId, collectorId])
-  @@index([collectorId])
+  @@index([staffId])
 }
 
 // A device pair's board keys, encrypted at rest under DASHBOARD_KEK
@@ -559,19 +558,17 @@ model DevicePair {
 
 enum ReviewStatus {
   PENDING
-  IN_REVIEW
   APPROVED
   REJECTED
   NEEDS_RERECORD
 }
 
-// Verification state of one uploaded episode (SkillCollectionSession).
+// Verification state of one uploaded episode (SkillCollectionSession). No row
+// means PENDING. Who reviews it follows from the collector's team.
 model EpisodeReview {
   id           String       @id @default(cuid())
   collectionId String       @unique
   status       ReviewStatus @default(PENDING)
-  assigneeId   String?
-  assignee     StaffUser?   @relation("ReviewAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
   reviewerId   String?
   reviewer     StaffUser?   @relation("ReviewReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
   note         String?
@@ -580,50 +577,7 @@ model EpisodeReview {
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
 
-  @@index([assigneeId])
   @@index([status])
-}
-
-enum AnnotationSource {
-  MANUAL
-  BROWSER_SPEECH // Web Speech API (Chrome)
-  PROVIDER // server-side STT provider (Whisper-compatible, Deepgram, ...)
-}
-
-// A time-ranged label on an episode's video timeline.
-model EpisodeAnnotation {
-  id           String           @id @default(cuid())
-  collectionId String
-  authorId     String
-  author       StaffUser        @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  startMs      Int
-  endMs        Int
-  text         String
-  label        String? // e.g. gesture name: "grasp", "pinch", "release"
-  source       AnnotationSource @default(MANUAL)
-  providerName String?
-  createdAt    DateTime         @default(now())
-  updatedAt    DateTime         @updatedAt
-
-  @@index([collectionId, startMs])
-}
-
-enum SttProviderKind {
-  OPENAI_COMPATIBLE // OpenAI, Groq, any /v1/audio/transcriptions endpoint
-  DEEPGRAM
-}
-
-// Speech-to-text providers a super admin plugs in (API keys encrypted).
-model SttProvider {
-  id        String          @id @default(cuid())
-  name      String          @unique
-  kind      SttProviderKind
-  baseUrl   String?
-  model     String?
-  apiKeyEnc String
-  enabled   Boolean         @default(true)
-  createdAt DateTime        @default(now())
-  updatedAt DateTime        @updatedAt
 }
 
 // Append-only: every sign-in, every decrypted view, every admin change.

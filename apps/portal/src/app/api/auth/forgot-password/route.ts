@@ -23,7 +23,8 @@ export async function POST(request: Request) {
 
   // Always respond the same way whether or not the account exists, so this
   // endpoint can't be used to enumerate registered emails.
-  if (user) {
+  // Banned or erased accounts get no reset email (the reset would be refused anyway).
+  if (user && !user.bannedAt && !user.deletedAt) {
     const passwordResetToken = randomBytes(32).toString("hex");
     const passwordResetExpiry = new Date(Date.now() + 60 * 60 * 1000); // 1 h
 
