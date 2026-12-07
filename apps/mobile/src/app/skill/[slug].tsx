@@ -687,14 +687,12 @@ export default function SkillDetailScreen() {
 
   // ---------------------------------------------------------------- instructions / review
 
-  const deviceRow = (label: string, ok: boolean, detail: string) => (
-    <View key={label} style={styles.deviceRow}>
-      <View style={[styles.dot, { backgroundColor: ok ? colors.success : colors.sandDark }]} />
-      <Text style={styles.deviceLabel}>{label}</Text>
-      <Text style={styles.deviceDetail}>{detail}</Text>
+  const chip = (label: string, ok: boolean) => (
+    <View key={label} style={styles.chip}>
+      <View style={[styles.dotSmall, { backgroundColor: ok ? colors.success : colors.border }]} />
+      <Text style={[styles.chipText, ok && { color: colors.textPrimary }]}>{label}</Text>
     </View>
   );
-  const gloveDetail = (s: GloveSessionState) => (s === "ble_ready" ? "Connected" : s === "connecting_ble" ? "Connecting…" : s === "idle" || s === "ble_disconnected" ? "Not connected" : "Busy");
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={[styles.container, { paddingTop: insets.top + spacing.md, paddingBottom: spacing.xl }]}>
@@ -751,17 +749,21 @@ export default function SkillDetailScreen() {
           <Text style={styles.instructionsLabel}>How to record it</Text>
           <Text style={styles.instructions}>{entry.instructions}</Text>
 
-          <View style={styles.devicesCard}>
-            <Text style={styles.devicesTitle}>Your devices</Text>
-            {deviceRow("Glasses", glassesReady, glassesReady ? "Connected" : glassesState === "connecting_ble" ? "Connecting…" : glassesState === "idle" || glassesState === "ble_disconnected" ? "Not connected" : "Busy")}
-            {deviceRow("Left glove", gloveStates.left === "ble_ready", gloveDetail(gloveStates.left))}
-            {deviceRow("Right glove", gloveStates.right === "ble_ready", gloveDetail(gloveStates.right))}
-            {deviceRow("Phone storage", roomMinutes === null || roomMinutes >= MIN_START_MINUTES, roomMinutes === null ? "Unknown" : `Room for ~${roomMinutes >= 600 ? "10+ h" : `${roomMinutes} min`}`)}
-            <Text style={styles.devicesHint}>{blocker ?? "Ready. Glasses and at least one glove are needed; both gloves if you use both hands."}</Text>
-            {(!glassesReady || readyGloves.length === 0) && (
-              <Button label="Connect devices" variant="secondary" onPress={() => router.push("/(app)/pair")} style={{ marginTop: spacing.sm }} />
-            )}
-          </View>
+          {/* Device status: one small line, not the main thing on the screen. */}
+          <Pressable style={styles.statusStrip} onPress={() => router.push("/(app)/pair")} hitSlop={6}>
+            {chip("Glasses", glassesReady)}
+            {chip("L glove", gloveStates.left === "ble_ready")}
+            {chip("R glove", gloveStates.right === "ble_ready")}
+            <Text style={styles.chipText}>· {roomMinutes === null ? "storage ?" : roomMinutes >= 600 ? "10+ h free" : `${roomMinutes} min free`}</Text>
+          </Pressable>
+          {blocker && (
+            <Pressable onPress={() => router.push("/(app)/pair")} hitSlop={6}>
+              <Text style={styles.statusHint}>
+                {blocker}
+                {!glassesReady || readyGloves.length === 0 ? <Text style={styles.statusLink}> Connect ›</Text> : null}
+              </Text>
+            </Pressable>
+          )}
 
           {saved.map((rec) => (
             <View key={rec.episodeName} style={styles.pendingCard}>
@@ -1154,6 +1156,38 @@ const makeStyles = (colors: Colors) =>
     fontFamily: fonts.body,
     fontSize: 13,
     color: colors.white,
+  },
+  statusStrip: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: spacing.sm,
+    marginTop: spacing.md,
+  },
+  chip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  dotSmall: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+  },
+  chipText: {
+    fontFamily: fonts.technical,
+    fontSize: 11,
+    color: colors.textMuted,
+  },
+  statusHint: {
+    fontFamily: fonts.body,
+    fontSize: 12,
+    color: colors.textMuted,
+    marginTop: 4,
+  },
+  statusLink: {
+    fontFamily: fonts.bodySemiBold,
+    color: colors.accent,
   },
   devicesCard: {
     backgroundColor: colors.surface,

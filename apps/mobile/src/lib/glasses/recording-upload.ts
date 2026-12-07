@@ -77,7 +77,7 @@ class HttpStatusError extends Error {
 
 /** Network errors, 5xx and 429 are worth retrying; other 4xx are not (except 403, handled by the caller). */
 function retryable(err: unknown): boolean {
-  if (err instanceof HttpStatusError) return err.status >= 500 || err.status === 429 || err.status === 408;
+  if (err instanceof HttpStatusError) return (err.status >= 500 && err.status !== 507) || err.status === 429 || err.status === 408;
   return true;
 }
 
@@ -103,6 +103,10 @@ function blobError(status: number, body: string): HttpStatusError {
     reason = typeof j.error === "string" ? j.error : (j.error?.message ?? j.error?.code ?? "");
   } catch {
     reason = body.slice(0, 200);
+  }
+  // The server's storage is full (plan quota). Retrying can't help; an admin has to free or add space.
+  if (/quota|storage limit|exceed/i.test(reason)) {
+    return new HttpStatusError(507, "The server's storage is full, so nothing more can be uploaded right now. Tell your admin. Your recording is safe on this phone");
   }
   return new HttpStatusError(status, `storage answered ${status}${reason ? `: ${reason}` : ""}`);
 }
