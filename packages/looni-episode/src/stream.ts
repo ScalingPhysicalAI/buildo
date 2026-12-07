@@ -20,6 +20,9 @@
 import {
   ARTIFACT_VERSION,
   frameTimesMs,
+  clockSyncsOf,
+  gloveVideoSpan,
+  lastTime,
   FRAMES_PER_CHUNK,
   GLOVE_SAMPLES_PER_FILE,
   SIDES,
@@ -524,7 +527,7 @@ async function finish(state: EpisodeJobState, sources: RawSources, keyRing: Devi
 
   const rtpIndex = {} as Record<Side, Map<number, number>>;
   for (const side of SIDES) rtpIndex[side] = new Map(state.video[side].rtpTs.map((ts, i) => [ts, i]));
-  const { detections, events, shiftMs } = timeline(messages, { left: state.video.left.t, right: state.video.right.t }, rtpIndex);
+  const { detections, events, shiftMs, clockMs } = timeline(messages, { left: state.video.left.t, right: state.video.right.t }, rtpIndex);
 
   const warnings = [...state.warnings];
   if (state.source === "preview") {
@@ -551,6 +554,7 @@ async function finish(state: EpisodeJobState, sources: RawSources, keyRing: Devi
       file: g.files[0] ?? null,
       bootId: g.count ? g.bootId : null,
       calibration: state.calibration[side],
+      video: g.count ? gloveVideoSpan(clockSyncsOf(state.episode), side, g.bootId, g.t0, g.lastT, clockMs, lastTime(video)) : null,
     };
     if (g.files.length) gloves[side].files = g.files;
   }

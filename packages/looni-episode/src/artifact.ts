@@ -64,6 +64,14 @@ export interface ArtifactManifest {
       bootId?: number | null;
       /** The app's hand calibration at recording time, when the app saved one. */
       calibration?: GloveCalibration | null;
+      /**
+       * Where this glove's first and last samples fall on the video timeline
+       * (ms), from the app's clock checks (see `gloveVideoSpan`). A player
+       * maps video time v to glove time (relative to the first sample) as
+       * (v - startMs) * durationMs / (endMs - startMs). Absent: no clock
+       * checks (older app versions, Preview) -- line them up by hand.
+       */
+      video?: { startMs: number; endMs: number } | null;
     }
   >;
   /** Episode events on the video timeline (start/stop/slave_lost/...). */
@@ -99,7 +107,13 @@ export function timeline(
   messages: Record<string, unknown>[],
   t: Record<Side, number[]>,
   rtpIndex: Record<Side, Map<number, number>>
-): { detections: ArtifactManifest["detections"]; events: ArtifactManifest["events"]; shiftMs: Record<Side, number> } {
+): {
+  detections: ArtifactManifest["detections"];
+  events: ArtifactManifest["events"];
+  shiftMs: Record<Side, number>;
+  /** Glasses clock -> video timeline: video ms = t_us / 1000 + clockMs (null: no frame matched). */
+  clockMs: number | null;
+} {
   const detections = { left: [], right: [] } as ArtifactManifest["detections"];
   // Per side: video time (ms) - capture time on the glasses' clock (ms).
   const offsets: Record<Side, number[]> = { left: [], right: [] };
@@ -135,7 +149,84 @@ export function timeline(
     const tMs = ref !== null && typeof m.t_us === "number" ? Math.max(0, Math.round(m.t_us / 1000 + ref - base)) : 0;
     events.push({ tMs, event: String(m.event), detail: typeof m.reason === "string" ? m.reason : undefined });
   }
-  return { detections, events, shiftMs };
+  return { detections, events, shiftMs, clockMs: ref !== null ? ref - base : null };
+}
+
+/** A phone <-> device clock check from the app (episode.json "clockSyncs"; mobile lib/clock-sync.ts). */
+export interface ClockSync {
+  device: string;
+  tag?: string;
+  /** Phone time, ms. */
+  atMs: number;
+  /** Device clock - phone clock, µs. */
+  offsetUs: number;
+  rttUs?: number;
+  boot?: number | null;
+}
+
+export function clockSyncsOf(episode: Record<string, unknown> | null | undefined): ClockSync[] {
+  const list = episode?.clockSyncs;
+  if (!Array.isArray(list)) return [];
+  return list.filter(
+    (x): x is ClockSync =>
+      !!x && typeof x === "object" && typeof x.device === "string" && Number.isFinite(x.atMs) && Number.isFinite(x.offsetUs)
+  );
+}
+
+/** A device's offset (µs) at phone time `atMs`: straight line through its checks (drift), flat past the ends. */
+function offsetAt(syncs: ClockSync[], atMs: number): number {
+  if (syncs.length === 1) return syncs[0].offsetUs;
+  const a = syncs[0];
+  const b = syncs[syncs.length - 1];
+  if (b.atMs === a.atMs) return a.offsetUs;
+  const k = Math.min(1, Math.max(0, (atMs - a.atMs) / (b.atMs - a.atMs)));
+  return a.offsetUs + k * (b.offsetUs - a.offsetUs);
+}
+
+/** The checks for one device, oldest first; for a glove only those from the boot its samples came from. */
+function syncsFor(all: ClockSync[], device: string, boot: number | null | undefined): ClockSync[] {
+  return all
+    .filter((x) => x.device === device && (boot == null || x.boot == null || x.boot === boot))
+    .sort((p, q) => p.atMs - q.atMs);
+}
+
+/**
+ * Where a glove's samples [t0Ms, lastMs] (its own clock, ms since boot) fall
+ * on the video timeline: glove clock -> phone clock (its checks) -> glasses
+ * clock (theirs) -> video (`clockMs` from `timeline`). Null without the
+ * checks or the glasses' frame timing.
+ */
+export function gloveVideoSpan(
+  syncs: ClockSync[],
+  side: Side,
+  boot: number | null | undefined,
+  t0Ms: number | null,
+  lastMs: number | null,
+  clockMs: number | null,
+  videoEndMs: number
+): { startMs: number; endMs: number } | null {
+  const glove = syncsFor(syncs, `${side}-glove`, boot);
+  const glasses = syncsFor(syncs, "glasses", undefined);
+  if (!glove.length || !glasses.length || clockMs === null || t0Ms === null || lastMs === null) return null;
+  const toVideo = (gloveMs: number) => {
+    // Phone time of the sample: first guess with the first check, then once more at that time (drift).
+    let phoneMs = gloveMs - glove[0].offsetUs / 1000;
+    phoneMs = gloveMs - offsetAt(glove, phoneMs) / 1000;
+    const glassesUs = phoneMs * 1000 + offsetAt(glasses, phoneMs);
+    return glassesUs / 1000 + clockMs;
+  };
+  const startMs = Math.round(toVideo(t0Ms));
+  const endMs = Math.round(toVideo(lastMs));
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || (lastMs > t0Ms && endMs <= startMs)) return null;
+  // Glove and video were recorded together: a result nowhere near the video
+  // means a bad check (or a clock reset it didn't see) -- leave it to the slider.
+  if (startMs > videoEndMs + 60_000 || endMs < -60_000) return null;
+  return { startMs, endMs };
+}
+
+/** End of the video on the shared timeline (ms; 0 without video). */
+export function lastTime(video: Record<Side, { timesMs: number[] }>): number {
+  return Math.max(0, ...SIDES.map((s) => video[s].timesMs.at(-1) ?? 0));
 }
 
 /** Frame times on the shared timeline (see `timeline`). */
@@ -155,7 +246,7 @@ export function buildManifest(ep: DecryptedEpisode): ArtifactManifest {
   }
 
   const t = { left: ep.video.left.frames.map((f) => f.t), right: ep.video.right.frames.map((f) => f.t) };
-  const { detections: d, events, shiftMs } = timeline(ep.data.messages, t, rtpIndex);
+  const { detections: d, events, shiftMs, clockMs } = timeline(ep.data.messages, t, rtpIndex);
   Object.assign(detections, d);
   for (const side of SIDES) video[side].timesMs = frameTimesMs(t[side], shiftMs[side]);
 
@@ -168,6 +259,7 @@ export function buildManifest(ep: DecryptedEpisode): ArtifactManifest {
       file: null,
       bootId: s.length ? s[0].bootId : null,
       calibration: ep.gloves[side].calibration,
+      video: s.length ? gloveVideoSpan(clockSyncsOf(ep.episode), side, s[0].bootId, s[0].tMs, s[s.length - 1].tMs, clockMs, lastTime(video)) : null,
     };
   }
 
