@@ -12,7 +12,6 @@ export interface SkillDefinition {
   summary: string;
   instructions: string;
   category: string;
-  reward: number;
   active: boolean;
   isCustom: boolean;
   createdAt: string;
@@ -27,12 +26,13 @@ export interface SkillCollectionSession {
   durationSec: number | null;
   videoUrl: string | null;
   sizeBytes: number | null;
-  rewardPaid: boolean;
   trainStartedAt: string | null;
   trainEndsAt: string | null;
   createdAt: string;
   updatedAt: string;
   skill?: SkillDefinition;
+  /** The admin review of this recording, if any (only on the catalog's latest-per-skill). */
+  review?: { status: "PENDING" | "APPROVED" | "REJECTED" | "NEEDS_RERECORD"; note: string | null; reviewedAt: string | null } | null;
 }
 
 export interface SkillCatalogEntry extends SkillDefinition {

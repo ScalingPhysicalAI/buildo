@@ -12,6 +12,7 @@ import { useTheme } from "../../lib/theme-context";
 import type { UseCase } from "../../lib/use-cases";
 import type { SkillCatalogEntry } from "../../lib/skills-api";
 import { fonts, radii, spacing, type Colors } from "../../theme";
+import { isSkillDone } from "../../lib/skill-status";
 
 const GREETINGS = [
   "Let's make today count.",
@@ -38,7 +39,7 @@ function useCaseProgress(useCase: UseCase, catalog: SkillCatalogEntry[]) {
   const total = useCase.skillSlugs.length;
   const done = useCase.skillSlugs.filter((slug) => {
     const entry = catalog.find((s) => s.slug === slug);
-    return !!entry?.collection && entry.collection.status !== "FAILED";
+    return isSkillDone(entry?.collection);
   }).length;
   return { done, total };
 }

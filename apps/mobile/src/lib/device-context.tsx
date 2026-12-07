@@ -3,7 +3,7 @@
 // (left/right -- see PROTOCOL.md's own left/right update) all live here,
 // shared via context so every screen talks to the exact same live
 // connections.
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { GlassesSession, type SessionState } from "./glasses/glasses-session";
 import { GloveSession, type GloveSessionState } from "./gloves/glove-session";
@@ -108,6 +108,8 @@ interface DeviceState {
   connectGlasses: () => void;
   connectGlove: (side: GloveSide) => void;
   disconnect: (device: "glasses" | "left-glove" | "right-glove") => void;
+  /** Epoch ms of the user's last own Disconnect for a device (0 if never). */
+  lastManualDisconnectAt: (device: "glasses" | "left-glove" | "right-glove") => number;
   // Last-resort recovery when a connect keeps timing out even though the
   // board shows up in a scan -- see GlassesSession.resetBleManually's own
   // comment. Resolves/rejects so the UI can show whether it actually ran.
@@ -173,7 +175,10 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
     (side === "left" ? left : right).connect();
   }
 
+  // When the user last disconnected each device themselves (so that isn't reported as a dropout).
+  const manualDisconnects = useRef<Record<string, number>>({});
   function disconnect(device: "glasses" | "left-glove" | "right-glove") {
+    manualDisconnects.current[device] = Date.now();
     if (device === "glasses") glassesSession.disconnectBleManually().catch(() => undefined);
     if (device === "left-glove") left.disconnect();
     if (device === "right-glove") right.disconnect();
@@ -198,6 +203,7 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
         connectGlasses,
         connectGlove,
         disconnect,
+        lastManualDisconnectAt: (device: "glasses" | "left-glove" | "right-glove") => manualDisconnects.current[device] ?? 0,
         resetBle,
         glassesSession,
         leftGloveSession: left.session,

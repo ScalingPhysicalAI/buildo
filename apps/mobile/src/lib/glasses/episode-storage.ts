@@ -41,6 +41,30 @@ const GLOVE_FLUSH_BATCH_SIZE = 16;
 // How much of a file buildZip() reads at once.
 const ZIP_CHUNK_BYTES = 1024 * 1024;
 
+// Video arrives as thousands of small RTP packets a second per camera; one
+// native write per packet (two, with its length prefix) is a lot of bridge
+// traffic for an hour-long recording. Packets are collected per camera and
+// written in pieces of about this size instead (same bytes, same order).
+const VIDEO_FLUSH_BYTES = 256 * 1024;
+
+// How often a recording in progress saves meta.json (+ recording.json), so a
+// crash, a killed app or a dead battery leaves a recording that can still be
+// decrypted and uploaded instead of hours of unreadable files. The server
+// needs meta.json's session ids/keys info to decrypt anything at all.
+export const CHECKPOINT_INTERVAL_MS = 10_000;
+
+/** Written while recording; its presence without episode.json means the recording was cut off. */
+export const IN_PROGRESS_FILE = "recording.json";
+
+// Recordings being written right now in this app process. A folder with
+// recording.json but no episode.json that isn't in here was cut off (the
+// app died mid-recording) and is recovered by listSavedRecordings().
+const activeRecordings = new Set<string>();
+export function markRecordingActive(name: string, active: boolean) {
+  if (active) activeRecordings.add(name);
+  else activeRecordings.delete(name);
+}
+
 export interface EpisodeMeta {
   episodeName: string;
   environment: string;
@@ -84,6 +108,13 @@ export class EpisodeRecorder {
   private gloveFrameCount = { left: 0, right: 0 };
   private glovePending: { left: Uint8Array[]; right: Uint8Array[] } = { left: [], right: [] };
   private readonly startedAtMs = Date.now();
+  private videoPending: { left: Uint8Array[]; right: Uint8Array[] } = { left: [], right: [] };
+  private videoPendingBytes = { left: 0, right: 0 };
+  private bytesWritten = 0;
+  private lastAt = { videoLeft: 0, videoRight: 0, data: 0, gloveLeft: 0, gloveRight: 0 };
+  private dataStartedAtMs: number | null = null;
+  private checkpointTimer: ReturnType<typeof setInterval> | null = null;
+  private finished = false;
 
   private hello: unknown = null;
   private dataHellos: unknown[] = [];
@@ -123,6 +154,74 @@ export class EpisodeRecorder {
     this.videoHandles.right = this.openVideoFile("right");
     this.gloveHandles.left = this.openGloveFile("left");
     this.gloveHandles.right = this.openGloveFile("right");
+
+    markRecordingActive(meta.episodeName, true);
+    this.checkpoint();
+    this.checkpointTimer = setInterval(() => {
+      try {
+        this.checkpoint();
+      } catch (err) {
+        console.warn("[recorder] checkpoint failed:", err);
+      }
+    }, CHECKPOINT_INTERVAL_MS);
+  }
+
+  /**
+   * Marks when every required stream was confirmed flowing; the recording's
+   * reported duration counts from here (not from when the devices were still
+   * joining Wi-Fi).
+   */
+  markDataStarted() {
+    this.dataStartedAtMs ??= Date.now();
+  }
+
+  /** Counters for the live status display; counts include data not yet flushed to disk. */
+  liveStats() {
+    return {
+      packets: { ...this.packetCount },
+      dataLines: this.dataLineCount,
+      gloveFrames: { left: this.gloveFrameCount.left + this.glovePending.left.length, right: this.gloveFrameCount.right + this.glovePending.right.length },
+      bytes: this.bytesWritten + this.videoPendingBytes.left + this.videoPendingBytes.right,
+      lastAt: { ...this.lastAt },
+    };
+  }
+
+  /** Flushes what's buffered and saves meta.json + recording.json (see CHECKPOINT_INTERVAL_MS). */
+  checkpoint() {
+    if (this.finished) return;
+    this.flushVideo("left");
+    this.flushVideo("right");
+    this.flushGloveBuffer("left");
+    this.flushGloveBuffer("right");
+    this.writeMeta();
+    const now = Date.now();
+    new File(this.directory, IN_PROGRESS_FILE).write(
+      JSON.stringify({
+        name: this.meta.episodeName,
+        ...this.meta,
+        startedAt: new Date(this.dataStartedAtMs ?? this.startedAtMs).toISOString(),
+        checkpointAt: new Date(now).toISOString(),
+        durationSec: Math.max(0, Math.round((now - (this.dataStartedAtMs ?? this.startedAtMs)) / 1000)),
+        packetCount: { ...this.packetCount },
+        dataLineCount: this.dataLineCount,
+        gloveFrameCount: { ...this.gloveFrameCount },
+      })
+    );
+  }
+
+  private flushVideo(side: "left" | "right") {
+    const pending = this.videoPending[side];
+    if (!pending.length) return;
+    const out = new Uint8Array(this.videoPendingBytes[side]);
+    let o = 0;
+    for (const p of pending) {
+      out.set(p, o);
+      o += p.length;
+    }
+    this.videoPending[side] = [];
+    this.videoPendingBytes[side] = 0;
+    this.videoHandle(side).writeBytes(out);
+    this.bytesWritten += out.length;
   }
 
   private openVideoFile(side: "left" | "right"): FileHandle {
@@ -192,18 +291,24 @@ export class EpisodeRecorder {
     if (sessions.length === 0 || sessions[sessions.length - 1].enc !== encHeader) {
       sessions.push({ index, enc: encHeader });
     }
-    const handle = this.videoHandle(side);
-    handle.writeBytes(bigEndianUint32(packet.length));
-    handle.writeBytes(packet);
+    if (this.finished) return;
+    this.videoPending[side].push(bigEndianUint32(packet.length), packet.slice());
+    this.videoPendingBytes[side] += 4 + packet.length;
+    if (this.videoPendingBytes[side] >= VIDEO_FLUSH_BYTES) this.flushVideo(side);
     this.packetCount[side] = index + 1;
+    this.lastAt[side === "left" ? "videoLeft" : "videoRight"] = Date.now();
   }
 
   // Raw data-channel line, exactly as received -- data_hello is still
   // plaintext; everything else is now an opaque encrypted envelope (no
   // "type"/"N"/"left" fields visible on the wire at all anymore).
   appendRawDataLine(line: string) {
-    this.dataHandle?.writeBytes(utf8Bytes(`${line}\n`));
+    if (this.finished) return;
+    const bytes = utf8Bytes(`${line}\n`);
+    this.dataHandle?.writeBytes(bytes);
+    this.bytesWritten += bytes.length;
     this.dataLineCount++;
+    this.lastAt.data = Date.now();
   }
 
   // Raw 318-byte glove frame, still encrypted, never decoded -- see
@@ -216,7 +321,9 @@ export class EpisodeRecorder {
   // happens (flushGloveBuffer), so it never claims a frame is saved before
   // it really is.
   saveGloveFrame(side: GloveSide, frame: Uint8Array) {
+    if (this.finished) return;
     this.glovePending[side].push(frame);
+    this.lastAt[side === "left" ? "gloveLeft" : "gloveRight"] = Date.now();
     if (this.glovePending[side].length >= GLOVE_FLUSH_BATCH_SIZE) this.flushGloveBuffer(side);
   }
 
@@ -224,7 +331,9 @@ export class EpisodeRecorder {
     const pending = this.glovePending[side];
     if (pending.length === 0) return;
     this.glovePending[side] = [];
-    this.gloveHandle(side).writeBytes(Buffer.concat(pending.map((f) => Buffer.from(f))));
+    const out = Buffer.concat(pending.map((f) => Buffer.from(f)));
+    this.gloveHandle(side).writeBytes(out);
+    this.bytesWritten += out.length;
     this.gloveFrameCount[side] += pending.length;
   }
 
@@ -232,39 +341,14 @@ export class EpisodeRecorder {
     return this.packetCount[side];
   }
 
-  finish(): EpisodeSummary {
-    this.stopCalibrationWatch();
-    // Must happen before the close() calls below -- a write after close()
-    // would throw, and anything still sitting in glovePending at this
-    // point is the tail of the episode, not a partial/incomplete frame.
-    this.flushGloveBuffer("left");
-    this.flushGloveBuffer("right");
-
-    this.videoHandles.left?.close();
-    this.videoHandles.right?.close();
-    this.dataHandle?.close();
-    this.gloveHandles.left?.close();
-    this.gloveHandles.right?.close();
-    this.videoHandles = { left: null, right: null };
-    this.dataHandle = null;
-    this.gloveHandles = { left: null, right: null };
-
-    const stoppedAtMs = Date.now();
-    const summary: EpisodeSummary = {
-      startedAt: new Date(this.startedAtMs).toISOString(),
-      stoppedAt: new Date(stoppedAtMs).toISOString(),
-      durationSec: Math.round((stoppedAtMs - this.startedAtMs) / 1000),
-      packetCount: { ...this.packetCount },
-      dataLineCount: this.dataLineCount,
-      gloveFrameCount: { ...this.gloveFrameCount },
-    };
-
-    // meta.json -- the glasses portion matches enc_tool.py's record() shape
-    // exactly, so its decrypt/decrypt_video (server-side) read a phone
-    // capture unmodified; `glove` is this app's own addition, read by
-    // apps/portal/scripts/decrypt-episode.ts's glove decrypt port instead
-    // -- one entry per side, each with its own hello (and so its own sid
-    // to decrypt with) and its own frame count.
+  // meta.json -- the glasses portion matches enc_tool.py's record() shape
+  // exactly, so its decrypt/decrypt_video (server-side) read a phone
+  // capture unmodified; `glove` is this app's own addition, read by
+  // apps/portal/scripts/decrypt-episode.ts's glove decrypt port instead
+  // -- one entry per side, each with its own hello (and so its own sid
+  // to decrypt with) and its own frame count. Rewritten at every
+  // checkpoint and at the end.
+  private writeMeta() {
     const meta = {
       hello: this.hello,
       data_hellos: this.dataHellos,
@@ -280,12 +364,52 @@ export class EpisodeRecorder {
       },
     };
     new File(this.directory, "meta.json").write(JSON.stringify(meta, null, 1));
+  }
+
+  finish(extra: Record<string, unknown> = {}): EpisodeSummary {
+    this.stopCalibrationWatch();
+    if (this.checkpointTimer) clearInterval(this.checkpointTimer);
+    this.checkpointTimer = null;
+    // Must happen before the close() calls below -- a write after close()
+    // would throw, and anything still sitting in glovePending at this
+    // point is the tail of the episode, not a partial/incomplete frame.
+    this.flushVideo("left");
+    this.flushVideo("right");
+    this.flushGloveBuffer("left");
+    this.flushGloveBuffer("right");
+    this.finished = true;
+
+    this.videoHandles.left?.close();
+    this.videoHandles.right?.close();
+    this.dataHandle?.close();
+    this.gloveHandles.left?.close();
+    this.gloveHandles.right?.close();
+    this.videoHandles = { left: null, right: null };
+    this.dataHandle = null;
+    this.gloveHandles = { left: null, right: null };
+
+    const stoppedAtMs = Date.now();
+    // Counted from when data was confirmed flowing (see markDataStarted).
+    const from = this.dataStartedAtMs ?? this.startedAtMs;
+    const summary: EpisodeSummary = {
+      startedAt: new Date(from).toISOString(),
+      stoppedAt: new Date(stoppedAtMs).toISOString(),
+      durationSec: Math.round((stoppedAtMs - from) / 1000),
+      packetCount: { ...this.packetCount },
+      dataLineCount: this.dataLineCount,
+      gloveFrameCount: { ...this.gloveFrameCount },
+    };
+
+    this.writeMeta();
 
     // episode.json -- this app's own bookkeeping (environment/skill/name),
     // which enc_tool.py has no concept of and doesn't need to read.
     new File(this.directory, "episode.json").write(
-      JSON.stringify({ name: this.meta.episodeName, ...this.meta, ...summary }, null, 2)
+      JSON.stringify({ name: this.meta.episodeName, ...this.meta, ...summary, ...extra }, null, 2)
     );
+    const inProgress = new File(this.directory, IN_PROGRESS_FILE);
+    if (inProgress.exists) inProgress.delete();
+    markRecordingActive(this.meta.episodeName, false);
     return summary;
   }
 
@@ -296,6 +420,10 @@ export class EpisodeRecorder {
 
   delete() {
     this.stopCalibrationWatch();
+    if (this.checkpointTimer) clearInterval(this.checkpointTimer);
+    this.checkpointTimer = null;
+    this.finished = true;
+    markRecordingActive(this.meta.episodeName, false);
     this.videoHandles.left?.close();
     this.videoHandles.right?.close();
     this.dataHandle?.close();
@@ -345,7 +473,7 @@ export function zipEpisodeDirectory(directory: Directory, episodeName: string): 
           continue;
         }
         // Our own upload bookkeeping, not part of the recording.
-        if (entry.name === UPLOAD_STATE_FILE) continue;
+        if (entry.name === UPLOAD_STATE_FILE || entry.name === IN_PROGRESS_FILE) continue;
         const stream = new ZipPassThrough(Paths.relative(directory, entry));
         zip.add(stream);
         const handle = entry.open(FileMode.ReadOnly);
@@ -410,7 +538,8 @@ export function listSavedRecordings(skillSlug?: string): SavedRecording[] {
   for (const entry of root.list()) {
     if (!(entry instanceof Directory)) continue;
     // episode.json is written when a recording finishes; a folder without it
-    // is one still being recorded (or cut off mid-recording).
+    // is one still being recorded, or one cut off mid-recording (recovered here).
+    if (!new File(entry, "episode.json").exists) recoverInterrupted(entry);
     const ep = readJson(new File(entry, "episode.json"));
     if (!ep || typeof ep.skillSlug !== "string") continue;
     if (skillSlug && ep.skillSlug !== skillSlug) continue;
@@ -429,9 +558,60 @@ export function listSavedRecordings(skillSlug?: string): SavedRecording[] {
   return out.sort((a, b) => b.recordedAt.localeCompare(a.recordedAt));
 }
 
+/**
+ * A recording the app never finished (crash, force-stop, dead battery): its
+ * files are complete up to the last checkpoint, and meta.json from that
+ * checkpoint lets the server decrypt them. Finishes it the way finish()
+ * would, marked `recovered`, so it can be uploaded like any other.
+ */
+function recoverInterrupted(dir: Directory) {
+  if (activeRecordings.has(dir.name)) return;
+  const progress = readJson(new File(dir, IN_PROGRESS_FILE));
+  if (!progress || typeof progress.skillSlug !== "string") return;
+  try {
+    new File(dir, "episode.json").write(
+      JSON.stringify({ ...progress, stoppedAt: progress.checkpointAt ?? progress.startedAt, recovered: true }, null, 2)
+    );
+    new File(dir, IN_PROGRESS_FILE).delete();
+  } catch (err) {
+    console.warn(`[recordings] couldn't recover ${dir.name}:`, err);
+  }
+}
+
+/** Free space on the phone, in bytes (null if the platform won't say). */
+export function freeDiskBytes(): number | null {
+  try {
+    const n = Paths.availableDiskSpace;
+    return Number.isFinite(n) && n > 0 ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Every file of a saved recording that gets uploaded (not the app's own bookkeeping), with sizes. */
+export function recordingFiles(rec: SavedRecording): { name: string; file: File; size: number }[] {
+  const out: { name: string; file: File; size: number }[] = [];
+  for (const entry of rec.directory.list()) {
+    if (!(entry instanceof File)) continue;
+    if (entry.name === UPLOAD_STATE_FILE || entry.name === IN_PROGRESS_FILE) continue;
+    out.push({ name: entry.name, file: entry, size: entry.size ?? 0 });
+  }
+  return out;
+}
+
+/** The app's upload progress for a recording (see recording-upload.ts). */
+export function readUploadState(rec: SavedRecording): Record<string, unknown> | null {
+  return readJson(new File(rec.directory, UPLOAD_STATE_FILE));
+}
+
+export function writeUploadState(rec: SavedRecording, state: Record<string, unknown>) {
+  new File(rec.directory, UPLOAD_STATE_FILE).write(JSON.stringify(state));
+}
+
 /** Remembers the server record for a recording, so a retry reuses it. */
 export function rememberUploadRecord(rec: SavedRecording, collectionId: string) {
-  new File(rec.directory, UPLOAD_STATE_FILE).write(JSON.stringify({ collectionId }));
+  const state = readJson(new File(rec.directory, UPLOAD_STATE_FILE)) ?? {};
+  new File(rec.directory, UPLOAD_STATE_FILE).write(JSON.stringify({ ...state, collectionId }));
 }
 
 /** Deletes a saved recording from the phone (after upload, or when the user discards it). */

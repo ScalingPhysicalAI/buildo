@@ -12,7 +12,7 @@
 import { Directory, File, FileMode, Paths, type FileHandle } from "expo-file-system";
 
 import { getSavedGloveCalibration, type StoredGloveCalibration } from "../gloves/glove-calibration-store";
-import { EPISODES_ROOT } from "./episode-storage";
+import { CHECKPOINT_INTERVAL_MS, EPISODES_ROOT, IN_PROGRESS_FILE, markRecordingActive } from "./episode-storage";
 
 export const PREVIEW_FORMAT = "looni-preview-v1";
 
@@ -47,6 +47,7 @@ export class PreviewRecorder {
   private gloveFrames: Record<Side, number> = { left: 0, right: 0 };
   private calibration: Record<Side, StoredGloveCalibration | null> = { left: null, right: null };
   private finished = false;
+  private checkpointTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(private readonly meta: PreviewRecordingMeta) {
     this.episodeName = `preview_${meta.skillSlug}_${this.startedAtMs}`;
@@ -61,6 +62,45 @@ export class PreviewRecorder {
         })
         .catch(() => undefined);
     }
+    // If the app dies mid-recording, recording.json lets the saved-recordings
+    // list finish it (see recoverInterrupted in episode-storage.ts).
+    markRecordingActive(this.episodeName, true);
+    this.checkpoint();
+    this.checkpointTimer = setInterval(() => {
+      try {
+        this.checkpoint();
+      } catch (err) {
+        console.warn("[preview-recorder] checkpoint failed:", err);
+      }
+    }, CHECKPOINT_INTERVAL_MS);
+  }
+
+  private episodeJson(stoppedAtMs: number) {
+    return {
+      format: PREVIEW_FORMAT,
+      name: this.episodeName,
+      episodeName: this.episodeName,
+      ...this.meta,
+      startedAt: new Date(this.startedAtMs).toISOString(),
+      stoppedAt: new Date(stoppedAtMs).toISOString(),
+      durationSec: Math.max(1, Math.round((stoppedAtMs - this.startedAtMs) / 1000)),
+      frames: this.frames,
+      gloveFrames: this.gloveFrames,
+      glove: { left: { calibration: this.calibration.left }, right: { calibration: this.calibration.right } },
+    };
+  }
+
+  private checkpoint() {
+    if (this.finished) return;
+    for (const side of SIDES) this.flushGloves(side);
+    const now = Date.now();
+    new File(this.directory, IN_PROGRESS_FILE).write(JSON.stringify({ ...this.episodeJson(now), checkpointAt: new Date(now).toISOString() }));
+  }
+
+  private stopCheckpoints() {
+    if (this.checkpointTimer) clearInterval(this.checkpointTimer);
+    this.checkpointTimer = null;
+    markRecordingActive(this.episodeName, false);
   }
 
   private open(name: string): FileHandle {
@@ -121,30 +161,18 @@ export class PreviewRecorder {
       }
     }
     const stoppedAtMs = Date.now();
-    const durationSec = Math.max(1, Math.round((stoppedAtMs - this.startedAtMs) / 1000));
-    new File(this.directory, "episode.json").write(
-      JSON.stringify(
-        {
-          format: PREVIEW_FORMAT,
-          name: this.episodeName,
-          episodeName: this.episodeName,
-          ...this.meta,
-          startedAt: new Date(this.startedAtMs).toISOString(),
-          stoppedAt: new Date(stoppedAtMs).toISOString(),
-          durationSec,
-          frames: this.frames,
-          gloveFrames: this.gloveFrames,
-          glove: { left: { calibration: this.calibration.left }, right: { calibration: this.calibration.right } },
-        },
-        null,
-        2
-      )
-    );
+    const episode = this.episodeJson(stoppedAtMs);
+    const durationSec = episode.durationSec;
+    new File(this.directory, "episode.json").write(JSON.stringify(episode, null, 2));
+    const inProgress = new File(this.directory, IN_PROGRESS_FILE);
+    if (inProgress.exists) inProgress.delete();
+    this.stopCheckpoints();
     return { episodeName: this.episodeName, durationSec, frames: { ...this.frames }, gloveFrames: { ...this.gloveFrames } };
   }
 
   /** Throws the recording away (nothing was kept). */
   discard() {
+    this.stopCheckpoints();
     if (!this.finished) {
       this.finished = true;
       for (const side of SIDES) {

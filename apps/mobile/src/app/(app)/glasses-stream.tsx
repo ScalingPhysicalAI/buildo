@@ -23,7 +23,8 @@ import { useDevices } from "../../lib/device-context";
 import { formatDuration } from "../../lib/format";
 import { deleteSavedRecording, listSavedRecordings, type SavedRecording } from "../../lib/glasses/episode-storage";
 import { PreviewRecorder } from "../../lib/glasses/preview-recorder";
-import { uploadSavedRecording } from "../../lib/glasses/recording-upload";
+import { formatBytes } from "../../lib/glasses/recording-upload";
+import { useNotifications } from "../../lib/notifications-context";
 import type { RtpJpegFrame } from "../../lib/glasses/rtsp-client";
 import { useSkills } from "../../lib/skills-context";
 import { TestUnsupportedError } from "../../lib/glasses/glasses-session";
@@ -128,7 +129,7 @@ export default function TestConnectionScreen() {
   const session = devices.glassesSession;
   const leftGlove = devices.leftGloveSession;
   const rightGlove = devices.rightGloveSession;
-  const { catalog, recordUpload, refreshCatalog } = useSkills();
+  const { catalog } = useSkills();
   const params = useLocalSearchParams<{ skill?: string }>();
 
   const [glassesState, setGlassesState] = useState(() => session.state);
@@ -166,7 +167,9 @@ export default function TestConnectionScreen() {
   const [recording, setRecording] = useState(false);
   const [recStats, setRecStats] = useState({ elapsedSec: 0, frames: 0, gloveFrames: 0 });
   const [saved, setSaved] = useState<SavedRecording[]>([]);
-  const [uploading, setUploading] = useState<string | null>(null);
+  // Uploads run app-wide (notifications-context), so they keep going if this screen closes.
+  const { startUpload, uploads } = useNotifications();
+  const uploading = Object.keys(uploads)[0] ?? null;
 
   const reloadSaved = useCallback(() => {
     try {
@@ -237,16 +240,13 @@ export default function TestConnectionScreen() {
   }
 
   async function onUpload(rec: SavedRecording) {
-    setUploading(rec.episodeName);
     try {
-      await uploadSavedRecording(rec, recordUpload);
-      await refreshCatalog().catch(() => undefined);
-      Alert.alert("Uploaded", `${rec.skillName} (${formatDuration(rec.durationSec)}) is on its way to the dashboard.`);
-    } catch (err) {
-      Alert.alert("Upload failed", `${err instanceof Error ? err.message : String(err)}\n\nThe recording is still saved on your phone. Try again.`);
+      // Progress, success and failure also go to the notification bell.
+      await startUpload(rec);
+    } catch {
+      // Shown by the notification banner; the recording stays on the phone.
     } finally {
       reloadSaved();
-      setUploading(null);
     }
   }
 
@@ -479,6 +479,12 @@ export default function TestConnectionScreen() {
                 {rec.skillName} · {formatDuration(rec.durationSec)}
               </Text>
               <Text style={styles.sectionHint}>{rec.recordedAt ? new Date(rec.recordedAt).toLocaleString() : ""} · not uploaded yet</Text>
+              {uploads[rec.episodeName] && uploads[rec.episodeName]!.totalBytes > 0 && (
+                <Text style={styles.sectionHint}>
+                  Uploading {Math.floor((uploads[rec.episodeName]!.sentBytes / uploads[rec.episodeName]!.totalBytes) * 100)}% ·{" "}
+                  {formatBytes(uploads[rec.episodeName]!.sentBytes)} of {formatBytes(uploads[rec.episodeName]!.totalBytes)}. Keep the app open.
+                </Text>
+              )}
               <View style={styles.commandRow}>
                 <Button
                   label="Delete"
@@ -492,7 +498,7 @@ export default function TestConnectionScreen() {
                   label="Upload"
                   icon={<Upload size={16} color={colors.white} />}
                   onPress={() => onUpload(rec)}
-                  loading={uploading === rec.episodeName}
+                  loading={rec.episodeName in uploads}
                   disabled={!!uploading}
                   style={styles.commandBtn}
                 />

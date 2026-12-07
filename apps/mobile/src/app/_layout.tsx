@@ -14,8 +14,10 @@ import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { AlertHost } from "../components/AlertHost";
+import { NotificationHost } from "../components/NotificationHost";
 import { AuthProvider } from "../lib/auth-context";
 import { DeviceProvider } from "../lib/device-context";
+import { NotificationsProvider } from "../lib/notifications-context";
 import { SessionsProvider } from "../lib/sessions-context";
 import { SkillsProvider } from "../lib/skills-context";
 import { ThemeProvider, useTheme } from "../lib/theme-context";
@@ -39,6 +41,7 @@ function AppStack() {
         <Stack.Screen name="skill/[slug]" options={{ presentation: "modal" }} />
         <Stack.Screen name="use-case/[key]" options={{ presentation: "modal" }} />
       </Stack>
+      <NotificationHost />
       <AlertHost />
     </>
   );
@@ -67,7 +70,9 @@ export default function RootLayout() {
           <DeviceProvider>
             <SessionsProvider>
               <SkillsProvider>
-                <AppStack />
+                <NotificationsProvider>
+                  <AppStack />
+                </NotificationsProvider>
               </SkillsProvider>
             </SessionsProvider>
           </DeviceProvider>

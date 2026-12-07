@@ -9,6 +9,7 @@ import { useSkills } from "../../lib/skills-context";
 import { useTheme } from "../../lib/theme-context";
 import { getUseCase } from "../../lib/use-cases";
 import { fonts, radii, spacing, type Colors } from "../../theme";
+import { isSkillDone } from "../../lib/skill-status";
 
 function closeOrGoTrain() {
   if (router.canGoBack()) {
@@ -37,7 +38,7 @@ export default function UseCaseScreen() {
   const total = useCase.skillSlugs.length;
   const done = useCase.skillSlugs.filter((slug) => {
     const entry = catalog.find((s) => s.slug === slug);
-    return !!entry?.collection && entry.collection.status !== "FAILED";
+    return isSkillDone(entry?.collection);
   }).length;
 
   return (
@@ -56,7 +57,7 @@ export default function UseCaseScreen() {
 
       {useCase.skillSlugs.map((slug) => {
         const entry = catalog.find((s) => s.slug === slug);
-        const isDone = !!entry?.collection && entry.collection.status !== "FAILED";
+        const isDone = isSkillDone(entry?.collection);
 
         return (
           <Pressable key={slug} onPress={() => router.push(`/skill/${slug}`)}>

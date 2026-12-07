@@ -1,9 +1,20 @@
 import type { SkillCollectionSession } from "./skills-api";
 
-export type DisplayStatus = "available" | "uploaded" | "training" | "trained" | "failed";
+export type DisplayStatus = "available" | "rerecord" | "uploaded" | "training" | "trained" | "failed";
+
+/** An admin reviewed the latest recording and asked for it to be recorded again. */
+export function rerecordRequested(collection: SkillCollectionSession | null | undefined): boolean {
+  return collection?.review?.status === "NEEDS_RERECORD";
+}
+
+/** The skill is done for this collector (it drops out of their to-do list). */
+export function isSkillDone(collection: SkillCollectionSession | null | undefined): boolean {
+  return !!collection && collection.status !== "FAILED" && !rerecordRequested(collection);
+}
 
 export function getDisplayStatus(collection: SkillCollectionSession | null): DisplayStatus {
   if (!collection) return "available";
+  if (rerecordRequested(collection)) return "rerecord";
   if (collection.status === "UPLOADED") return "uploaded";
   if (collection.status === "TRAINING") return "training";
   if (collection.status === "TRAINED") return "trained";
