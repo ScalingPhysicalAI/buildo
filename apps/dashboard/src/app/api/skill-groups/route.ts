@@ -4,9 +4,9 @@ import { prisma } from "@/server/db";
 import { body, clientIp, handler, json } from "@/server/http";
 import { groupCreateSchema, uniqueGroupKey } from "@/server/skills";
 
-// Super admin: add a group to the app's Train tab (shown once it has a skill).
+// Super admin or admin: add a group to the app's Train tab (shown once it has a skill).
 export const POST = handler(async (req: Request) => {
-  const { staff } = await requireStaffApi({ superOnly: true });
+  const { staff } = await requireStaffApi();
   const data = await body(req, groupCreateSchema);
   const last = await prisma.skillGroup.aggregate({ _max: { sortOrder: true } });
   const group = await prisma.skillGroup.create({

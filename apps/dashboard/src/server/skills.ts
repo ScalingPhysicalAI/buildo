@@ -18,7 +18,6 @@ export const skillCreateSchema = z.object({
   name: z.string().trim().min(2).max(80),
   summary: z.string().trim().min(2).max(200),
   instructions: z.string().trim().min(10).max(2000),
-  reward: z.number().int().min(0).max(1000),
 });
 export const skillUpdateSchema = skillCreateSchema.partial().extend({
   active: z.boolean().optional(),

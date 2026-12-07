@@ -12,7 +12,8 @@ export type EpisodeManifest = Omit<ArtifactManifest, "video" | "gloves"> & {
   createdAt: string;
   sizeBytes: number | null;
   video: Record<Side, { count: number; width: number; height: number; timesMs: number[] }>;
-  gloves: Record<Side, { count: number; durationMs: number; bootId?: number | null; calibration?: GloveCalibration | null }>;
+  /** parts = how many glove files the track is split into (long recordings). */
+  gloves: Record<Side, { count: number; durationMs: number; parts: number; bootId?: number | null; calibration?: GloveCalibration | null }>;
 };
 
 interface Base {
@@ -25,11 +26,12 @@ interface Base {
 }
 
 export function toEpisodeManifest(base: Base, m: ArtifactManifest): EpisodeManifest {
-  const strip = <T extends { chunks?: string[]; file?: string | null }>(v: T) => {
+  const strip = <T extends { chunks?: string[]; file?: string | null; files?: string[] }>(v: T) => {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { chunks, file, ...rest } = v;
+    const { chunks, file, files, ...rest } = v;
     return rest;
   };
+  const gloves = (g: ArtifactManifest["gloves"]["left"]) => ({ ...strip(g), parts: g.files?.length ?? (g.file ? 1 : 0) });
   return {
     ...m,
     durationSec: base.durationSec ?? m.durationSec,
@@ -39,6 +41,6 @@ export function toEpisodeManifest(base: Base, m: ArtifactManifest): EpisodeManif
     createdAt: base.createdAt.toISOString(),
     sizeBytes: base.sizeBytes,
     video: { left: strip(m.video.left), right: strip(m.video.right) },
-    gloves: { left: strip(m.gloves.left), right: strip(m.gloves.right) },
+    gloves: { left: gloves(m.gloves.left), right: gloves(m.gloves.right) },
   } as EpisodeManifest;
 }

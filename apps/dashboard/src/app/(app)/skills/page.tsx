@@ -9,7 +9,7 @@ import { prisma } from "@/server/db";
 export const metadata = { title: "Skills" };
 
 export default async function SkillsPage() {
-  await requireStaffPage({ superOnly: true });
+  await requireStaffPage();
   const [groups, recordings] = await Promise.all([
     prisma.skillGroup.findMany({
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
@@ -43,7 +43,6 @@ export default async function SkillsPage() {
             name: s.name,
             summary: s.summary,
             instructions: s.instructions,
-            reward: s.reward,
             active: s.active,
             recordings: count.get(s.id) ?? 0,
           })),

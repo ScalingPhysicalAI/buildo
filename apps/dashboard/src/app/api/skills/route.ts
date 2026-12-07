@@ -4,10 +4,10 @@ import { prisma } from "@/server/db";
 import { body, clientIp, handler, HttpError, json } from "@/server/http";
 import { skillCreateSchema, uniqueSkillSlug } from "@/server/skills";
 
-// Super admin: add a skill to the app catalog under a group. It shows up in
+// Super admin or admin: add a skill to the app catalog under a group. It shows up in
 // the app the next time the Train tab loads.
 export const POST = handler(async (req: Request) => {
-  const { staff } = await requireStaffApi({ superOnly: true });
+  const { staff } = await requireStaffApi();
   const { groupId, ...data } = await body(req, skillCreateSchema);
   const group = await prisma.skillGroup.findUnique({ where: { id: groupId } });
   if (!group) throw new HttpError(404, "Group not found");
@@ -22,6 +22,8 @@ export const POST = handler(async (req: Request) => {
       sortOrder: (last._max.sortOrder ?? -1) + 1,
       isCustom: false,
       active: true,
+      // No payments for recording data. Column kept until the next release drops it.
+      reward: 0,
     },
   });
   await audit(staff.id, "skill.create", { targetType: "skill", targetId: skill.id, ip: clientIp(req), detail: { name: skill.name, group: group.title } });

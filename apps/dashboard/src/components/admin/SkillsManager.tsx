@@ -16,7 +16,6 @@ export interface SkillRow {
   name: string;
   summary: string;
   instructions: string;
-  reward: number;
   active: boolean;
   recordings: number;
 }
@@ -142,7 +141,6 @@ export function SkillsManager({ groups }: { groups: GroupRow[] }) {
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-semibold">{s.name}</span>
                       {!s.active && <Badge>hidden in app</Badge>}
-                      {s.reward > 0 && <Badge tone="accent">${s.reward}</Badge>}
                       <span className="text-xs text-muted">
                         {s.recordings} recording{s.recordings === 1 ? "" : "s"}
                       </span>
@@ -247,7 +245,7 @@ function GroupForm({
   );
 }
 
-type SkillValues = { groupId: string; name: string; summary: string; instructions: string; reward: number };
+type SkillValues = { groupId: string; name: string; summary: string; instructions: string };
 
 function SkillForm({
   initial,
@@ -269,7 +267,6 @@ function SkillForm({
     name: initial?.name ?? "",
     summary: initial?.summary ?? "",
     instructions: initial?.instructions ?? "",
-    reward: initial?.reward ?? 5,
   });
   return (
     <form
@@ -293,10 +290,6 @@ function SkillForm({
               </option>
             ))}
           </select>
-        </label>
-        <label className="text-xs text-muted">
-          Reward ($ credit)
-          <input className={input} type="number" min={0} max={1000} value={v.reward} onChange={(e) => setV({ ...v, reward: Math.max(0, Math.round(Number(e.target.value) || 0)) })} />
         </label>
       </div>
       <label className="text-xs text-muted md:col-span-2">

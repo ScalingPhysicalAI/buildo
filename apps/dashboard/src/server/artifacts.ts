@@ -7,7 +7,7 @@ import { HttpError } from "./http";
 // Reads the backend pipeline's decrypted artifacts from private storage.
 // This app holds no device keys and never decrypts anything itself.
 
-const NAME = /^(manifest\.json|video-(left|right)-\d{3}\.bin|gloves-(left|right)\.bin)$/;
+const NAME = /^(manifest\.json|video-(left|right)-\d{3,5}\.bin|gloves-(left|right)(-\d{3,5})?\.bin)$/;
 
 /** URL (or local dev path) of a sibling file next to the manifest. */
 function siblingUrl(manifestUrl: string, name: string): string {

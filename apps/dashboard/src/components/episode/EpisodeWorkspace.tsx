@@ -44,7 +44,7 @@ export function EpisodeWorkspace(p: Props) {
   const clock = useMemo(() => new PlayerClock(), []);
   const [manifest, setManifest] = useState<EpisodeManifest | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [preparing, setPreparing] = useState<{ status: string; error: string | null } | null>(null);
+  const [preparing, setPreparing] = useState<{ status: string; error: string | null; progress?: number | null } | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [stores, setStores] = useState<Partial<Record<Side, FrameStore>>>({});
   const [gloves, setGloves] = useState<Partial<Record<Side, GloveTrack | null>>>({});
@@ -75,7 +75,7 @@ export function EpisodeWorkspace(p: Props) {
         const res = await fetch(withBase(`/api/episodes/${p.episodeId}/manifest`), { cache: "no-store", signal: ac.signal });
         if (res.status === 409) {
           // The backend pipeline hasn't finished decrypting this one yet.
-          const info = (await res.json()) as { status: string; error: string | null };
+          const info = (await res.json()) as { status: string; error: string | null; progress?: number | null };
           setPreparing(info);
           if (info.status === "PENDING" || info.status === "PROCESSING") setTimeout(() => !ac.signal.aborted && setReloadKey((k) => k + 1), 5000);
           return;
@@ -110,8 +110,8 @@ export function EpisodeWorkspace(p: Props) {
           ...Object.entries(s).map(([side, st]) => loadVideo(p.episodeId, side as Side, st, prio(st), progress, ac.signal)),
           (async () => {
             const [l, r] = await Promise.all([
-              m.gloves.left.count ? loadGloves(p.episodeId, "left", ac.signal) : null,
-              m.gloves.right.count ? loadGloves(p.episodeId, "right", ac.signal) : null,
+              m.gloves.left.count ? loadGloves(p.episodeId, "left", ac.signal, m.gloves.left.parts) : null,
+              m.gloves.right.count ? loadGloves(p.episodeId, "right", ac.signal, m.gloves.right.parts) : null,
             ]);
             if (!ac.signal.aborted) setGloves({ left: l, right: r });
           })(),
@@ -219,7 +219,7 @@ export function EpisodeWorkspace(p: Props) {
   }
 
   if (preparing) {
-    return <PreparingState episodeId={p.episodeId} superAdmin={p.superAdmin} status={preparing.status} error={preparing.error} onRetry={() => setReloadKey((k) => k + 1)} />;
+    return <PreparingState episodeId={p.episodeId} superAdmin={p.superAdmin} status={preparing.status} error={preparing.error} progress={preparing.progress ?? null} onRetry={() => setReloadKey((k) => k + 1)} />;
   }
 
   const hasVideo = !!(stores.left || stores.right);
@@ -320,7 +320,21 @@ export function EpisodeWorkspace(p: Props) {
   );
 }
 
-function PreparingState({ episodeId, superAdmin, status, error, onRetry }: { episodeId: string; superAdmin: boolean; status: string; error: string | null; onRetry: () => void }) {
+function PreparingState({
+  episodeId,
+  superAdmin,
+  status,
+  error,
+  progress,
+  onRetry,
+}: {
+  episodeId: string;
+  superAdmin: boolean;
+  status: string;
+  error: string | null;
+  progress: number | null;
+  onRetry: () => void;
+}) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const working = status === "PENDING" || status === "PROCESSING";
@@ -328,11 +342,13 @@ function PreparingState({ episodeId, superAdmin, status, error, onRetry }: { epi
     <div className="card flex flex-col items-center px-6 py-16 text-center">
       {working ? <Loader2 className="mb-3 size-8 animate-spin text-accent" /> : <ShieldAlert className="mb-3 size-8 text-warn" />}
       <div className="font-semibold">
-        {working ? "The backend is preparing this recording" : status === "NO_KEY" ? "No device key matches this recording" : "Decryption failed"}
+        {working
+          ? `The backend is preparing this recording${progress && progress > 0 && progress < 1 ? ` (${Math.round(progress * 100)}%)` : ""}`
+          : status === "NO_KEY" ? "No device key matches this recording" : "Decryption failed"}
       </div>
       <p className="mt-1 max-w-md text-sm text-muted">
         {working
-          ? "It's decrypted once on the server, then it plays here. This page checks again every few seconds."
+          ? "It's decrypted once on the server, then it plays here. Long recordings take a few minutes. This page checks again every few seconds."
           : status === "NO_KEY"
             ? "The backend pipeline has no key for the glasses/gloves pair this was recorded with. Add that pair's key to the backend's LOONI_DEVICE_KEYS secret, then retry."
             : (error ?? "Unknown error")}

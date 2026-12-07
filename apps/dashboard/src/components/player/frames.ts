@@ -10,7 +10,8 @@ const DECODED_CACHE = 48;
 
 export class FrameStore {
   readonly blobs: (Blob | undefined)[];
-  loaded = 0; // frames contiguous from 0
+  /** The frame the viewer is at (set by the loader); buffering is measured from here. */
+  cursor = 0;
   private decoded = new Map<number, ImageBitmap>();
   private decoding = new Map<number, Promise<ImageBitmap | null>>();
 
@@ -41,15 +42,29 @@ export class FrameStore {
     return lo;
   }
 
-  /** Furthest time playable without a gap. */
+  /** Furthest time playable from the cursor without a gap. */
   bufferedUntilMs(): number {
-    if (this.loaded >= this.count) return Infinity;
-    return this.loaded ? this.timesMs[this.loaded - 1] : 0;
+    let i = Math.max(0, Math.min(this.cursor, this.count));
+    if (i < this.count && !this.blobs[i]) return this.timesMs[i] ?? 0;
+    while (i < this.count && this.blobs[i]) i++;
+    if (i >= this.count) return Infinity;
+    return this.timesMs[i - 1];
   }
 
   put(index: number, blob: Blob) {
     this.blobs[index] = blob;
-    while (this.loaded < this.count && this.blobs[this.loaded]) this.loaded++;
+  }
+
+  /** Forgets frames [from, to) (long episodes keep only a window around the viewer). */
+  drop(from: number, to: number) {
+    for (let i = Math.max(0, from); i < Math.min(to, this.count); i++) {
+      this.blobs[i] = undefined;
+      const b = this.decoded.get(i);
+      if (b) {
+        b.close();
+        this.decoded.delete(i);
+      }
+    }
   }
 
   bitmap(index: number): ImageBitmap | null {

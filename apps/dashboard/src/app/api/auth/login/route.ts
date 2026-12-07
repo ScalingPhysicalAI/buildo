@@ -18,10 +18,16 @@ export const POST = handler(async (req: Request) => {
   await bootstrapFirstAdmin(email, password);
   const staff = await prisma.staffUser.findUnique({ where: { email } });
   const ok = await verifyPassword(password, staff?.passwordHash ?? (await dummyHash()));
-  if (!staff || !ok || !staff.active) {
-    await audit(staff?.id ?? null, "auth.login_failed", { targetType: "email", targetId: email, ip, detail: { reason: !staff ? "unknown" : !ok ? "password" : "disabled" } });
-    // Same message for every failure: don't reveal which emails exist.
+  if (!staff || !ok) {
+    await audit(staff?.id ?? null, "auth.login_failed", { targetType: "email", targetId: email, ip, detail: { reason: !staff ? "unknown" : "password" } });
+    // Same message for every wrong email/password: don't reveal which emails exist.
     throw new HttpError(401, "Invalid email or password");
+  }
+  if (!staff.active) {
+    // Only after a correct password, so this reveals nothing to a guesser.
+    // The account's reviews and feedback stay; it just can't sign in.
+    await audit(staff.id, "auth.login_failed", { targetType: "email", targetId: email, ip, detail: { reason: "disabled" } });
+    throw new HttpError(403, "Your account has been disabled. Contact your super admin.");
   }
 
   await createSession(staff.id);

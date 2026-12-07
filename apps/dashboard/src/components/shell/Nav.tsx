@@ -24,6 +24,7 @@ const ADMIN_ITEMS: Item[] = [
   { href: "/queue", label: "Review queue", icon: ClipboardCheck },
   { href: "/collectors", label: "My team", icon: UserSquare2 },
   { href: "/episodes", label: "All team episodes", icon: Film },
+  { href: "/skills", label: "Skills", icon: ListChecks },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 

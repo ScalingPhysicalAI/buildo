@@ -10,6 +10,7 @@ export type AuditAction =
   | "auth.logout"
   | "auth.password_changed"
   | "episode.view"
+  | "episode.delete"
   | "episode.data"
   | "episode.review"
   | "staff.create"
