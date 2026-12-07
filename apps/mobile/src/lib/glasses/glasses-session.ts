@@ -361,14 +361,7 @@ export class GlassesSession extends TinyEmitter<SessionEvents> {
       // quality further than the doc's own example, deliberately -- a
       // visibly-worse-but-present stream beats a correct-but-never-arriving
       // one.
-      //
-      // 2026-12: back to the board's own defaults (every frame, quality 50
-      // -- what the device team's laptop client gets). The firmware now
-      // skips frames by itself when a send is slow (VIDEO_SLOW_MS), and the
-      // phone receives video natively (modules/live-rtp, 4 MB socket
-      // buffer, batched to JS), which removes the app-side causes of loss.
-      // If a hotspot still loses too much, every: 2 is the first step back.
-      await this.raceAbort(this.link.sendCommand({ cmd: "video", on: true, every: 1, quality: 50 }), abort);
+      await this.raceAbort(this.link.sendCommand({ cmd: "video", on: true, every: 2, quality: 40 }), abort);
       // runTimeSync() itself now enforces EPISODES.md §3 step 2 (burst of
       // 30 pings, best RTT <= 20ms, retried up to 3 times) and returns null
       // if it never gets there -- refuse right here instead of sending

@@ -5,7 +5,6 @@ import { Image, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "r
 
 import { Buffer } from "buffer";
 
-import { LiveRtp, liveVideoView } from "../../modules/live-rtp/src";
 import { RtspJpegClient, type RawRtpPacket, type RtpJpegFrame } from "../lib/glasses/rtsp-client";
 import { useTheme } from "../lib/theme-context";
 import { fonts, radii, spacing, type Colors } from "../theme";
@@ -77,10 +76,6 @@ function LatestFrame({ frames, style }: { frames: { next: () => string | null; s
     </View>
   );
 }
-
-// Native live view (modules/live-rtp): drawn straight from the UDP thread,
-// no JS in between. Without the module: the JS LatestFrame path.
-const NativeView = liveVideoView();
 
 /** Holds only the newest frame; encodes it for display when the view asks. */
 function latestFrameSource() {
@@ -177,7 +172,6 @@ export function GlassesVideoPanel({
       (frame) => {
         if (cancelled) return;
         onFrame?.(frame);
-        if (NativeView) return; // drawn natively; counted from onStats below
         frames.put(frame.jpeg);
         // The label's counter and state: a few updates a second, not one re-render per frame.
         if (frameCountRef.current++ % 8 === 0) {
@@ -195,18 +189,8 @@ export function GlassesVideoPanel({
             setLastEncHeader(packet.encHeader);
             onRawPacket(packet);
           }
-        : undefined,
-      !NativeView || !!onFrame
+        : undefined
     );
-    // Native view: state + frame counter from the receiver's once-a-second stats.
-    const statsSub = NativeView
-      ? LiveRtp!.addListener("onStats", (e) => {
-          if (cancelled || e.port !== localPort || e.frames === 0) return;
-          setState("streaming");
-          setHasFrame(true);
-          setFrameCount(e.frames);
-        })
-      : null;
     clientRef.current = client;
     client.start().catch((err) => {
       if (cancelled) return;
@@ -216,7 +200,6 @@ export function GlassesVideoPanel({
 
     return () => {
       cancelled = true;
-      statsSub?.remove();
       client.stop().catch(() => undefined);
       clientRef.current = null;
     };
@@ -232,11 +215,7 @@ export function GlassesVideoPanel({
         </Text>
       )}
       {hasFrame ? (
-        NativeView ? (
-          <NativeView port={localPort} style={styles.video} />
-        ) : (
-          <LatestFrame frames={frames} style={styles.video} />
-        )
+        <LatestFrame frames={frames} style={styles.video} />
       ) : onRawPacket ? (
         // No preview is possible here -- the payload is encrypted and this
         // app has no key to decode it with -- so show that data is actually
