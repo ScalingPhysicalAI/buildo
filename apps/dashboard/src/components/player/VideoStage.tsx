@@ -16,17 +16,19 @@ interface Props {
   overlay: boolean;
   detections: Record<Side, Map<number, [number, number, number]>>;
   watermark: string;
+  /** Focus (full-screen) view: shorter, so the glove view fits underneath. */
+  compact?: boolean;
 }
 
 // Draws the current frame of each visible camera on a canvas, every clock
 // tick. Frames decode lazily (see FrameStore); upcoming frames are
 // prefetched in proportion to the playback rate so 5x stays smooth.
-export function VideoStage({ clock, stores, layout, overlay, detections, watermark }: Props) {
+export function VideoStage({ clock, stores, layout, overlay, detections, watermark, compact = false }: Props) {
   const sides: Side[] = layout === "both" ? ["left", "right"] : [layout];
   return (
     <div className={`grid gap-1 bg-black ${sides.length === 2 ? "grid-cols-2" : "grid-cols-1"}`}>
       {sides.map((side) => (
-        <SideCanvas key={side} side={side} clock={clock} store={stores[side]} overlay={overlay} detections={detections[side]} watermark={watermark} />
+        <SideCanvas key={side} side={side} clock={clock} store={stores[side]} overlay={overlay} detections={detections[side]} watermark={watermark} compact={compact} />
       ))}
     </div>
   );
@@ -39,6 +41,7 @@ function SideCanvas({
   overlay,
   detections,
   watermark,
+  compact,
 }: {
   side: Side;
   clock: PlayerClock;
@@ -46,6 +49,7 @@ function SideCanvas({
   overlay: boolean;
   detections: Map<number, [number, number, number]>;
   watermark: string;
+  compact: boolean;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const aspect = store && store.width && store.height ? store.width / store.height : 4 / 3;
@@ -179,7 +183,7 @@ function SideCanvas({
   return (
     <canvas
       ref={ref}
-      className="block max-h-[62vh] w-full select-none"
+      className={`block w-full select-none ${compact ? "max-h-[50vh]" : "max-h-[62vh]"}`}
       style={{ aspectRatio: aspect }}
       onContextMenu={(e) => e.preventDefault()}
       aria-label={`${side} camera`}
