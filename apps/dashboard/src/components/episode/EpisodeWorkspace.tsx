@@ -102,7 +102,8 @@ export function EpisodeWorkspace(p: Props) {
           const t = m.video[side].timesMs;
           return t.length ? t[t.length - 1] + (t.length > 1 ? (t[t.length - 1] - t[0]) / (t.length - 1) : 0) : 0;
         };
-        const gloveEnd = Math.max(m.gloves.left.durationMs, m.gloves.right.durationMs);
+        // A glove with a place on the video timeline ends at its endMs; otherwise its own length.
+        const gloveEnd = Math.max(...(["left", "right"] as Side[]).map((g) => m.gloves[g].video?.endMs ?? m.gloves[g].durationMs));
         clock.setDuration(Math.max(end("left"), end("right"), gloveEnd, 1000));
         // Playback waits for the slowest visible camera.
         clock.setBufferSource(() => Math.min(...Object.values(s).map((st) => st.bufferedUntilMs()), Infinity));

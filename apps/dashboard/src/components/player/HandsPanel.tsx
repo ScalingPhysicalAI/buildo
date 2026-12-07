@@ -11,8 +11,19 @@ import { type AppCalibration, appCalibration, calibrate, type Calibration, drawH
 import { type GloveTrack, gloveIndexAt } from "./loader";
 
 // Glove playback in sync with the video: a 3D hand per glove plus finger
-// pressure bars. Glove time = video time - offset (each device has its own
-// clock; the offset slider lines them up, e.g. with a tap at the start).
+// pressure bars. Each device has its own clock. Recordings from app
+// versions that check the clocks carry each glove's place on the video
+// timeline (manifest gloves[side].video), so they line up on their own and
+// the slider only fine-tunes; older ones: glove time = video time - offset,
+// lined up by hand (e.g. with a tap at the start).
+type Span = { startMs: number; endMs: number } | null | undefined;
+
+/** Glove time (ms from its first sample) shown at video time `videoMs`. */
+function gloveTimeAt(videoMs: number, span: Span, durationMs: number, offsetMs: number): number {
+  if (!span) return videoMs - offsetMs;
+  const rate = durationMs > 0 && span.endMs > span.startMs ? durationMs / (span.endMs - span.startMs) : 1;
+  return (videoMs - span.startMs) * rate - offsetMs;
+}
 export function HandsPanel({
   clock,
   tracks,
@@ -26,11 +37,12 @@ export function HandsPanel({
   focus?: boolean;
   tracks: Partial<Record<Side, GloveTrack | null>>;
   /** The app's calibration + glove boot id per side, from the manifest. */
-  saved?: Partial<Record<Side, { calibration?: AppCalibration | null; bootId?: number | null }>>;
+  saved?: Partial<Record<Side, { calibration?: AppCalibration | null; bootId?: number | null; durationMs?: number; video?: Span }>>;
   offsetMs: number;
   setOffsetMs: (v: number) => void;
 }) {
   const sides = (["left", "right"] as Side[]).filter((s) => tracks[s]);
+  const autoSynced = sides.length > 0 && sides.every((s) => !!saved?.[s]?.video);
   const [cals, setCals] = useState<Partial<Record<Side, Calibration>>>({});
   useEffect(() => {
     const next: Partial<Record<Side, Calibration>> = {};
@@ -51,7 +63,7 @@ export function HandsPanel({
   return (
     <div>
       <div className={`mb-2 flex flex-wrap items-center gap-3 text-xs text-muted ${focus ? "hidden" : ""}`}>
-        <span className="font-semibold tracking-wider uppercase">Glove sync offset</span>
+        <span className="font-semibold tracking-wider uppercase">{autoSynced ? "Glove fine-tune" : "Glove sync offset"}</span>
         <input type="range" className="scrub w-48" min={-5000} max={5000} step={20} value={offsetMs} onChange={(e) => setOffsetMs(Number(e.target.value))} />
         <span className="w-16 font-mono">{offsetMs > 0 ? "+" : ""}{offsetMs} ms</span>
         {offsetMs !== 0 && (
@@ -59,6 +71,7 @@ export function HandsPanel({
             reset
           </button>
         )}
+        <span>{autoSynced ? "Synced to the video automatically (clock check at start and end)." : "No clock check in this recording: line the gloves up by hand."}</span>
       </div>
       <div className={`grid gap-3 ${sides.length === 2 ? "md:grid-cols-2" : ""}`}>
         {sides.map((s) => (
@@ -69,6 +82,8 @@ export function HandsPanel({
             track={tracks[s]!}
             cal={cals[s] ?? null}
             offsetMs={offsetMs}
+            span={saved?.[s]?.video}
+            durationMs={saved?.[s]?.durationMs ?? 0}
             focus={focus}
             onRecalibrate={(i) => setCals((c) => ({ ...c, [s]: calibrate(tracks[s]!, i) }))}
           />
@@ -84,10 +99,14 @@ function HandCard({
   track,
   cal,
   offsetMs,
+  span,
+  durationMs,
   onRecalibrate,
   focus,
 }: {
   focus: boolean;
+  span: Span;
+  durationMs: number;
   side: Side;
   clock: PlayerClock;
   track: GloveTrack;
@@ -120,7 +139,7 @@ function HandCard({
 
     let lastIdx = -2;
     const render = (force = false) => {
-      const i = gloveIndexAt(track, clock.state.timeMs - offsetMs);
+      const i = gloveIndexAt(track, gloveTimeAt(clock.state.timeMs, span, durationMs, offsetMs));
       idxRef.current = i;
       if (!force && i === lastIdx) return;
       lastIdx = i;
@@ -159,7 +178,7 @@ function HandCard({
       mo.disconnect();
       unsub();
     };
-  }, [clock, track, cal, offsetMs, side]);
+  }, [clock, track, cal, offsetMs, side, span, durationMs]);
 
   const rerender = () => (canvasRef.current as HTMLCanvasElement & { __render?: (f?: boolean) => void })?.__render?.(true);
 

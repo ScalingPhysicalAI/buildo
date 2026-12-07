@@ -13,7 +13,18 @@ export type EpisodeManifest = Omit<ArtifactManifest, "video" | "gloves"> & {
   sizeBytes: number | null;
   video: Record<Side, { count: number; width: number; height: number; timesMs: number[] }>;
   /** parts = how many glove files the track is split into (long recordings). */
-  gloves: Record<Side, { count: number; durationMs: number; parts: number; bootId?: number | null; calibration?: GloveCalibration | null }>;
+  gloves: Record<
+    Side,
+    {
+      count: number;
+      durationMs: number;
+      parts: number;
+      bootId?: number | null;
+      calibration?: GloveCalibration | null;
+      /** Glove start/end on the video timeline, from the app's clock checks (null: line up by hand). */
+      video?: { startMs: number; endMs: number } | null;
+    }
+  >;
 };
 
 interface Base {
