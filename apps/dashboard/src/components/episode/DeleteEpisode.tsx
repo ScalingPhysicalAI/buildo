@@ -19,7 +19,7 @@ export function DeleteEpisode({ episodeId, backHref }: { episodeId: string; back
   if (!open) {
     return (
       <button className="inline-flex items-center gap-1.5 text-sm font-medium text-bad hover:underline" onClick={() => setOpen(true)}>
-        <Trash2 className="size-4" /> Delete recording…
+        <Trash2 className="size-4" /> Delete Data
       </button>
     );
   }

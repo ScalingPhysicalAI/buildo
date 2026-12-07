@@ -55,6 +55,11 @@ export function EpisodeWorkspace(p: Props) {
   const [tab, setTab] = useState<Tab>("review");
   const [showKeys, setShowKeys] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
+  // Full screen = a focus view of everything recorded: both cameras on top,
+  // controls, then every glove that has data underneath.
+  const focusRef = useRef<HTMLDivElement>(null);
+  const [isFull, setIsFull] = useState(false);
+  const layoutBeforeFull = useRef<Layout | null>(null);
 
   // Persist the glove offset per episode in this browser.
   useEffect(() => {
@@ -143,11 +148,27 @@ export function EpisodeWorkspace(p: Props) {
   };
 
   const fullscreen = () => {
-    const el = stageRef.current;
+    const el = focusRef.current;
     if (!el) return;
     if (document.fullscreenElement) void document.exitFullscreen();
     else void el.requestFullscreen();
   };
+  useEffect(() => {
+    const onChange = () => {
+      const full = document.fullscreenElement === focusRef.current && !!focusRef.current;
+      setIsFull(full);
+      if (full) {
+        // Show every camera that has video while focused; put the old layout back after.
+        layoutBeforeFull.current = layout;
+        if (stores.left && stores.right) setLayout("both");
+      } else if (layoutBeforeFull.current) {
+        setLayout(layoutBeforeFull.current);
+        layoutBeforeFull.current = null;
+      }
+    };
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, [layout, stores.left, stores.right]);
 
   // Keyboard shortcuts (ignored while typing).
   useEffect(() => {
@@ -223,11 +244,37 @@ export function EpisodeWorkspace(p: Props) {
   }
 
   const hasVideo = !!(stores.left || stores.right);
+  const controls = manifest ? (
+    <div className="space-y-2 border-t border-white/5 px-3 pt-2 pb-3">
+        <Timeline clock={clock} bufferedMs={buffered} events={manifest.events} />
+        <Controls
+          clock={clock}
+          layout={layout}
+          setLayout={setLayout}
+          hasLeft={!!stores.left}
+          hasRight={!!stores.right}
+          overlay={overlay}
+          setOverlay={setOverlay}
+          stepFrame={stepFrame}
+          onFullscreen={fullscreen}
+        />
+      </div>
+  ) : null;
+  const hands = manifest ? (
+    gloves.left !== undefined || gloves.right !== undefined || (!manifest.gloves.left.count && !manifest.gloves.right.count) ? (
+      <HandsPanel clock={clock} tracks={gloves} offsetMs={offsetMs} setOffsetMs={setOffsetMs} saved={manifest?.gloves} focus={isFull} />
+    ) : (
+      <div className="flex items-center gap-2 text-sm text-muted">
+        <Loader2 className="size-4 animate-spin" /> Loading glove data…
+      </div>
+    )
+  ) : null;
   const watermark = `${p.viewer.email} · ${new Date().toISOString().slice(0, 16).replace("T", " ")}`;
 
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
       <div className="min-w-0 space-y-4">
+        <div ref={focusRef} className={isFull ? "flex h-screen flex-col gap-3 overflow-y-auto bg-bg p-3" : ""}>
         <div ref={stageRef} className="overflow-hidden rounded-2xl bg-[#0d0c0a] shadow-card">
           {!manifest ? (
             <div className="flex aspect-[4/3] max-h-[62vh] w-full flex-col items-center justify-center gap-3 text-white/70">
@@ -238,26 +285,15 @@ export function EpisodeWorkspace(p: Props) {
               </div>
             </div>
           ) : hasVideo ? (
-            <VideoStage clock={clock} stores={stores} layout={layout} overlay={overlay} detections={detections} watermark={watermark} />
+            <VideoStage clock={clock} stores={stores} layout={layout} overlay={overlay} detections={detections} watermark={watermark} compact={isFull} />
           ) : (
             <div className="flex aspect-[16/6] items-center justify-center text-sm text-white/60">This episode has no camera video. Glove data is below.</div>
           )}
-          {manifest && (
-            <div className="space-y-2 border-t border-white/5 px-3 pt-2 pb-3">
-              <Timeline clock={clock} bufferedMs={buffered} events={manifest.events} />
-              <Controls
-                clock={clock}
-                layout={layout}
-                setLayout={setLayout}
-                hasLeft={!!stores.left}
-                hasRight={!!stores.right}
-                overlay={overlay}
-                setOverlay={setOverlay}
-                stepFrame={stepFrame}
-                onFullscreen={fullscreen}
-              />
-            </div>
-          )}
+          {manifest && !isFull && controls}
+        </div>
+          {/* Focus view: cameras on top, gloves below; the controls stay at the very bottom (keyboard works too). */}
+          {isFull && hands}
+          {isFull && manifest && <div className="mt-auto overflow-hidden rounded-2xl bg-[#0d0c0a]">{controls}</div>}
         </div>
 
         <div className="flex items-center justify-between">
@@ -275,15 +311,7 @@ export function EpisodeWorkspace(p: Props) {
             ))}
           </div>
         )}
-        {manifest ? (
-          gloves.left !== undefined || gloves.right !== undefined || (!manifest.gloves.left.count && !manifest.gloves.right.count) ? (
-            <HandsPanel clock={clock} tracks={gloves} offsetMs={offsetMs} setOffsetMs={setOffsetMs} saved={manifest?.gloves} />
-          ) : (
-            <div className="flex items-center gap-2 text-sm text-muted">
-              <Loader2 className="size-4 animate-spin" /> Loading glove data…
-            </div>
-          )
-        ) : null}
+        {!isFull && hands}
       </div>
 
       <aside className="card flex max-h-[calc(100dvh-7rem)] min-h-[520px] flex-col overflow-hidden xl:sticky xl:top-6">

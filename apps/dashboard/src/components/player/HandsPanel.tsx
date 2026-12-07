@@ -19,8 +19,11 @@ export function HandsPanel({
   offsetMs,
   setOffsetMs,
   saved,
+  focus = false,
 }: {
   clock: PlayerClock;
+  /** Focus (full-screen) view: shorter hand canvases so they fit under the video. */
+  focus?: boolean;
   tracks: Partial<Record<Side, GloveTrack | null>>;
   /** The app's calibration + glove boot id per side, from the manifest. */
   saved?: Partial<Record<Side, { calibration?: AppCalibration | null; bootId?: number | null }>>;
@@ -47,7 +50,7 @@ export function HandsPanel({
 
   return (
     <div>
-      <div className="mb-2 flex flex-wrap items-center gap-3 text-xs text-muted">
+      <div className={`mb-2 flex flex-wrap items-center gap-3 text-xs text-muted ${focus ? "hidden" : ""}`}>
         <span className="font-semibold tracking-wider uppercase">Glove sync offset</span>
         <input type="range" className="scrub w-48" min={-5000} max={5000} step={20} value={offsetMs} onChange={(e) => setOffsetMs(Number(e.target.value))} />
         <span className="w-16 font-mono">{offsetMs > 0 ? "+" : ""}{offsetMs} ms</span>
@@ -66,6 +69,7 @@ export function HandsPanel({
             track={tracks[s]!}
             cal={cals[s] ?? null}
             offsetMs={offsetMs}
+            focus={focus}
             onRecalibrate={(i) => setCals((c) => ({ ...c, [s]: calibrate(tracks[s]!, i) }))}
           />
         ))}
@@ -81,7 +85,9 @@ function HandCard({
   cal,
   offsetMs,
   onRecalibrate,
+  focus,
 }: {
+  focus: boolean;
   side: Side;
   clock: PlayerClock;
   track: GloveTrack;
@@ -187,7 +193,7 @@ function HandCard({
       </div>
       <canvas
         ref={canvasRef}
-        className="block h-56 w-full cursor-grab touch-none active:cursor-grabbing"
+        className={`block w-full cursor-grab touch-none active:cursor-grabbing ${focus ? "h-[24vh]" : "h-56"}`}
         onPointerDown={(e) => {
           (e.target as HTMLElement).setPointerCapture(e.pointerId);
           drag.current = { x: e.clientX, y: e.clientY, yaw: viewRef.current.yaw, pitch: viewRef.current.pitch };
