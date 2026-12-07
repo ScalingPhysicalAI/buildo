@@ -35,6 +35,9 @@ async function fetchArtifact(manifestUrl: string, name: string): Promise<Respons
   const token = process.env.BLOB_READ_WRITE_TOKEN;
   if (!token) throw new HttpError(500, "Server is missing BLOB_READ_WRITE_TOKEN");
   const res = await fetch(url, { headers: { authorization: `Bearer ${token}` }, cache: "no-store" });
+  // 403 from Blob storage on a file we're allowed to read means the store itself is blocked,
+  // which is what happens when the storage plan's limit is exceeded.
+  if (res.status === 403) throw new HttpError(503, "Recording storage is blocked, usually because the storage plan's limit was reached. Free space or upgrade the plan; the recordings are not lost.");
   if (!res.ok || !res.body) throw new HttpError(502, `Couldn't read the decrypted data (${res.status})`);
   return res;
 }
