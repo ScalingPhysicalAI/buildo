@@ -14,6 +14,7 @@ import dgram from "react-native-udp";
 // Explicit import, not the bare global -- see rtp-jpeg.ts's comment.
 import { Buffer } from "buffer";
 
+import { LiveRtp } from "../../../modules/live-rtp/src";
 import { buildJpegFile, parseJpegRtpPayload, parseRtpHeader } from "./rtp-jpeg";
 
 type TcpSocketInstance = InstanceType<typeof TcpSocket.Socket>;
@@ -73,6 +74,11 @@ export class RtspJpegClient {
 
   private tcp: TcpSocketInstance | null = null;
   private udp: UdpSocketInstance | null = null;
+  // Native receive path (modules/live-rtp): the UDP port is owned by native
+  // code, which draws test-session frames itself (LiveVideoView) and hands
+  // JS only what it asked for -- raw packets in batches, frames if wanted.
+  private nativeSubs: { remove: () => void }[] = [];
+  private nativeOpen = false;
   private cseq = 0;
   private session: string | null = null;
   private keepaliveTimer: ReturnType<typeof setInterval> | null = null;
@@ -136,7 +142,10 @@ export class RtspJpegClient {
     private readonly localAddress: string | undefined,
     onFrame: (frame: RtpJpegFrame) => void,
     onLog: (line: string) => void = () => {},
-    onRawPacket?: (packet: RawRtpPacket) => void
+    onRawPacket?: (packet: RawRtpPacket) => void,
+    // Native path only: whether JS needs each decoded frame (to save it);
+    // the live view itself never does.
+    private readonly jsFrames = true
   ) {
     this.url = url;
     this.onFrame = onFrame;
@@ -161,18 +170,22 @@ export class RtspJpegClient {
   async start(): Promise<void> {
     const { host, port } = parseRtspUrl(this.url);
 
-    this.udp = dgram.createSocket({ type: "udp4" });
-    await new Promise<void>((resolve, reject) => {
-      const onError = (err: unknown) => reject(err instanceof Error ? err : new Error(String(err)));
-      this.udp!.once("error", onError);
-      this.udp!.bind(this.localPort, undefined, () => {
-        this.udp!.removeListener("error", onError);
-        resolve();
+    if (LiveRtp) {
+      this.openNative();
+    } else {
+      this.udp = dgram.createSocket({ type: "udp4" });
+      await new Promise<void>((resolve, reject) => {
+        const onError = (err: unknown) => reject(err instanceof Error ? err : new Error(String(err)));
+        this.udp!.once("error", onError);
+        this.udp!.bind(this.localPort, undefined, () => {
+          this.udp!.removeListener("error", onError);
+          resolve();
+        });
       });
-    });
+      this.udp.on("message", (msg: Buffer) => this.handleRtpPacket(msg));
+    }
     const localPort = this.localPort;
-    this.udp.on("message", (msg: Buffer) => this.handleRtpPacket(msg));
-    this.onLog(`RTSP: UDP receiver on local port ${localPort}`);
+    this.onLog(`RTSP: UDP receiver on local port ${localPort}${LiveRtp ? " (native)" : ""}`);
 
     this.tcp = TcpSocket.createConnection({ host, port, localAddress: this.localAddress }, () => {
       this.onLog(`RTSP: connected to ${host}:${port}`);
@@ -201,6 +214,7 @@ export class RtspJpegClient {
     if (!this.session) throw new Error("RTSP SETUP didn't return a Session header");
     const ssrcMatch = /ssrc=([0-9a-fA-F]+)/.exec(setupResponse.headers.transport ?? "");
     this.setupSsrc = ssrcMatch ? Number.parseInt(ssrcMatch[1], 16) : null;
+    if (this.nativeOpen) LiveRtp!.setSetupSsrc(this.localPort, this.setupSsrc);
     this.onLog(
       `RTSP: session ${this.session}, transport: ${setupResponse.headers.transport ?? "?"}` +
         (this.setupSsrc != null ? ` (ssrc=${this.setupSsrc.toString(16)})` : "")
@@ -236,6 +250,47 @@ export class RtspJpegClient {
     this.tcp = null;
     if (this.udp) this.safeSocketOp("udp close", () => this.udp!.close());
     this.udp = null;
+    this.closeNative();
+  }
+
+  private openNative() {
+    const port = this.localPort;
+    const live = LiveRtp!;
+    this.nativeSubs = [
+      live.addListener("onPackets", (e) => {
+        if (e.port !== port || this.stopped || !this.onRawPacket) return;
+        // [u16 length][packet] ... -- one bridge crossing per batch, not per packet.
+        const all = Buffer.from(e.data, "base64");
+        for (let o = 0; o + 2 <= all.length; ) {
+          const len = all.readUInt16BE(o);
+          o += 2;
+          this.onRawPacket({ packet: all.slice(o, o + len), encHeader: this.currentEncHeader });
+          o += len;
+        }
+      }),
+      live.addListener("onFrame", (e) => {
+        if (e.port !== port || this.stopped) return;
+        this.onFrame({ jpeg: Buffer.from(e.jpeg, "base64"), rtpTimestamp: e.rtpTimestamp, receivedAt: e.receivedAt });
+      }),
+      live.addListener("onError", (e) => {
+        if (e.port === port) this.onLog(`RTSP: native UDP receiver stopped: ${e.message}`);
+      }),
+    ];
+    live.open(port, !!this.onRawPacket, this.jsFrames);
+    this.nativeOpen = true;
+  }
+
+  private closeNative() {
+    this.nativeSubs.forEach((s) => s.remove());
+    this.nativeSubs = [];
+    if (this.nativeOpen) {
+      this.nativeOpen = false;
+      try {
+        LiveRtp?.close(this.localPort);
+      } catch {
+        // already closed
+      }
+    }
   }
 
   private waitForConnect(): Promise<void> {

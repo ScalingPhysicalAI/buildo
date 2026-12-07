@@ -1,32 +1,112 @@
 // Live glasses video, shared by the Debug screen and the Skills recording
 // screen -- one RTSP/RTP/JPEG rendering path, not two copies.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Image, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 
+import { Buffer } from "buffer";
+
+import { LiveRtp, liveVideoView } from "../../modules/live-rtp/src";
 import { RtspJpegClient, type RawRtpPacket, type RtpJpegFrame } from "../lib/glasses/rtsp-client";
 import { useTheme } from "../lib/theme-context";
 import { fonts, radii, spacing, type Colors } from "../theme";
 
-// Keeps the last decoded frame visible until the next one finishes decoding
-// (onLoad), instead of flickering black between frames on Android.
-function FlickerFreeFrame({ uri, style }: { uri: string | null; style: StyleProp<ViewStyle> }) {
+// Live view with no build-up of delay: like the device team's laptop
+// client, it always shows the NEWEST frame. One frame decodes at a time
+// (the second Image below); frames arriving meanwhile only replace the
+// "next" slot, so a slow decode drops frames instead of falling behind.
+// The JPEG -> base64 work is done only for frames actually shown.
+// fadeDuration 0: Android's Image otherwise fades every new source in
+// over 300 ms, which at 15-30 fps smears motion and reads as lag.
+function LatestFrame({ frames, style }: { frames: { next: () => string | null; subscribe: (cb: () => void) => () => void }; style: StyleProp<ViewStyle> }) {
   const [shown, setShown] = useState<string | null>(null);
-  const pendingUri = uri && uri !== shown ? uri : null;
+  const [pending, setPending] = useState<string | null>(null);
+  const pendingRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const pull = () => {
+      if (pendingRef.current) return; // one decode at a time
+      const uri = frames.next();
+      if (!uri) return;
+      pendingRef.current = uri;
+      setPending(uri);
+    };
+    const off = frames.subscribe(pull);
+    pull();
+    return off;
+  }, [frames]);
+
+  const settle = useCallback(
+    (ok: boolean) => {
+      const uri = pendingRef.current;
+      pendingRef.current = null;
+      if (ok && uri) setShown(uri);
+      setPending(null);
+      // Straight on to the newest frame that arrived while this one decoded.
+      const next = frames.next();
+      if (next) {
+        pendingRef.current = next;
+        setPending(next);
+      }
+    },
+    [frames]
+  );
+
+  // Never stall on a frame Android didn't report back on: move on after 1 s.
+  useEffect(() => {
+    if (!pending) return;
+    const t = setTimeout(() => {
+      if (pendingRef.current === pending) settle(false);
+    }, 1000);
+    return () => clearTimeout(t);
+  }, [pending, settle]);
 
   return (
     <View style={style}>
-      {shown ? <Image source={{ uri: shown }} style={StyleSheet.absoluteFill} resizeMode="contain" /> : null}
-      {pendingUri ? (
+      {shown ? <Image source={{ uri: shown }} style={StyleSheet.absoluteFill} resizeMode="contain" fadeDuration={0} /> : null}
+      {pending ? (
         <Image
-          key={pendingUri}
-          source={{ uri: pendingUri }}
+          key={pending}
+          source={{ uri: pending }}
           style={StyleSheet.absoluteFill}
           resizeMode="contain"
-          onLoad={() => setShown(pendingUri)}
+          fadeDuration={0}
+          onLoad={() => settle(true)}
+          onError={() => settle(false)}
         />
       ) : null}
     </View>
   );
+}
+
+// Native live view (modules/live-rtp): drawn straight from the UDP thread,
+// no JS in between. Without the module: the JS LatestFrame path.
+const NativeView = liveVideoView();
+
+/** Holds only the newest frame; encodes it for display when the view asks. */
+function latestFrameSource() {
+  let latest: Uint8Array | null = null;
+  const listeners = new Set<() => void>();
+  return {
+    put(jpeg: Uint8Array) {
+      latest = jpeg;
+      listeners.forEach((l) => l());
+    },
+    clear() {
+      latest = null;
+    },
+    next(): string | null {
+      if (!latest) return null;
+      const jpeg = latest;
+      latest = null;
+      return `data:image/jpeg;base64,${Buffer.from(jpeg.buffer, jpeg.byteOffset, jpeg.byteLength).toString("base64")}`;
+    },
+    subscribe(cb: () => void) {
+      listeners.add(cb);
+      return () => {
+        listeners.delete(cb);
+      };
+    },
+  };
 }
 
 export function GlassesVideoPanel({
@@ -62,8 +142,10 @@ export function GlassesVideoPanel({
   const clientRef = useRef<RtspJpegClient | null>(null);
   const [state, setState] = useState<"connecting" | "streaming" | "error">("connecting");
   const [error, setError] = useState<string | null>(null);
-  const [frameUri, setFrameUri] = useState<string | null>(null);
+  const frames = useMemo(() => latestFrameSource(), []);
+  const [hasFrame, setHasFrame] = useState(false);
   const [frameCount, setFrameCount] = useState(0);
+  const frameCountRef = useRef(0);
   // Raw-capture mode (onRawPacket set) never gets an onFrame callback --
   // video is encrypted, this app can't decode it -- so frameCount above
   // would otherwise stay 0 forever. Tracked separately so the panel can
@@ -78,7 +160,9 @@ export function GlassesVideoPanel({
     setState("connecting");
     setError(null);
     setFrameCount(0);
-    setFrameUri(null);
+    frameCountRef.current = 0;
+    setHasFrame(false);
+    frames.clear();
     setRawPacketCount(0);
     setLastEncHeader(null);
 
@@ -92,10 +176,15 @@ export function GlassesVideoPanel({
       localAddress ?? undefined,
       (frame) => {
         if (cancelled) return;
-        setState("streaming");
-        setFrameCount((c) => c + 1);
-        setFrameUri(`data:image/jpeg;base64,${frame.jpeg.toString("base64")}`);
         onFrame?.(frame);
+        if (NativeView) return; // drawn natively; counted from onStats below
+        frames.put(frame.jpeg);
+        // The label's counter and state: a few updates a second, not one re-render per frame.
+        if (frameCountRef.current++ % 8 === 0) {
+          setState("streaming");
+          setHasFrame(true);
+          setFrameCount(frameCountRef.current);
+        }
       },
       (line) => onLog(`${label}: ${line}`),
       onRawPacket
@@ -106,8 +195,18 @@ export function GlassesVideoPanel({
             setLastEncHeader(packet.encHeader);
             onRawPacket(packet);
           }
-        : undefined
+        : undefined,
+      !NativeView || !!onFrame
     );
+    // Native view: state + frame counter from the receiver's once-a-second stats.
+    const statsSub = NativeView
+      ? LiveRtp!.addListener("onStats", (e) => {
+          if (cancelled || e.port !== localPort || e.frames === 0) return;
+          setState("streaming");
+          setHasFrame(true);
+          setFrameCount(e.frames);
+        })
+      : null;
     clientRef.current = client;
     client.start().catch((err) => {
       if (cancelled) return;
@@ -117,10 +216,11 @@ export function GlassesVideoPanel({
 
     return () => {
       cancelled = true;
+      statsSub?.remove();
       client.stop().catch(() => undefined);
       clientRef.current = null;
     };
-  }, [url, label, localPort, localAddress, onLog, onFrame, onRawPacket]);
+  }, [url, label, localPort, localAddress, onLog, onFrame, onRawPacket, frames]);
 
   if (!url) return null;
 
@@ -131,8 +231,12 @@ export function GlassesVideoPanel({
           {label} · {state} · {onRawPacket ? `${rawPacketCount} packets` : `${frameCount} frames`}
         </Text>
       )}
-      {frameUri ? (
-        <FlickerFreeFrame uri={frameUri} style={styles.video} />
+      {hasFrame ? (
+        NativeView ? (
+          <NativeView port={localPort} style={styles.video} />
+        ) : (
+          <LatestFrame frames={frames} style={styles.video} />
+        )
       ) : onRawPacket ? (
         // No preview is possible here -- the payload is encrypted and this
         // app has no key to decode it with -- so show that data is actually
