@@ -19,6 +19,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 
 import { GloveLink } from "./glove-link";
 import { DeviceNotFoundError, type Device } from "../ble/nordic-uart-link";
+import { within, type ClockSyncRecord } from "../clock-sync";
 import type { AckMessage, GloveCommand, GloveSide } from "./protocol";
 
 // Per-side, NOT a single shared literal -- expo-keep-awake tracks active
@@ -82,6 +83,8 @@ class TinyEmitter<Events extends object> {
 interface SessionEvents {
   state: { state: GloveSessionState };
   log: { line: string };
+  // Clock measurements for the recording, before start and after stop (see clock-sync.ts).
+  clockSync: ClockSyncRecord;
   bleConnectError: { notFound: boolean; message: string };
 }
 
@@ -98,6 +101,7 @@ export class GloveSession extends TinyEmitter<SessionEvents> {
   private _state: GloveSessionState = "idle";
   private destroyed = false;
   private currentEpisode: string | null = null;
+  private boot: number | null = null;
 
   private pendingAbort: { aborted: boolean; promise: Promise<never>; abort: () => void } | null = null;
 
@@ -105,6 +109,9 @@ export class GloveSession extends TinyEmitter<SessionEvents> {
     super();
     this.side = side;
     this.link = new GloveLink(side);
+    this.link.on("hello", (h) => {
+      this.boot = typeof h.boot === "number" ? h.boot : null;
+    });
     this.link.on("log", ({ line }) => this.emit("log", { line }));
     this.link.on("bleDisconnected", () => {
       this.emit("log", { line: "glove session: BLE disconnected" });
@@ -238,6 +245,10 @@ export class GloveSession extends TinyEmitter<SessionEvents> {
       await this.raceAbort(this.link.setAppIp(null), abort);
       await this.raceAbort(this.link.setWifiCredentials(reservation.ssid, reservation.password), abort);
       await this.raceAbort(this.waitForHello(WIFI_JOIN_TIMEOUT_MS), abort);
+      // Clock check while the glove is idle, so the server can line its
+      // samples up with the video. Best effort: without it the dashboard
+      // falls back to the manual offset slider.
+      const sync = await this.raceAbort(within(this.link.measureClock(20), 4000), abort);
       let ack = await this.raceAbort(this.link.sendCommand({ cmd: "start", episode: episodeName }), abort);
       if (ack && !ack.ok && ack.error === "busy") {
         // Same recovery as startTest() below -- PROTOCOL.md §3.5: "start"
@@ -258,6 +269,7 @@ export class GloveSession extends TinyEmitter<SessionEvents> {
         throw new Error("start: no ack from the glove");
       }
       this.currentEpisode = episodeName;
+      if (sync) this.emit("clockSync", { device: this.side === "left" ? "left-glove" : "right-glove", tag: "start", boot: this.boot, ...sync });
       this.setState("streaming");
     } catch (err) {
       if (abort.aborted) {
@@ -281,7 +293,11 @@ export class GloveSession extends TinyEmitter<SessionEvents> {
     this.pendingAbort?.abort();
     this.setState("stopping");
     this.emit("log", { line: `glove session: stop(${episodeName})` });
-    await this.link.sendCommand({ cmd: "stop", episode: episodeName }, 5000);
+    const stopAck = await this.link.sendCommand({ cmd: "stop", episode: episodeName }, 5000);
+    if (stopAck) {
+      const end = await within(this.link.measureClock(20), 4000);
+      if (end) this.emit("clockSync", { device: this.side === "left" ? "left-glove" : "right-glove", tag: "end", boot: this.boot, ...end });
+    }
     await this.returnToBleReady();
   }
 

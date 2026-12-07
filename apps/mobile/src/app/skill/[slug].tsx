@@ -208,12 +208,14 @@ export default function SkillDetailScreen() {
         if (e.event === "stop") recorderRef.current?.setSummary(e);
       }),
       g.on("log", ({ line }) => console.log(`[skill-record] glasses: ${line}`)),
+      g.on("clockSync", (c) => recorderRef.current?.addClockSync(c)),
     ];
     for (const side of ["left", "right"] as Side[]) {
       const gs = gloveSession(side);
       offs.push(
         gs.link.on("hello", (h) => recorderRef.current?.setGloveHello(side, h)),
         gs.link.on("rawPacket", (p) => recorderRef.current?.saveGloveFrame(side, p.frame)),
+        gs.on("clockSync", (c) => recorderRef.current?.addClockSync(c)),
         gs.on("log", ({ line }) => console.log(`[skill-record] ${side} glove: ${line}`))
       );
     }

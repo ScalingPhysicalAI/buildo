@@ -2,11 +2,11 @@
 // types + (de)serializers only -- no I/O here, mirrors glasses/protocol.ts's
 // split.
 //
-// Deliberately NOT implemented: the optional time-sync procedure (§3.4) and
+// The time-sync procedure (§3.4) is used at the start and end of every
+// recording (see GloveLink.measureClock). Deliberately NOT implemented:
 // the always-on UDP teleop feed (now documented separately in
 // docs/TELEOPERATION.md, whose destination is a compile-time firmware
-// constant the app can't set). Neither is needed for connect -> stream ->
-// disconnect; add them if a real use for either comes up.
+// constant the app can't set).
 
 // -- Shared shapes ----------------------------------------------------------
 
@@ -139,7 +139,15 @@ export interface EpisodeMessage {
   [key: string]: unknown;
 }
 
-export type CommandChannelMessage = HelloMessage | StatusMessage | AckMessage | EpisodeMessage;
+// Reply to {"cmd":"ping","id":i} (§3.4 time sync); t_us is the glove clock,
+// the same one its data packets' assembledAtMs comes from.
+export interface PongMessage {
+  type: "pong";
+  id: number;
+  t_us: number;
+}
+
+export type CommandChannelMessage = HelloMessage | StatusMessage | AckMessage | EpisodeMessage | PongMessage;
 
 export function parseCommandLine(line: string): CommandChannelMessage | null {
   const trimmed = line.trim();
@@ -159,6 +167,7 @@ export function parseCommandLine(line: string): CommandChannelMessage | null {
     case "status":
     case "ack":
     case "episode":
+    case "pong":
       return msg as unknown as CommandChannelMessage;
     default:
       return null;
@@ -191,6 +200,10 @@ export type GloveCommand =
   // stop still always passes one.
   | { cmd: "stop"; episode?: string; seq?: number }
   | { cmd: "data_ack"; data_seq: number }
+  // §3.4 time sync: sync (acked), then pings (each answered by a pong), then sync_end.
+  | { cmd: "sync"; seq?: number }
+  | { cmd: "ping"; id: number }
+  | { cmd: "sync_end"; offset_us: number; rtt_us: number; seq?: number }
   // Live, unsaved sanity-check session: ack carries seconds/episode like
   // glasses' own test command, refused with error:"busy" while a real
   // recording is active. While active, data-channel frames are plain

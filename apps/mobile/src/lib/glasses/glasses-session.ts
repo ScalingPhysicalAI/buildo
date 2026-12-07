@@ -19,6 +19,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 
 import { GlassesLink, type TimeSyncResult } from "./glasses-link";
 import { DeviceNotFoundError, type Device } from "../ble/nordic-uart-link";
+import { within, type ClockSyncRecord } from "../clock-sync";
 import type { AckMessage, GlassesCommand } from "./protocol";
 
 // Both test runs that first exposed this ("hello" confirmed sent by the
@@ -66,6 +67,9 @@ class TinyEmitter<Events extends object> {
 interface SessionEvents {
   state: { state: SessionState };
   log: { line: string };
+  // A clock measurement taken for the recording (start: the sync `start`
+  // needs anyway; end: right after stop). See clock-sync.ts.
+  clockSync: ClockSyncRecord;
   // Purely additive, on top of the existing "log" line -- lets a caller
   // (the Gadgets screen) show a specific, user-facing reason instead of
   // just silently reverting to "disconnected" with no explanation.
@@ -108,6 +112,7 @@ export class GlassesSession extends TinyEmitter<SessionEvents> {
   private _state: SessionState = "idle";
   private destroyed = false;
   private currentEpisode: string | null = null;
+  private boot: number | null = null;
   // The phone's own IP on the hotspot it just started -- the debug screen
   // threads this into RtspJpegClient as localAddress, forcing the RTSP TCP
   // connect out the hotspot's interface specifically. See rtsp-client.ts's
@@ -134,6 +139,9 @@ export class GlassesSession extends TinyEmitter<SessionEvents> {
   // including the very first connect when the screen opens.
   constructor() {
     super();
+    this.link.on("hello", (h) => {
+      this.boot = typeof h.boot === "number" ? h.boot : null;
+    });
     this.link.on("log", ({ line }) => this.emit("log", { line }));
     this.link.on("bleDisconnected", () => {
       this.emit("log", { line: "session: BLE disconnected" });
@@ -358,7 +366,8 @@ export class GlassesSession extends TinyEmitter<SessionEvents> {
       // 30 pings, best RTT <= 20ms, retried up to 3 times) and returns null
       // if it never gets there -- refuse right here instead of sending
       // `start` on a sync the board is likely to reject anyway.
-      if (!(await this.raceAbort(this.link.runTimeSync(), abort))) {
+      let sync = await this.raceAbort(this.link.runTimeSync(), abort);
+      if (!sync) {
         throw new Error("clock sync too slow -- best round-trip time never got under 20ms after 3 tries (Wi-Fi is too congested for reliable timing right now)");
       }
       let ack = await this.raceAbort(this.link.sendCommand({ cmd: "start", episode: episodeName }), abort);
@@ -370,7 +379,8 @@ export class GlassesSession extends TinyEmitter<SessionEvents> {
         // cutoff in the gap before `start` lands -- the video command just
         // before this is one extra round trip that gap has to survive.
         this.emit("log", { line: "session: start rejected (sync_required) -- re-syncing and retrying once" });
-        if (!(await this.raceAbort(this.link.runTimeSync(), abort))) {
+        sync = await this.raceAbort(this.link.runTimeSync(), abort);
+        if (!sync) {
           throw new Error("clock sync too slow -- best round-trip time never got under 20ms after 3 tries (Wi-Fi is too congested for reliable timing right now)");
         }
         ack = await this.raceAbort(this.link.sendCommand({ cmd: "start", episode: episodeName }), abort);
@@ -387,6 +397,7 @@ export class GlassesSession extends TinyEmitter<SessionEvents> {
         throw new Error("start: no ack from the board");
       }
       this.currentEpisode = episodeName;
+      this.emit("clockSync", { device: "glasses", tag: "start", boot: this.boot, ...sync });
       this.setState("recording");
     } catch (err) {
       if (abort.aborted) {
@@ -507,14 +518,20 @@ export class GlassesSession extends TinyEmitter<SessionEvents> {
     this.pendingAbort?.abort();
 
     this.setState("stopping");
-    // Exactly two commands, nothing else in between -- stop the episode,
-    // then (via returnToBleReady(), after a settling gap) forget_wifi so
-    // the board switches back to BLE. There may genuinely be no command
+    // Stop the episode, one clock check (capped at 4 s), then (via
+    // returnToBleReady(), after a settling gap) forget_wifi so the board
+    // switches back to BLE. There may genuinely be no command
     // connection yet if Wi-Fi never came up before Stop was pressed --
     // sendCommand() already handles that gracefully (logs it, resolves
     // null) instead of throwing.
     this.emit("log", { line: `session: stop(${episodeName})` });
-    await this.link.sendCommand({ cmd: "stop", episode: episodeName }, 5000);
+    const stopAck = await this.link.sendCommand({ cmd: "stop", episode: episodeName }, 5000);
+    // A second clock check now the board is idle (answers at once): with the
+    // start one it measures how far the clocks drifted over the recording.
+    if (stopAck) {
+      const end = await within(this.link.measureClock(20), 4000);
+      if (end) this.emit("clockSync", { device: "glasses", tag: "end", boot: this.boot, ...end });
+    }
     await this.returnToBleReady();
   }
 

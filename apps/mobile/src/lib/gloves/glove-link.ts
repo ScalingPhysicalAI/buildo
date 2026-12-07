@@ -12,6 +12,7 @@ import TcpSocket from "react-native-tcp-socket";
 import { Buffer } from "buffer";
 
 import { withScanLock } from "../ble/scan-lock";
+import { pingBurst } from "../clock-sync";
 import { NordicUartLink, type Device } from "../ble/nordic-uart-link";
 import { acquireHotspot, releaseHotspot } from "../shared-hotspot";
 import { sharedCommandPort, type CommandDeviceKind } from "../shared-command-port";
@@ -136,6 +137,7 @@ export class GloveLink extends TinyEmitter<GloveLinkEvents> {
 
   private commandSeq = 0;
   private pendingAcks = new Map<number, { timer: ReturnType<typeof setTimeout>; resolve: (ack: AckMessage | null) => void }>();
+  private pendingPongs = new Map<number, (message: { id: number; t_us: number }) => void>();
 
   private lastStatusAt = 0;
   private statusWatchdog: ReturnType<typeof setInterval> | null = null;
@@ -387,6 +389,7 @@ export class GloveLink extends TinyEmitter<GloveLinkEvents> {
       resolve(null);
     }
     this.pendingAcks.clear();
+    this.pendingPongs.clear();
 
     this.connected = false;
     this.dataBootId = null;
@@ -505,6 +508,14 @@ export class GloveLink extends TinyEmitter<GloveLinkEvents> {
         }
         this.log(`ack cmd=${message.cmd ?? "?"} ok=${message.ok}`);
         break;
+      case "pong": {
+        const resolve = this.pendingPongs.get(message.id);
+        if (resolve) {
+          this.pendingPongs.delete(message.id);
+          resolve(message);
+        }
+        break;
+      }
       case "episode":
         this.log(`episode: ${message.episode} reason=${message.reason ?? "?"}`);
         // The link itself has to self-correct the frame size back to
@@ -528,8 +539,8 @@ export class GloveLink extends TinyEmitter<GloveLinkEvents> {
         return;
       }
 
-      // data_ack carries no seq-matched ack per spec -- fire-and-forget.
-      if (command.cmd === "data_ack") {
+      // data_ack/ping carry no seq-matched ack per spec -- fire-and-forget.
+      if (command.cmd === "data_ack" || command.cmd === "ping") {
         this.safeSocketOp("command", () => this.commandSocket!.write(buildCommandLine(command)));
         resolve(null);
         return;
@@ -545,6 +556,44 @@ export class GloveLink extends TinyEmitter<GloveLinkEvents> {
       this.pendingAcks.set(seq, { timer, resolve });
       this.safeSocketOp("command", () => this.commandSocket!.write(line));
     });
+  }
+
+  private sendPing(id: number): Promise<{ id: number; t_us: number } | null> {
+    return new Promise((resolve) => {
+      if (!this.commandSocket) {
+        resolve(null);
+        return;
+      }
+      const timer = setTimeout(() => {
+        this.pendingPongs.delete(id);
+        resolve(null);
+      }, 1000);
+      this.pendingPongs.set(id, (message) => {
+        clearTimeout(timer);
+        resolve(message);
+      });
+      this.safeSocketOp("command", () => this.commandSocket!.write(buildCommandLine({ cmd: "ping", id })));
+    });
+  }
+
+  /**
+   * §3.4 time sync: one ping burst, fastest round trip kept. Returns the
+   * glove clock's offset from the phone's (see clock-sync.ts), or null.
+   */
+  async measureClock(pingCount = 20): Promise<{ offsetUs: number; rttUs: number; atMs: number } | null> {
+    const ack = await this.sendCommand({ cmd: "sync" }, 2000);
+    if (!ack?.ok) {
+      this.log("time sync: sync command not acked");
+      return null;
+    }
+    const best = await pingBurst((id) => this.sendPing(id), pingCount);
+    if (!best) {
+      this.log("time sync: no pongs received");
+      return null;
+    }
+    this.sendCommand({ cmd: "sync_end", offset_us: Math.round(best.offsetUs), rtt_us: Math.round(best.rttUs) }, 2000).catch(() => undefined);
+    this.log(`time sync: offset=${Math.round(best.offsetUs)}µs rtt=${Math.round(best.rttUs)}µs`);
+    return best;
   }
 
   // -- Data channel (5008) -- fixed-size binary, no framing/delimiter ------

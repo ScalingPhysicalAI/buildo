@@ -7,6 +7,7 @@ import TcpSocket from "react-native-tcp-socket";
 import { type LocalHotspotReservation } from "./hotspot";
 import { NordicUartLink, type Device } from "../ble/nordic-uart-link";
 import { withScanLock } from "../ble/scan-lock";
+import { pingBurst } from "../clock-sync";
 import { sharedCommandPort } from "../shared-command-port";
 import { acquireHotspot, releaseHotspot } from "../shared-hotspot";
 import {
@@ -52,6 +53,8 @@ class TinyEmitter<Events extends object> {
 export interface TimeSyncResult {
   offsetUs: number;
   rttUs: number;
+  /** Phone time (ms) of the measurement, see clock-sync.ts. */
+  atMs: number;
 }
 
 interface GlassesLinkEvents {
@@ -526,26 +529,20 @@ export class GlassesLink extends TinyEmitter<GlassesLinkEvents> {
       return null;
     }
 
-    let best: { rtt: number; offset: number } | null = null;
-    for (let i = 0; i < pingCount; i++) {
-      const t0 = Date.now() * 1000; // µs; Date.now() ms resolution is the best clock RN JS exposes here
-      const pong = await this.sendPing(i);
-      const t1 = Date.now() * 1000;
-      if (!pong) continue;
-      const rtt = t1 - t0;
-      if (!best || rtt < best.rtt) {
-        best = { rtt, offset: pong.t_us - (t0 + t1) / 2 };
-      }
-    }
-
+    const best = await pingBurst((id) => this.sendPing(id), pingCount);
     if (!best) {
       this.log("time sync: no pongs received");
       return null;
     }
 
-    await this.sendCommand({ cmd: "sync_end", offset_us: best.offset, rtt_us: best.rtt });
-    this.log(`time sync: offset=${Math.round(best.offset)}µs rtt=${Math.round(best.rtt)}µs`);
-    return { offsetUs: best.offset, rttUs: best.rtt };
+    await this.sendCommand({ cmd: "sync_end", offset_us: best.offsetUs, rtt_us: best.rttUs });
+    this.log(`time sync: offset=${Math.round(best.offsetUs)}µs rtt=${Math.round(best.rttUs)}µs`);
+    return best;
+  }
+
+  /** One clock measurement, whatever its round trip (the end-of-recording check). */
+  measureClock(pingCount = 20): Promise<TimeSyncResult | null> {
+    return this.runTimeSyncOnce(pingCount);
   }
 
   // EPISODES.md §3 step 2: burst of 30 pings, best RTT <= 20ms, retry up to

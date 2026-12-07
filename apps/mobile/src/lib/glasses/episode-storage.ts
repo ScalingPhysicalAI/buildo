@@ -16,6 +16,7 @@
 // frames are kept in their own file rather than interleaved in one.
 // episode.json is this app's own bookkeeping (environment/skill/timestamps)
 // -- enc_tool.py doesn't know about those, so it's kept separate from meta.json.
+import type { ClockSyncRecord } from "../clock-sync";
 import { Buffer } from "buffer";
 
 import { Directory, File, FileMode, Paths, type FileHandle } from "expo-file-system";
@@ -114,6 +115,9 @@ export class EpisodeRecorder {
   private lastAt = { videoLeft: 0, videoRight: 0, data: 0, gloveLeft: 0, gloveRight: 0 };
   private dataStartedAtMs: number | null = null;
   private checkpointTimer: ReturnType<typeof setInterval> | null = null;
+  // Phone <-> device clock checks (start/end), saved in episode.json so the
+  // server can put glove samples on the video's timeline (clock-sync.ts).
+  private clockSyncs: ClockSyncRecord[] = [];
   private finished = false;
 
   private hello: unknown = null;
@@ -186,6 +190,10 @@ export class EpisodeRecorder {
     };
   }
 
+  addClockSync(sync: ClockSyncRecord) {
+    if (!this.finished) this.clockSyncs.push(sync);
+  }
+
   /** Flushes what's buffered and saves meta.json + recording.json (see CHECKPOINT_INTERVAL_MS). */
   checkpoint() {
     if (this.finished) return;
@@ -201,6 +209,7 @@ export class EpisodeRecorder {
         ...this.meta,
         startedAt: new Date(this.dataStartedAtMs ?? this.startedAtMs).toISOString(),
         checkpointAt: new Date(now).toISOString(),
+        clockSyncs: this.clockSyncs,
         durationSec: Math.max(0, Math.round((now - (this.dataStartedAtMs ?? this.startedAtMs)) / 1000)),
         packetCount: { ...this.packetCount },
         dataLineCount: this.dataLineCount,
@@ -405,7 +414,7 @@ export class EpisodeRecorder {
     // episode.json -- this app's own bookkeeping (environment/skill/name),
     // which enc_tool.py has no concept of and doesn't need to read.
     new File(this.directory, "episode.json").write(
-      JSON.stringify({ name: this.meta.episodeName, ...this.meta, ...summary, ...extra }, null, 2)
+      JSON.stringify({ name: this.meta.episodeName, ...this.meta, ...summary, clockSyncs: this.clockSyncs, ...extra }, null, 2)
     );
     const inProgress = new File(this.directory, IN_PROGRESS_FILE);
     if (inProgress.exists) inProgress.delete();
