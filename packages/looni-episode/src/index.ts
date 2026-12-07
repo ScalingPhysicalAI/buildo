@@ -8,9 +8,16 @@ export {
   SIDES,
   artifactFiles,
   buildManifest,
+  encodeGloveFile,
+  encodeVideoChunk,
+  gloveFileName,
+  GLOVE_SAMPLES_PER_FILE,
+  videoChunkName,
   chunkCount,
   gloveBinary,
   videoChunk,
 } from "./artifact";
 export type { ArtifactFile, ArtifactManifest, Side } from "./artifact";
 export { parseDeviceKeys } from "./keys";
+export { memorySource, runEpisodeJob } from "./stream";
+export type { ArtifactSink, EpisodeJobOptions, EpisodeJobResult, EpisodeJobState, RawSource, RawSources } from "./stream";

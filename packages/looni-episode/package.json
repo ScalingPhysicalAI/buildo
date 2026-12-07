@@ -8,7 +8,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "verify": "tsx scripts/verify-decrypt.ts",
-    "verify:preview": "tsx scripts/verify-preview.ts"
+    "verify:preview": "tsx scripts/verify-preview.ts",
+    "verify:stream": "tsx scripts/verify-stream.ts"
   },
   "devDependencies": {
     "@types/node": "^20",

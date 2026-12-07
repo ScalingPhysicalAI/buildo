@@ -23,13 +23,13 @@ export interface RawEpisodeFiles {
   [path: string]: Uint8Array;
 }
 
-function hkdf(ikm: Buffer, salt: Buffer, info: string, length: number): Buffer {
+export function hkdf(ikm: Buffer, salt: Buffer, info: string, length: number): Buffer {
   return Buffer.from(hkdfSync("sha256", ikm, salt, Buffer.from(info), length));
 }
 
 // ---------------------------------------------------------------- glasses data
 
-interface EncLine {
+export interface EncLine {
   v: number;
   src: string;
   seq: number;
@@ -39,7 +39,7 @@ interface EncLine {
   tag: string;
 }
 
-function dataMacOk(line: EncLine, keys: Buffer): boolean {
+export function dataMacOk(line: EncLine, keys: Buffer): boolean {
   const seqT = Buffer.alloc(16);
   seqT.writeBigUInt64BE(BigInt(line.seq), 0);
   seqT.writeBigInt64BE(BigInt(line.t_us), 8);
@@ -57,11 +57,11 @@ function dataMacOk(line: EncLine, keys: Buffer): boolean {
   return tag.length === 16 && timingSafeEqual(mac, tag);
 }
 
-function dataKeysFor(key: Buffer, sid: string) {
+export function dataKeysFor(key: Buffer, sid: string) {
   return hkdf(key, Buffer.from(sid, "hex"), "glasses data v1", 48);
 }
 
-function parseLines(text: string): { enc: EncLine[]; plain: Record<string, unknown>[]; bad: number } {
+export function parseLines(text: string): { enc: EncLine[]; plain: Record<string, unknown>[]; bad: number } {
   const enc: EncLine[] = [];
   const plain: Record<string, unknown>[] = [];
   let bad = 0;
@@ -85,7 +85,7 @@ export interface DataStats {
   sessions: number;
 }
 
-function decryptData(lines: EncLine[], key: Buffer): { messages: Record<string, unknown>[]; good: number; bad: number; sessions: number } {
+export function decryptData(lines: EncLine[], key: Buffer): { messages: Record<string, unknown>[]; good: number; bad: number; sessions: number } {
   const bySid = new Map<string, Buffer>();
   const messages: Record<string, unknown>[] = [];
   let good = 0;
@@ -123,7 +123,7 @@ function decryptData(lines: EncLine[], key: Buffer): { messages: Record<string, 
 
 const GLOVE_CLEAR_LEN = 16;
 const GLOVE_PLAIN_LEN = 302;
-const GLOVE_WIRE_LEN = 318;
+export const GLOVE_WIRE_LEN = 318;
 const IMU_SLOTS = 12;
 const IMU_SLOT_SIZE = 18;
 const FSR_FINGERS = 5;
@@ -145,7 +145,7 @@ export interface GloveSample {
   buttons: number[];
 }
 
-function gloveMac(hmacKey: Buffer, sid: Buffer, frame: Buffer): boolean {
+export function gloveMac(hmacKey: Buffer, sid: Buffer, frame: Buffer): boolean {
   const mac = createHmac("sha256", hmacKey)
     .update(GLOVE_LABEL)
     .update(sid)
@@ -156,25 +156,34 @@ function gloveMac(hmacKey: Buffer, sid: Buffer, frame: Buffer): boolean {
   return timingSafeEqual(mac, frame.subarray(GLOVE_PLAIN_LEN, GLOVE_WIRE_LEN));
 }
 
+/** Per-glove-session keys: AES key and HMAC key, from the device key and the hello's sid. */
+export function gloveKeys(key: Buffer, sid: Buffer): { aesKey: Buffer; hmacKey: Buffer } {
+  const okm = hkdf(key, sid, "glove data v1", 48);
+  return { aesKey: okm.subarray(0, 16), hmacKey: okm.subarray(16, 48) };
+}
+
+/** One 318-byte wire frame -> its 302-byte plain frame, or null if it fails authentication. */
+export function decryptGloveFrame(frame: Buffer, keys: { aesKey: Buffer; hmacKey: Buffer }, sid: Buffer): Buffer | null {
+  if (!gloveMac(keys.hmacKey, sid, frame)) return null;
+  const seq = frame.readUInt32LE(4);
+  const iv = Buffer.alloc(16);
+  iv.writeBigUInt64BE(BigInt(seq), 6);
+  const d = createDecipheriv("aes-128-ctr", keys.aesKey, iv);
+  return Buffer.concat([frame.subarray(0, GLOVE_CLEAR_LEN), d.update(frame.subarray(GLOVE_CLEAR_LEN, GLOVE_PLAIN_LEN)), d.final()]);
+}
+
 function decryptGloves(raw: Buffer, key: Buffer, sidHex: string): { samples: GloveSample[]; good: number; bad: number } {
   const sid = Buffer.from(sidHex, "hex");
-  const okm = hkdf(key, sid, "glove data v1", 48);
-  const aesKey = okm.subarray(0, 16);
-  const hmacKey = okm.subarray(16, 48);
+  const keys = gloveKeys(key, sid);
   const samples: GloveSample[] = [];
   let good = 0;
   let bad = 0;
   for (let off = 0; off + GLOVE_WIRE_LEN <= raw.length; off += GLOVE_WIRE_LEN) {
-    const frame = raw.subarray(off, off + GLOVE_WIRE_LEN);
-    if (!gloveMac(hmacKey, sid, frame)) {
+    const plain = decryptGloveFrame(raw.subarray(off, off + GLOVE_WIRE_LEN), keys, sid);
+    if (!plain) {
       bad++;
       continue;
     }
-    const seq = frame.readUInt32LE(4);
-    const iv = Buffer.alloc(16);
-    iv.writeBigUInt64BE(BigInt(seq), 6);
-    const d = createDecipheriv("aes-128-ctr", aesKey, iv);
-    const plain = Buffer.concat([frame.subarray(0, GLOVE_CLEAR_LEN), d.update(frame.subarray(GLOVE_CLEAR_LEN, GLOVE_PLAIN_LEN)), d.final()]);
     good++;
     samples.push(parsePlainGloveFrame(plain));
   }
@@ -245,12 +254,12 @@ function* rtpPackets(blob: Buffer): Generator<Buffer> {
   }
 }
 
-function sessionFields(enc: string | null): Record<string, string> {
+export function sessionFields(enc: string | null): Record<string, string> {
   if (!enc) return {};
   return Object.fromEntries(enc.split(";").map((p) => p.split("=", 2) as [string, string]));
 }
 
-function videoMaster(key: Buffer, enc: string | null): Buffer | null {
+export function videoMaster(key: Buffer, enc: string | null): Buffer | null {
   const session = sessionFields(enc).session;
   return session ? hkdf(key, Buffer.from(session, "hex"), "glasses video v1", 30) : null;
 }

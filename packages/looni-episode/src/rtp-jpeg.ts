@@ -65,6 +65,16 @@ export interface JpegFrame {
   height: number;
 }
 
+/** JSON-safe snapshot of a JpegDepacketizer (see exportState). */
+export interface DepacketizerState {
+  ts: number | null;
+  frags: [number, string][];
+  info: { typ: number; q: number; w: number; h: number; dri: number } | null;
+  qtables: string | null;
+  frames: number;
+  incomplete: number;
+}
+
 export class JpegDepacketizer {
   private ts: number | null = null;
   private frags = new Map<number, Buffer>();
@@ -72,6 +82,27 @@ export class JpegDepacketizer {
   private qtables: Buffer | null = null;
   frames = 0;
   incomplete = 0;
+
+  /** Everything feed() depends on, so a long decrypt can stop and later continue exactly where it was. */
+  exportState(): DepacketizerState {
+    return {
+      ts: this.ts,
+      frags: [...this.frags].map(([o, b]) => [o, b.toString("base64")]),
+      info: this.info ? { ...this.info } : null,
+      qtables: this.qtables ? this.qtables.toString("base64") : null,
+      frames: this.frames,
+      incomplete: this.incomplete,
+    };
+  }
+
+  importState(s: DepacketizerState) {
+    this.ts = s.ts;
+    this.frags = new Map(s.frags.map(([o, b]) => [o, Buffer.from(b, "base64")]));
+    this.info = s.info ? { ...s.info } : null;
+    this.qtables = s.qtables ? Buffer.from(s.qtables, "base64") : null;
+    this.frames = s.frames;
+    this.incomplete = s.incomplete;
+  }
 
   feed(input: Buffer): JpegFrame | null {
     let pkt = input;

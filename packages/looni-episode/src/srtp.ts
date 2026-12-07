@@ -35,6 +35,9 @@ interface StreamState {
 
 export class SrtpError extends Error {}
 
+/** JSON-safe snapshot of a session's per-SSRC receive state (see SrtpSession.exportState). */
+export type SrtpState = [number, { roc: number; sl: number; highest: string; window: string; initialized: boolean }][];
+
 export class SrtpSession {
   private readonly encKey: Buffer;
   private readonly authKey: Buffer;
@@ -49,6 +52,18 @@ export class SrtpSession {
     this.encKey = prf(key, salt, 0x00, 16);
     this.authKey = prf(key, salt, 0x01, 20);
     this.salt = prf(key, salt, 0x02, 14);
+  }
+
+  /** The replay/ROC state, so a long decrypt can stop and later continue exactly where it was. */
+  exportState(): SrtpState {
+    return [...this.streams].map(([ssrc, st]) => [ssrc, { roc: st.roc, sl: st.sl, highest: st.highest.toString(), window: st.window.toString(), initialized: st.initialized }]);
+  }
+
+  importState(state: SrtpState) {
+    this.streams.clear();
+    for (const [ssrc, st] of state) {
+      this.streams.set(ssrc, { roc: st.roc, sl: st.sl, highest: BigInt(st.highest), window: BigInt(st.window), initialized: st.initialized });
+    }
   }
 
   /** Returns the decrypted RTP packet (tag stripped) or throws SrtpError. */
