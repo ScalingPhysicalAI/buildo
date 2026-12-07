@@ -179,8 +179,10 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 
   // ------------------------------------------------------------- re-record requests
 
+  const shownReviews = useRef(new Set<string>());
   useEffect(() => {
-    const requests = catalog.filter((s) => s.collection && rerecordRequested(s.collection));
+    // Each request is added once per app session (not again on every catalog refresh).
+    const requests = catalog.filter((s) => s.collection && rerecordRequested(s.collection) && !shownReviews.current.has(s.collection.id));
     if (!requests.length) return;
     let cancelled = false;
     (async () => {
@@ -198,6 +200,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
           action: { label: "Open", run: () => router.push(`/skill/${s.slug}`) },
         };
         if (cancelled) return;
+        shownReviews.current.add(key);
         upsert(n);
         if (!seen.has(key)) {
           seen.add(key);

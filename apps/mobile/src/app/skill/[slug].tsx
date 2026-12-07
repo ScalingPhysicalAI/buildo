@@ -526,7 +526,8 @@ export default function SkillDetailScreen() {
       devices.leftGloveSession.stopRecording(name).catch(() => undefined);
       devices.rightGloveSession.stopRecording(name).catch(() => undefined);
       try {
-        if (phaseRef.current === "recording") rec.finish({ stopReason: "left the recording screen" });
+        // Keep anything that got data (recording, or mid-save); only a start that never got data is thrown away.
+        if (dataStartedAt.current !== null) rec.finish({ stopReason: "left the recording screen" });
         else rec.delete();
       } catch {
         // recording.json lets the saved list recover it.
