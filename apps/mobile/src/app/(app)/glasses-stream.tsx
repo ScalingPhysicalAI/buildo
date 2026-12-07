@@ -96,21 +96,26 @@ function useGloveTestState(glove: GloveSession, label: string, pushLog: (line: s
       if (state !== "testing") setPacket(null);
     });
     const unsubLog = glove.on("log", ({ line }) => pushLog(`${label}: ${line}`));
+    // Real test frames arrive at 50-100 Hz; the hand view redraws at most
+    // ~30 times a second, always with the NEWEST packet (a timer picks up
+    // whatever arrived last), so it never shows a stale pose.
+    let latest: WireHandPacket | null = null;
+    let timer: ReturnType<typeof setTimeout> | null = null;
     const unsubTestPacket = glove.link.on("testPacket", (p) => {
-      // Real test frames can arrive at 50-100Hz -- re-rendering a 3D hand
-      // view on every single one serves no visible purpose and just piles
-      // up React work; ~15fps is smooth enough for a hand rig. Same
-      // throttle the Debug screen's own dummy preview already uses.
-      const now = Date.now();
-      if (now - lastUiUpdateRef.current >= 66) {
-        lastUiUpdateRef.current = now;
-        setPacket(p);
-      }
+      latest = p;
+      if (timer) return;
+      const wait = Math.max(0, 33 - (Date.now() - lastUiUpdateRef.current));
+      timer = setTimeout(() => {
+        timer = null;
+        lastUiUpdateRef.current = Date.now();
+        if (latest) setPacket(latest);
+      }, wait);
     });
     const unsubEpisode = glove.link.on("episodeEvent", (e) => {
       if (e.reason === "test_done") pushLog(`${label}: test ended`);
     });
     return () => {
+      if (timer) clearTimeout(timer);
       unsubState();
       unsubLog();
       unsubTestPacket();
