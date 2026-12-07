@@ -33,12 +33,14 @@ class RtpReceiver(
   @Volatile var setupSsrc: Long? = null
 
   @Volatile private var running = true
-  private val socket = DatagramSocket(null).apply {
-    reuseAddress = true
+  // Not `.apply { bind(InetSocketAddress(port)) }`: inside apply, `port`
+  // would be DatagramSocket.port (the remote port, -1 when unconnected).
+  private val socket: DatagramSocket = DatagramSocket(null).also { s ->
+    s.reuseAddress = true
     // Room for bursts while the phone is busy (the default is ~200 KB).
-    receiveBufferSize = 4 * 1024 * 1024
-    soTimeout = 40
-    bind(InetSocketAddress(port))
+    s.receiveBufferSize = 4 * 1024 * 1024
+    s.soTimeout = 40
+    s.bind(InetSocketAddress(this.port))
   }
   private val assembler = JpegAssembler()
   private val batch = ByteArrayOutputStream(64 * 1024)
