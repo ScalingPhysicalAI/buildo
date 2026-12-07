@@ -49,8 +49,9 @@ export const skillBuySchema = z.object({
 export const skillCollectionCreateSchema = z.object({
   skillSlug: z.string().trim().min(1),
   fileName: z.string().min(1).max(300).optional(),
-  durationSec: z.number().int().positive().max(60 * 60).optional(),
-  sizeBytes: z.number().int().positive().max(2 * 1024 * 1024 * 1024).optional(),
+  // Long sessions are the point: up to 4 hours / 32 GB.
+  durationSec: z.number().int().positive().max(4 * 60 * 60).optional(),
+  sizeBytes: z.number().int().positive().max(32 * 1024 * 1024 * 1024).optional(),
   // Set only by the Debug screen's own upload button -- a diagnostics tool
   // for testing the capture/upload pipeline itself, not a real paid-skill
   // recording, so the real recording-length rule doesn't apply to it.

@@ -4,8 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUserId } from "@/lib/auth";
 import { resolveCollectionStatuses } from "@/lib/skill-collection";
 
-// The Train tab's skill picker: every active predefined (paid) skill, plus
-// this user's own custom (unpaid) skills, plus their collection status for
+// The Train tab's skill picker: every active predefined skill, plus
+// this user's own custom skills, plus their collection status for
 // each (if they've ever recorded one), so the mobile app can show
 // AVAILABLE/UPLOADED/TRAINING/TRAINED directly in the list without a second
 // round trip per skill.
@@ -27,7 +27,15 @@ export async function GET(request: Request) {
   ]);
 
   const resolved = await resolveCollectionStatuses(collections);
-  const bySkillId = new Map(resolved.map((c) => [c.skillId, c]));
+  // The latest recording per skill (collections are oldest first), with its
+  // review: NEEDS_RERECORD means an admin asked for this skill to be recorded
+  // again, so the app opens it up again and shows their note.
+  const reviews = await prisma.episodeReview.findMany({
+    where: { collectionId: { in: resolved.map((c) => c.id) } },
+    select: { collectionId: true, status: true, note: true, reviewedAt: true },
+  });
+  const reviewOf = new Map(reviews.map((r) => [r.collectionId, { status: r.status, note: r.note, reviewedAt: r.reviewedAt }]));
+  const bySkillId = new Map(resolved.map((c) => [c.skillId, { ...c, review: reviewOf.get(c.id) ?? null }]));
 
   // groups: the Train tab's top level, managed from the Looni Dashboard.
   // Older app builds ignore this field and use their built-in list.

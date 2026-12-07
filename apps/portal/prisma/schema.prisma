@@ -288,7 +288,15 @@ model SkillCollectionSession {
   fileName    String?
   durationSec Int?
   videoUrl    String?
-  sizeBytes   Int?
+  // Double, not Int: an hour of recording is ~2 GB, past Int's 2^31 limit
+  // (exact for whole numbers up to 2^53; BigInt would break JSON responses).
+  sizeBytes   Float?
+  // Uploads from the current app: one Blob per recording file (no zip),
+  // [{ name, url, size }], set by POST /api/skills/collections/:id/finalize
+  // once every file has landed. videoUrl is then the episode.json URL, so
+  // "videoUrl not null" keeps meaning "upload finished" everywhere. Null for
+  // older zip uploads (videoUrl is the zip).
+  rawFiles    Json?
 
   rewardPaid Boolean @default(false)
 
@@ -617,8 +625,15 @@ model EpisodeArtifact {
   frameCount   Int?
   gloveSamples Int?
   error        String?
+  // Runs that ended without progress (crash, timeout, error) in a row.
   attempts     Int            @default(0)
+  // Set while a run holds the episode; null between the runs of a long
+  // episode (it is processed over several runs, see episode-pipeline.ts).
   startedAt    DateTime?
+  // Long episodes: share of the input processed so far (0..1), and the
+  // private Blob URL of the saved job state the next run continues from.
+  progress     Float?
+  stateUrl     String?
   processedAt  DateTime?
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt

@@ -20,19 +20,13 @@ export async function GET(request: Request) {
   return NextResponse.json({ collections: await resolveCollectionStatuses(collections) });
 }
 
-// A paid skill's recording must run at least this long before it can be
-// uploaded -- mirrors the client-side gate on the Stop button, enforced
-// again here since the client can't be trusted. Custom (unpaid) skills have
-// no minimum.
-// TEMP: shortened from the real 2 minutes for testing. Restore to 120 before
-// this is real.
-const MIN_PAID_RECORDING_SEC = 10;
+// Every recording must run at least this long -- mirrors the app's gate on
+// the Stop button, enforced again here since the client can't be trusted.
+// (Nothing is paid for recordings; there are no rewards.)
+const MIN_RECORDING_SEC = 10;
 
-// Called once the mobile app has finished uploading a recorded session for a
-// skill. Does NOT pay anything at upload time -- a skill's reward is only
-// ever realized later, per install, once it's part of a published app
-// someone else installs (see POST /api/apps/:id/install). This just creates
-// the UPLOADED-status session the Train button acts on next.
+// Registers a recording the mobile app is about to upload for a skill
+// (finished by POST /collections/:id/finalize). Nothing is paid for it.
 export async function POST(request: Request) {
   const userId = await getSessionUserId(request);
   if (!userId) {
@@ -87,9 +81,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unknown skill" }, { status: 400 });
   }
 
-  if (!parsed.data.debug && skill.reward > 0 && (parsed.data.durationSec ?? 0) < MIN_PAID_RECORDING_SEC) {
+  if (!parsed.data.debug && (parsed.data.durationSec ?? 0) < MIN_RECORDING_SEC) {
     return NextResponse.json(
-      { error: `Recording must be at least ${MIN_PAID_RECORDING_SEC} seconds long for a paid skill` },
+      { error: `Recording must be at least ${MIN_RECORDING_SEC} seconds long` },
       { status: 400 }
     );
   }

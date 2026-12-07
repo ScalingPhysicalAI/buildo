@@ -23,7 +23,7 @@ export async function GET(request: Request) {
 
   const collection = await prisma.skillCollectionSession.findUnique({
     where: { id: collectionId },
-    select: { videoUrl: true },
+    select: { videoUrl: true, rawFiles: true },
   });
   if (!collection?.videoUrl) {
     return NextResponse.json({ error: "Collection has no videoUrl yet" }, { status: 404 });
@@ -34,10 +34,24 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Server is missing BLOB_READ_WRITE_TOKEN" }, { status: 500 });
   }
 
-  const blobRes = await fetch(collection.videoUrl, { headers: { authorization: `Bearer ${blobToken}` } });
+  // Current uploads are one Blob per recording file (no zip): ?file=<name>
+  // picks one; without it, the list of files is returned.
+  let url = collection.videoUrl;
+  let contentType = "application/zip";
+  if (Array.isArray(collection.rawFiles)) {
+    const files = collection.rawFiles as { name: string; url: string; size: number }[];
+    const name = new URL(request.url).searchParams.get("file");
+    if (!name) return NextResponse.json({ files: files.map(({ name, size }) => ({ name, size })) });
+    const f = files.find((x) => x.name === name);
+    if (!f) return NextResponse.json({ error: `No file ${name}` }, { status: 404 });
+    url = f.url;
+    contentType = "application/octet-stream";
+  }
+
+  const blobRes = await fetch(url, { headers: { authorization: `Bearer ${blobToken}` } });
   if (!blobRes.ok || !blobRes.body) {
     return NextResponse.json({ error: `Blob fetch failed: ${blobRes.status}` }, { status: 502 });
   }
 
-  return new NextResponse(blobRes.body, { status: 200, headers: { "content-type": "application/zip" } });
+  return new NextResponse(blobRes.body, { status: 200, headers: { "content-type": contentType } });
 }

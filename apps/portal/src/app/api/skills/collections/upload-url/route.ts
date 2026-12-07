@@ -2,7 +2,8 @@ import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import { after, NextResponse } from "next/server";
 
 import { getSessionUserId } from "@/lib/auth";
-import { processEpisode } from "@/lib/episode-pipeline";
+import { processEpisode, requestRun } from "@/lib/episode-pipeline";
+import { MAX_LEGACY_ZIP_BYTES, MAX_RECORDING_FILE_BYTES, parseRecordingPath } from "@/lib/episode-upload-paths";
 import { prisma } from "@/lib/prisma";
 
 // The upload-completed callback also runs the decrypt pipeline (in after(),
@@ -47,7 +48,7 @@ export async function POST(request: Request) {
 
         const collection = await prisma.skillCollectionSession.findUnique({
           where: { id: collectionId },
-          select: { userId: true },
+          select: { userId: true, rawFiles: true },
         });
         if (!collection || collection.userId !== userId) {
           throw new Error("Not your recording");
@@ -55,27 +56,53 @@ export async function POST(request: Request) {
         // Ties the minted token to this exact collection's path -- a valid
         // collectionId alone shouldn't let the client point the upload at
         // an unrelated blob path.
-        if (!pathname.endsWith(`/episodes/${collectionId}.zip`)) {
+        const target = parseRecordingPath(pathname, collectionId);
+        if (!target) {
           throw new Error("Path doesn't match this recording");
         }
+        // A finished upload is final: its files are what was processed.
+        if (collection.rawFiles) {
+          throw new Error("This recording is already uploaded");
+        }
 
-        return {
-          allowedContentTypes: ["application/zip"],
-          maximumSizeInBytes: 500 * 1024 * 1024, // 500MB -- generous headroom over the few-tens-of-MB a real episode runs
-          addRandomSuffix: false,
-          tokenPayload: JSON.stringify({ collectionId }),
-        };
+        return target.kind === "zip"
+          ? {
+              allowedContentTypes: ["application/zip"],
+              maximumSizeInBytes: MAX_LEGACY_ZIP_BYTES,
+              addRandomSuffix: false,
+              allowOverwrite: true,
+              tokenPayload: JSON.stringify({ collectionId }),
+            }
+          : {
+              // One file of the recording. Retries re-upload the same path,
+              // so overwriting is allowed (until finalize, see above). Valid
+              // for 2 hours; the app asks for a new token well before that.
+              allowedContentTypes: ["application/octet-stream", "application/json"],
+              maximumSizeInBytes: MAX_RECORDING_FILE_BYTES,
+              addRandomSuffix: false,
+              allowOverwrite: true,
+              validUntil: Date.now() + 2 * 60 * 60 * 1000,
+              tokenPayload: JSON.stringify({ collectionId, file: target.name }),
+            };
       },
       onUploadCompleted: async ({ blob, tokenPayload }) => {
-        const { collectionId } = JSON.parse(tokenPayload ?? "{}") as { collectionId?: string };
-        if (!collectionId) return;
+        const { collectionId, file } = JSON.parse(tokenPayload ?? "{}") as { collectionId?: string; file?: string };
+        // Per-file uploads finish through POST /collections/:id/finalize,
+        // which checks every file is there; one file landing means nothing.
+        if (!collectionId || file) return;
+        // Older app versions: the whole recording in one zip.
         await prisma.skillCollectionSession.update({
           where: { id: collectionId },
           data: { videoUrl: blob.url },
         });
-        // Decrypt now, server-side, so the dashboard can show it within
-        // seconds. Failures are recorded and retried by the backfill job.
-        after(() => processEpisode(collectionId).then(() => undefined));
+        // Decrypt now, server-side, so the dashboard can show it soon.
+        // Failures are recorded and retried by the backfill job.
+        // Processing runs in the process route (its own, longer time limit);
+        // if that can't be reached, start it here with what time this route has.
+        const origin = new URL(request.url).origin;
+        after(async () => {
+          if (!(await requestRun(collectionId, origin))) await processEpisode(collectionId, { origin, budgetMs: 40_000 });
+        });
       },
     });
 
