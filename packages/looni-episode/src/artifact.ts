@@ -11,7 +11,9 @@
 
 import type { DecryptedEpisode, GloveCalibration, GloveSample } from "./decrypt";
 
-export const ARTIFACT_VERSION = 1;
+// 2: left/right frame times on one shared timeline (see `timeline`); the
+//    dashboard redoes older episodes once when they're opened.
+export const ARTIFACT_VERSION = 2;
 export const FRAMES_PER_CHUNK = 120;
 export const GLOVE_STRIDE = 80; // floats per glove sample
 /** Glove samples per artifact file (~9.6 MB); a long recording's gloves are split over several files. */
@@ -69,22 +71,38 @@ export interface ArtifactManifest {
   boardSummary: unknown;
 }
 
-type CamObj = { rtp_ts?: number | null; x?: number; y?: number; found?: boolean; score?: number } | null | undefined;
+type CamObj = { rtp_ts?: number | null; t_us?: number; x?: number; y?: number; found?: boolean; score?: number } | null | undefined;
+
+function median(xs: number[]): number | null {
+  if (!xs.length) return null;
+  const s = [...xs].sort((a, b) => a - b);
+  return s[Math.floor(s.length / 2)];
+}
 
 /**
  * Hand detections and episode events on the video timeline, from the
- * decrypted data-channel messages. `t` = each side's frame times in seconds,
- * `rtpIndex` = RTP timestamp -> frame index.
+ * decrypted data-channel messages. `t` = each side's frame times in seconds
+ * (from that camera's own RTP clock, 0 = its first frame), `rtpIndex` = RTP
+ * timestamp -> frame index.
+ *
+ * `shiftMs` puts both cameras on one timeline. Each Nicla has its own RTP
+ * clock and its first frame reaches the phone at a different moment, so the
+ * two "0"s differ (by 0.2-2.5 s in real captures). The glasses' per-frame
+ * messages give, for each camera, its capture time on the master's clock
+ * (t_us) next to its rtp_ts: the median of (video time - capture time) per
+ * side lines them up -- frame N of the left and frame N of the right then
+ * play at the same moment, like the device team's laptop client pairs them.
+ * Frame times are `t * 1000 + shiftMs[side]`; both shifts are chosen so the
+ * earliest frame is at 0.
  */
 export function timeline(
   messages: Record<string, unknown>[],
   t: Record<Side, number[]>,
   rtpIndex: Record<Side, Map<number, number>>
-): { detections: ArtifactManifest["detections"]; events: ArtifactManifest["events"] } {
+): { detections: ArtifactManifest["detections"]; events: ArtifactManifest["events"]; shiftMs: Record<Side, number> } {
   const detections = { left: [], right: [] } as ArtifactManifest["detections"];
-  // Glasses clock (t_us) -> video timeline, learned from frames whose rtp_ts
-  // matches a decoded video frame.
-  const offsets: number[] = [];
+  // Per side: video time (ms) - capture time on the glasses' clock (ms).
+  const offsets: Record<Side, number[]> = { left: [], right: [] };
   for (const m of messages) {
     if (m.type !== "frame") continue;
     for (const side of SIDES) {
@@ -92,22 +110,37 @@ export function timeline(
       if (!cam || cam.rtp_ts == null) continue;
       const idx = rtpIndex[side].get(cam.rtp_ts);
       if (idx === undefined) continue;
-      if (side === "left" || offsets.length < 50) offsets.push(t[side][idx] * 1000 - Number(m.t_us) / 1000);
+      const tUs = typeof cam.t_us === "number" ? cam.t_us : Number(m.t_us);
+      if (Number.isFinite(tUs)) offsets[side].push(t[side][idx] * 1000 - tUs / 1000);
       if (cam.found && typeof cam.x === "number" && typeof cam.y === "number" && cam.x >= 0) {
         detections[side].push([idx, cam.x, cam.y, Number(cam.score ?? 0)]);
       }
     }
   }
-  offsets.sort((a, b) => a - b);
-  const offset = offsets.length ? offsets[Math.floor(offsets.length / 2)] : null;
+  const off = { left: median(offsets.left), right: median(offsets.right) };
+  // Glasses clock -> video timeline: from the left (master) camera, else the right.
+  const ref = off.left ?? off.right;
+  // Raw shift that moves each side onto the reference side's timeline.
+  const raw: Record<Side, number> = {
+    left: off.left !== null && ref !== null ? ref - off.left : 0,
+    right: off.right !== null && ref !== null ? ref - off.right : 0,
+  };
+  const firsts = SIDES.filter((s) => t[s].length).map((s) => t[s][0] * 1000 + raw[s]);
+  const base = firsts.length ? Math.min(...firsts) : 0;
+  const shiftMs = { left: Math.round(raw.left - base), right: Math.round(raw.right - base) };
 
   const events: ArtifactManifest["events"] = [];
   for (const m of messages) {
     if (m.type !== "episode") continue;
-    const tMs = offset !== null && typeof m.t_us === "number" ? Math.max(0, Math.round(m.t_us / 1000 + offset)) : 0;
+    const tMs = ref !== null && typeof m.t_us === "number" ? Math.max(0, Math.round(m.t_us / 1000 + ref - base)) : 0;
     events.push({ tMs, event: String(m.event), detail: typeof m.reason === "string" ? m.reason : undefined });
   }
-  return { detections, events };
+  return { detections, events, shiftMs };
+}
+
+/** Frame times on the shared timeline (see `timeline`). */
+export function frameTimesMs(t: number[], shiftMs: number): number[] {
+  return t.map((x) => Math.round(x * 1000 + shiftMs));
 }
 
 /** Builds the manifest; `chunks`/`file` names are filled in by the writer. */
@@ -117,16 +150,14 @@ export function buildManifest(ep: DecryptedEpisode): ArtifactManifest {
   const rtpIndex = {} as Record<Side, Map<number, number>>;
   for (const side of SIDES) {
     const v = ep.video[side];
-    video[side] = { count: v.frames.length, width: v.stats.width, height: v.stats.height, timesMs: v.frames.map((f) => Math.round(f.t * 1000)), chunks: [] };
+    video[side] = { count: v.frames.length, width: v.stats.width, height: v.stats.height, timesMs: [], chunks: [] };
     rtpIndex[side] = new Map(v.frames.map((f) => [f.rtpTs, f.index]));
   }
 
-  const { detections: d, events } = timeline(
-    ep.data.messages,
-    { left: ep.video.left.frames.map((f) => f.t), right: ep.video.right.frames.map((f) => f.t) },
-    rtpIndex
-  );
+  const t = { left: ep.video.left.frames.map((f) => f.t), right: ep.video.right.frames.map((f) => f.t) };
+  const { detections: d, events, shiftMs } = timeline(ep.data.messages, t, rtpIndex);
   Object.assign(detections, d);
+  for (const side of SIDES) video[side].timesMs = frameTimesMs(t[side], shiftMs[side]);
 
   const gloves = {} as ArtifactManifest["gloves"];
   for (const side of SIDES) {

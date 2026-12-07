@@ -19,6 +19,7 @@
 
 import {
   ARTIFACT_VERSION,
+  frameTimesMs,
   FRAMES_PER_CHUNK,
   GLOVE_SAMPLES_PER_FILE,
   SIDES,
@@ -523,7 +524,7 @@ async function finish(state: EpisodeJobState, sources: RawSources, keyRing: Devi
 
   const rtpIndex = {} as Record<Side, Map<number, number>>;
   for (const side of SIDES) rtpIndex[side] = new Map(state.video[side].rtpTs.map((ts, i) => [ts, i]));
-  const { detections, events } = timeline(messages, { left: state.video.left.t, right: state.video.right.t }, rtpIndex);
+  const { detections, events, shiftMs } = timeline(messages, { left: state.video.left.t, right: state.video.right.t }, rtpIndex);
 
   const warnings = [...state.warnings];
   if (state.source === "preview") {
@@ -539,7 +540,7 @@ async function finish(state: EpisodeJobState, sources: RawSources, keyRing: Devi
   const video = {} as ArtifactManifest["video"];
   for (const side of SIDES) {
     const v = state.video[side];
-    video[side] = { count: v.t.length, width: v.stats.width, height: v.stats.height, timesMs: v.t.map((t) => Math.round(t * 1000)), chunks: v.chunks };
+    video[side] = { count: v.t.length, width: v.stats.width, height: v.stats.height, timesMs: frameTimesMs(v.t, shiftMs[side]), chunks: v.chunks };
   }
   const gloves = {} as ArtifactManifest["gloves"];
   for (const side of SIDES) {
