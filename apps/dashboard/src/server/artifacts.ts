@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { ArtifactManifest } from "@looni/episode";
+import { ARTIFACT_VERSION, type ArtifactManifest } from "@looni/episode";
 
 import { HttpError } from "./http";
 
@@ -49,7 +49,8 @@ export async function readManifest(manifestUrl: string): Promise<ArtifactManifes
   const hit = manifests.get(manifestUrl);
   if (hit && Date.now() - hit.at < 10 * 60_000) return hit.m;
   const m = (await (await fetchArtifact(manifestUrl, "manifest.json")).json()) as ArtifactManifest;
-  manifests.set(manifestUrl, { m, at: Date.now() });
+  // An outdated one is about to be redone (see the manifest route): don't keep it.
+  if ((m.version ?? 1) >= ARTIFACT_VERSION) manifests.set(manifestUrl, { m, at: Date.now() });
   if (manifests.size > 300) manifests.delete(manifests.keys().next().value!);
   return m;
 }
