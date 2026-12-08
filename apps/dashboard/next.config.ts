@@ -47,6 +47,11 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
+  // Served under a sub-path: the bare domain (e.g. Vercel's deployment
+  // preview) has nothing at "/", so send it to the dashboard.
+  async redirects() {
+    return basePath ? [{ source: "/", destination: basePath, basePath: false, permanent: false }] : [];
+  },
 };
 
 export default nextConfig;
