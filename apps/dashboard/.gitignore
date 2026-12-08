@@ -4,3 +4,6 @@ next-env.d.ts
 *.tsbuildinfo
 .env*
 !.env.example
+
+# ONNX Runtime web files, copied at dev/build time (scripts/copy-ort.mjs)
+/public/ort

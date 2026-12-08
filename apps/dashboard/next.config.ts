@@ -6,12 +6,16 @@ import type { NextConfig } from "next";
 const csp = [
   "default-src 'self'",
   // Next's runtime needs inline scripts for hydration; 'unsafe-eval' only in dev (React refresh).
-  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
+  // 'wasm-unsafe-eval': WebAssembly only (in-browser speech-to-text), not JS eval.
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' blob: data:",
   "media-src 'self' blob:",
   "font-src 'self'",
-  "connect-src 'self'",
+  // Hugging Face: the public Whisper model files for speech-to-text (downloaded,
+  // then cached by the browser). Nothing is ever sent there: audio stays local.
+  "connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co",
+  "worker-src 'self' blob:",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",

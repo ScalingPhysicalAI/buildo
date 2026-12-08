@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev -p 3100",
+    "dev": "node scripts/copy-ort.mjs && next dev -p 3100",
     "postinstall": "prisma generate",
-    "build": "prisma generate && prisma migrate deploy && next build",
+    "build": "node scripts/copy-ort.mjs && prisma generate && prisma migrate deploy && next build",
     "start": "next start -p 3100",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
@@ -15,6 +15,7 @@
     "schema": "../portal/prisma/schema.prisma"
   },
   "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
     "@looni/episode": "workspace:*",
     "@prisma/client": "^6.19.3",
     "bcryptjs": "^3.0.3",

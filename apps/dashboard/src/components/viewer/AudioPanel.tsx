@@ -1,9 +1,11 @@
 "use client";
 
-import { Loader2, Mic, Volume2, VolumeX } from "lucide-react";
+import { Captions, Loader2, Mic, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { withBase } from "@/lib/base-path";
+import { BRAND } from "@/lib/brand";
+import { fmtClock } from "@/lib/format";
 import type { EpisodeManifest, Side } from "@/server/episode-views";
 
 import { type PlayerClock, useClock } from "../player/clock";
@@ -24,7 +26,7 @@ export function AudioPanel({ n, clock, manifest, className }: { n?: number; cloc
       id="audio"
       n={n}
       title="Microphone"
-      hint={info ? `${info.rate / 1000} kHz mono` : undefined}
+      hint={info ? `${info.rate / 1000} kHz mono · speech to text` : "speech to text"}
       className={className}
       bodyClassName="flex flex-col"
       actions={
@@ -214,7 +216,7 @@ function AudioTrack({
     <div className="flex min-h-0 flex-1 flex-col p-2">
       <canvas
         ref={ref}
-        className="min-h-16 w-full flex-1 cursor-pointer"
+        className="h-14 w-full shrink-0 cursor-pointer"
         onPointerDown={(e) => {
           const r = e.currentTarget.getBoundingClientRect();
           clock.seek(((e.clientX - r.left) / r.width) * dur);
@@ -222,8 +224,188 @@ function AudioTrack({
         aria-label="Microphone waveform; click to seek"
       />
       <div className="mt-1 font-mono text-[10px] text-muted">
-        {side} glasses mic · {(buf.duration).toFixed(1)} s · starts at {(info.startMs / 1000).toFixed(2)} s on the video clock
+        {side} glasses mic · {buf.duration.toFixed(1)} s · starts at {(info.startMs / 1000).toFixed(2)} s on the video clock
       </div>
+      <Transcript episodeId={episodeId} side={side} buf={buf} startMs={info.startMs} clock={clock} />
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ speech to text
+
+type Chunk = { start: number; end: number | null; text: string };
+
+const MODELS = [
+  ["onnx-community/whisper-tiny", "Fast", "~40 MB"],
+  ["onnx-community/whisper-base", "Balanced", "~75 MB"],
+  ["onnx-community/whisper-small", "Accurate", "~250 MB"],
+] as const;
+const LANGUAGES: [string, string][] = [
+  ["auto", "Auto-detect"],
+  ["en", "English"],
+  ["hi", "Hindi"],
+  ["mr", "Marathi"],
+  ["ta", "Tamil"],
+  ["te", "Telugu"],
+  ["bn", "Bengali"],
+  ["gu", "Gujarati"],
+  ["kn", "Kannada"],
+  ["ur", "Urdu"],
+];
+
+/** 16 kHz mono samples (what Whisper expects) from any decoded audio. */
+async function to16k(buf: AudioBuffer): Promise<Float32Array> {
+  if (buf.sampleRate === 16000 && buf.numberOfChannels === 1) return buf.getChannelData(0).slice();
+  const off = new OfflineAudioContext(1, Math.ceil(buf.duration * 16000), 16000);
+  const src = off.createBufferSource();
+  src.buffer = buf;
+  src.connect(off.destination);
+  src.start();
+  return (await off.startRendering()).getChannelData(0).slice();
+}
+
+/**
+ * Subtitles for the microphone: Whisper (open source) run in this browser,
+ * free, with the audio never leaving the computer. Done on request (the
+ * model downloads once, then the browser keeps it); the transcript is kept
+ * in this browser per episode, so it's instant next time.
+ */
+function Transcript({ episodeId, side, buf, startMs, clock }: { episodeId: string; side: Side; buf: AudioBuffer; startMs: number; clock: PlayerClock }) {
+  const [model, setModel] = useState<string>(MODELS[1][0]);
+  const [language, setLanguage] = useState("auto");
+  const key = `${BRAND.storage}-transcript-${episodeId}-${side}-${model}-${language}`;
+  const [chunks, setChunks] = useState<Chunk[] | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [progress, setProgress] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const workerRef = useRef<Worker | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(key);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- restore a saved transcript
+      setChunks(saved ? (JSON.parse(saved) as Chunk[]) : null);
+    } catch {
+      setChunks(null);
+    }
+  }, [key]);
+  useEffect(() => () => workerRef.current?.terminate(), []);
+
+  const run = async () => {
+    setError(null);
+    setBusy("Preparing audio…");
+    setProgress(null);
+    try {
+      const audio = await to16k(buf);
+      workerRef.current?.terminate();
+      const w = new Worker(new URL("../player/stt.worker.ts", import.meta.url), { type: "module" });
+      workerRef.current = w;
+      const files = new Map<string, [number, number]>();
+      w.onmessage = (e: MessageEvent) => {
+        const m = e.data as { type: string; text?: string; file?: string; loaded?: number; total?: number; chunks?: Chunk[]; message?: string };
+        if (m.type === "status") setBusy(m.text ?? null);
+        else if (m.type === "progress" && m.file && m.total) {
+          files.set(m.file, [m.loaded ?? 0, m.total]);
+          const [l, t] = [...files.values()].reduce((a, [x, y]) => [a[0] + x, a[1] + y], [0, 0]);
+          setProgress(t ? l / t : null);
+        } else if (m.type === "done") {
+          setChunks(m.chunks ?? []);
+          localStorage.setItem(key, JSON.stringify(m.chunks ?? []));
+          setBusy(null);
+          setProgress(null);
+          w.terminate();
+        } else if (m.type === "error") {
+          setError(m.message ?? "Transcription failed");
+          setBusy(null);
+          w.terminate();
+        }
+      };
+      w.postMessage({ type: "run", audio, language, model, ortBase: `${window.location.origin}${withBase("/ort/")}` }, [audio.buffer]);
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(null);
+    }
+  };
+
+  // The line being spoken now (re-renders only when it changes).
+  const cur = useClock(clock, (s) => {
+    if (!chunks) return -1;
+    const t = (s.timeMs - startMs) / 1000;
+    return chunks.findIndex((c, i) => t >= c.start && t < (c.end ?? chunks[i + 1]?.start ?? c.start + 5));
+  });
+  useEffect(() => {
+    if (cur < 0) return;
+    listRef.current?.querySelector(`[data-i="${cur}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [cur]);
+
+  return (
+    <div className="mt-2 flex min-h-0 flex-1 flex-col border-t border-line pt-2">
+      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+        <span className="font-semibold tracking-wider text-muted uppercase">Subtitles</span>
+        <select className="rounded-md border border-line bg-bg-alt px-1 py-0.5" value={language} onChange={(e) => setLanguage(e.target.value)} disabled={!!busy} aria-label="Spoken language">
+          {LANGUAGES.map(([v, l]) => (
+            <option key={v} value={v}>
+              {l}
+            </option>
+          ))}
+        </select>
+        <select className="rounded-md border border-line bg-bg-alt px-1 py-0.5" value={model} onChange={(e) => setModel(e.target.value)} disabled={!!busy} aria-label="Speech model">
+          {MODELS.map(([v, l, size]) => (
+            <option key={v} value={v}>
+              {l} ({size}, once)
+            </option>
+          ))}
+        </select>
+        <button
+          className="ml-auto inline-flex items-center gap-1 rounded-md bg-accent px-2 py-0.5 font-semibold text-accent-ink disabled:opacity-50"
+          onClick={run}
+          disabled={!!busy}
+          title="Free: OpenAI's open-source Whisper model runs in this browser. The audio never leaves this computer."
+        >
+          {busy ? <Loader2 className="size-3 animate-spin" /> : <Captions className="size-3.5" />} {chunks ? "Transcribe again" : "Transcribe"}
+        </button>
+      </div>
+      {busy && (
+        <div className="mt-1.5 text-[11px] text-muted">
+          {busy}
+          {progress !== null && ` ${Math.round(progress * 100)}%`}
+          {progress !== null && (
+            <div className="mt-1 h-1 overflow-hidden rounded-full bg-bg-alt">
+              <div className="h-full bg-accent" style={{ width: `${Math.round(progress * 100)}%` }} />
+            </div>
+          )}
+        </div>
+      )}
+      {error && <div className="mt-1.5 text-[11px] text-bad">{error}</div>}
+      {chunks && (
+        <>
+          {/* The current line, like a subtitle. */}
+          <div className="mt-2 flex min-h-12 items-center justify-center rounded-md bg-black/70 px-3 py-2 text-center text-[15px] leading-snug font-medium text-white">
+            {cur >= 0 ? chunks[cur].text : <span className="text-white/40">…</span>}
+          </div>
+          <div ref={listRef} className="mt-2 min-h-0 flex-1 space-y-0.5 overflow-y-auto text-[12px]">
+            {!chunks.length && <div className="text-muted">No speech found.</div>}
+            {chunks.map((c, i) => (
+              <button
+                key={i}
+                data-i={i}
+                onClick={() => clock.seek(startMs + c.start * 1000)}
+                className={`flex w-full gap-2 rounded px-1.5 py-0.5 text-left ${i === cur ? "bg-accent-soft text-ink" : "text-muted hover:bg-bg-alt hover:text-ink"}`}
+              >
+                <span className="w-11 shrink-0 font-mono text-[10.5px]">{fmtClock(startMs + c.start * 1000)}</span>
+                <span>{c.text}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {!chunks && !busy && (
+        <p className="mt-1.5 text-[10.5px] text-muted">
+          Converts the speech in this recording to subtitles with Whisper, free and open source, running in this browser: the audio never leaves this computer. The first run downloads the
+          model.
+        </p>
+      )}
     </div>
   );
 }
