@@ -66,9 +66,9 @@ function TactileBody({ g, clock }: { g: GloveSide; clock: PlayerClock }) {
                     key={c}
                     className="h-6 rounded-sm text-center tabular-nums"
                     style={row && lvl ? { background: heatColor(lvl[c]), color: lvl[c] > 0.55 ? "#140a02" : "#f3ead8" } : { background: "var(--bg-alt)", color: "var(--muted)" }}
-                    title={row && lvl ? `${name} ch${c}: ${row[c]} counts (${Math.round(lvl[c] * 100)}% of its range)` : `${name}: sensor absent`}
+                    title={row && lvl ? `${name} ch${c}: ${Math.round(row[c])} counts (${Math.round(lvl[c] * 100)}% of its range)` : `${name}: sensor absent`}
                   >
-                    {row ? row[c] : "—"}
+                    {row ? Math.round(row[c]) : "—"}
                   </td>
                 ))}
                 <td className="text-center tabular-nums text-muted">{lvl ? `${Math.round(Math.max(...lvl) * 100)}%` : "—"}</td>
