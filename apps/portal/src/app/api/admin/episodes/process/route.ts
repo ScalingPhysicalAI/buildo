@@ -15,7 +15,7 @@ export const maxDuration = 300;
 
 
 export async function POST(request: Request) {
-  if (!pipelineAuthorized(request)) return NextResponse.json({ error: "Not authorized" }, { status: 401 });
+  if (!pipelineAuthorized(request, { allowStarforge: true })) return NextResponse.json({ error: "Not authorized" }, { status: 401 });
   const body = (await request.json().catch(() => ({}))) as { collectionId?: string; force?: boolean; limit?: number; background?: boolean };
   const origin = new URL(request.url).origin;
 

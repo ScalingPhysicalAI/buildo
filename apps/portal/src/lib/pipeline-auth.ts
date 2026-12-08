@@ -2,12 +2,21 @@ import "server-only";
 
 import { timingSafeEqual } from "node:crypto";
 
-/** Server-to-server calls (the dashboard, the pipeline itself) carry PIPELINE_SECRET. */
-export function pipelineAuthorized(request: Request): boolean {
-  const expected = process.env.PIPELINE_SECRET;
-  const got = request.headers.get("x-pipeline-secret");
-  if (!expected || !got) return false;
+function matches(expected: string | undefined, got: string): boolean {
+  if (!expected) return false;
   const a = Buffer.from(expected);
   const b = Buffer.from(got);
   return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/**
+ * Server-to-server calls carry a shared secret in x-pipeline-secret:
+ *   - PIPELINE_SECRET: the pipeline itself and the Looni Dashboard (everything);
+ *   - STARFORGE_PIPELINE_SECRET: the Starforge Dashboard, only where
+ *     `allowStarforge` is set (processing, never deleting recordings).
+ */
+export function pipelineAuthorized(request: Request, opts: { allowStarforge?: boolean } = {}): boolean {
+  const got = request.headers.get("x-pipeline-secret");
+  if (!got) return false;
+  return matches(process.env.PIPELINE_SECRET, got) || (!!opts.allowStarforge && matches(process.env.STARFORGE_PIPELINE_SECRET, got));
 }
