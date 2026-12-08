@@ -1,9 +1,9 @@
 import { z } from "zod";
 
-import { getAccessibleCollection } from "@/server/access";
+import { getAccessibleCollection, requireCollectorAppOwner } from "@/server/access";
 import { audit } from "@/server/audit";
 import { requireStaffApi } from "@/server/auth";
-import { prisma } from "@/server/db";
+import { DASHBOARD, prisma } from "@/server/db";
 import { body, clientIp, handler, json } from "@/server/http";
 import { deleteEpisodeOnBackend } from "@/server/pipeline";
 
@@ -14,11 +14,12 @@ const schema = z.object({ reason: z.string().trim().min(3).max(500) });
 // deleted it, when and why goes in the audit log. The collector's app then
 // offers the skill again.
 export const DELETE = handler(async (req: Request, { params }: { params: Promise<{ id: string }> }) => {
+  requireCollectorAppOwner();
   const { staff } = await requireStaffApi();
   const { id } = await params;
   const { reason } = await body(req, schema);
   const c = await getAccessibleCollection(staff, id);
-  const review = await prisma.episodeReview.findUnique({ where: { collectionId: id }, select: { status: true } });
+  const review = await prisma.episodeReview.findUnique({ where: { dashboard_collectionId: { dashboard: DASHBOARD, collectionId: id } }, select: { status: true } });
   const result = await deleteEpisodeOnBackend(id);
   await audit(staff.id, "episode.delete", {
     targetType: "collection",

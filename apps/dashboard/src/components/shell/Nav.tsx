@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
 import { api } from "@/lib/api";
+import { BRAND } from "@/lib/brand";
 
 type Item = { href: string; label: string; icon: typeof Film };
 
@@ -32,7 +33,7 @@ export function Nav({ superAdmin, queueCount, row = false }: { superAdmin: boole
   const path = usePathname();
   return (
     <nav className={row ? "flex gap-1 overflow-x-auto" : "flex flex-col gap-0.5"}>
-      {(superAdmin ? SUPER_ITEMS : ADMIN_ITEMS).map(({ href, label, icon: Icon }) => {
+      {(superAdmin ? SUPER_ITEMS : ADMIN_ITEMS).filter((i) => BRAND.ownsCollectorApp || i.href !== "/skills").map(({ href, label, icon: Icon }) => {
         const active = href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`);
         return (
           <Link

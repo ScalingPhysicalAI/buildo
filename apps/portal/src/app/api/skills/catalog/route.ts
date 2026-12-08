@@ -31,7 +31,9 @@ export async function GET(request: Request) {
   // review: NEEDS_RERECORD means an admin asked for this skill to be recorded
   // again, so the app opens it up again and shows their note.
   const reviews = await prisma.episodeReview.findMany({
-    where: { collectionId: { in: resolved.map((c) => c.id) } },
+    // The Looni Dashboard's reviews only: the Starforge Dashboard reviews on
+    // its own and its verdicts never reach collectors.
+    where: { dashboard: "LOONI", collectionId: { in: resolved.map((c) => c.id) } },
     select: { collectionId: true, status: true, note: true, reviewedAt: true },
   });
   const reviewOf = new Map(reviews.map((r) => [r.collectionId, { status: r.status, note: r.note, reviewedAt: r.reviewedAt }]));

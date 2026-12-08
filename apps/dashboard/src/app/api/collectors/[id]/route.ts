@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { requireCollectorAppOwner } from "@/server/access";
 import { audit } from "@/server/audit";
 import { requireStaffApi } from "@/server/auth";
 import { prisma } from "@/server/db";
@@ -20,6 +21,7 @@ const schema = z.discriminatedUnion("action", [
 // Audit rows carry ids only, so an erased account leaves no personal details
 // behind in the log either.
 export const PATCH = handler(async (req: Request, { params }: Ctx) => {
+  requireCollectorAppOwner();
   const { staff } = await requireStaffApi({ superOnly: true });
   const { id } = await params;
   const input = await body(req, schema);

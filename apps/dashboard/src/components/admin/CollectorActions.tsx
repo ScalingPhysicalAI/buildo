@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { api } from "@/lib/api";
+import { BRAND } from "@/lib/brand";
 
 import { Button } from "../ui/Button";
 
@@ -134,7 +135,7 @@ export function CollectorAdminPanel({ c, admins }: { c: Collector; admins: { id:
         <Note msg={team.msg} />
       </div>
 
-      {!c.deleted && (
+      {!c.deleted && BRAND.ownsCollectorApp && (
         <div className="card space-y-3 p-4">
           <div className="flex items-center gap-2 font-semibold">
             <Ban className="size-4" /> Account

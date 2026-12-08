@@ -24,6 +24,12 @@ export interface Brand {
   cookie: string;
   /** Dark only (Starforge, like the portal) or light/dark/system. */
   darkOnly: boolean;
+  /**
+   * Runs the collectors' app: may ban / delete collector accounts, delete
+   * recordings, edit the skills the app shows, and its re-record requests
+   * reach collectors. Only Looni; Starforge reviews the same data on its own.
+   */
+  ownsCollectorApp: boolean;
 }
 
 const BRANDS: Record<BrandId, Brand> = {
@@ -36,16 +42,18 @@ const BRANDS: Record<BrandId, Brand> = {
     storage: "looni",
     cookie: "looni_staff",
     darkOnly: false,
+    ownsCollectorApp: true,
   },
   starforge: {
     id: "starforge",
     name: "Starforge Dashboard",
     mark: "/starforge-mark.svg",
     wordmark: "/starforge-wordmark.png",
-    appName: "the Starforge recording app",
+    appName: "the data collection app",
     storage: "starforge",
     cookie: "starforge_staff",
     darkOnly: true,
+    ownsCollectorApp: false,
   },
 };
 

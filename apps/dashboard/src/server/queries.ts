@@ -4,7 +4,7 @@ import type { Prisma, ReviewStatus } from "@prisma/client";
 
 import type { Staff } from "./auth";
 import { collectionWhere, collectorBase, collectorWhere, isSuper, visibleCollectorIds } from "./access";
-import { prisma } from "./db";
+import { DASHBOARD, prisma } from "./db";
 
 // Read models for the pages. Every function takes the viewer and scopes its
 // queries with collectionWhere/collectorWhere, so an admin's numbers only
@@ -192,7 +192,7 @@ export async function countToReview(collectorIds: string[]): Promise<number> {
   const [row] = await prisma.$queryRaw<{ n: bigint }[]>`
     SELECT count(*) AS n
     FROM "SkillCollectionSession" s
-    LEFT JOIN "EpisodeReview" r ON r."collectionId" = s."id"
+    LEFT JOIN "EpisodeReview" r ON r."collectionId" = s."id" AND r."dashboard" = ${DASHBOARD}::"Dashboard"
     WHERE s."videoUrl" IS NOT NULL
       AND s."userId" = ANY(${collectorIds})
       AND (r."status" IS NULL OR r."status" = 'PENDING')`;

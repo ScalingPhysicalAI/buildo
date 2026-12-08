@@ -3,7 +3,7 @@ import { z } from "zod";
 import { isSuper } from "@/server/access";
 import { audit } from "@/server/audit";
 import { requireStaffApi } from "@/server/auth";
-import { prisma } from "@/server/db";
+import { DASHBOARD, prisma } from "@/server/db";
 import { body, clientIp, handler, HttpError, json } from "@/server/http";
 import { requireActiveAdmin, requireCollector, setCollectorTeam } from "@/server/team";
 
@@ -18,7 +18,7 @@ export const PUT = handler(async (req: Request, { params }: Ctx) => {
   const { staff } = await requireStaffApi();
   const { id } = await params;
   const { adminId } = await body(req, schema);
-  const current = await prisma.collectorAssignment.findUnique({ where: { collectorId: id } });
+  const current = await prisma.collectorAssignment.findUnique({ where: { dashboard_collectorId: { dashboard: DASHBOARD, collectorId: id } } });
 
   if (!isSuper(staff)) {
     if (!current || current.staffId !== staff.id) throw new HttpError(404, "Not found");

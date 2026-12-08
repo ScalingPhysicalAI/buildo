@@ -9,7 +9,7 @@ import { redirect } from "next/navigation";
 
 import { sessionCookieName } from "@/lib/brand";
 
-import { prisma } from "./db";
+import { DASHBOARD, prisma } from "./db";
 import { HttpError } from "./http";
 
 // Staff sessions: an opaque 256-bit random token in an httpOnly, Secure,
@@ -99,6 +99,8 @@ export async function readSession(): Promise<StaffContext | null> {
   const now = Date.now();
   if (session.expiresAt.getTime() < now || session.lastSeenAt.getTime() + IDLE_TTL_MS < now) return null;
   if (!session.staff.active) return null;
+  // A session only works in the dashboard its account belongs to.
+  if (session.staff.dashboard !== DASHBOARD) return null;
   if (now - session.lastSeenAt.getTime() > TOUCH_EVERY_MS) {
     await prisma.staffSession.update({ where: { id: session.id }, data: { lastSeenAt: new Date(now) } });
   }

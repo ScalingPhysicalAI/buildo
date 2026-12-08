@@ -4,6 +4,8 @@ import type { Prisma } from "@prisma/client";
 
 import type { Staff } from "./auth";
 import { prisma } from "./db";
+import { BRAND } from "@/lib/brand";
+
 import { HttpError } from "./http";
 
 // Row-level access control. There is one rule: a super admin sees everything;
@@ -13,6 +15,11 @@ import { HttpError } from "./http";
 // 403, so ids can't be probed.
 
 export const isSuper = (s: Pick<Staff, "role">) => s.role === "SUPER_ADMIN";
+
+/** Actions that change data both dashboards share (collector accounts, recordings, the app's skills): Looni only. */
+export function requireCollectorAppOwner() {
+  if (!BRAND.ownsCollectorApp) throw new HttpError(403, `The ${BRAND.name} can't change this: it's managed from the Looni Dashboard.`);
+}
 
 export const ROLE_LABEL = { SUPER_ADMIN: "Super admin", ADMIN: "Admin" } as const;
 

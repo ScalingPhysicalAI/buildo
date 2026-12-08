@@ -7,11 +7,12 @@ import { isPreviewFile } from "@/components/episodes/toRows";
 import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/Badge";
 import { EpisodeStatus } from "@/components/ui/EpisodeStatus";
+import { BRAND } from "@/lib/brand";
 import { fmtDate, fmtDuration } from "@/lib/format";
 import { getAccessibleCollection, isSuper } from "@/server/access";
 import { audit } from "@/server/audit";
 import { requireStaffPage } from "@/server/auth";
-import { prisma } from "@/server/db";
+import { DASHBOARD, prisma } from "@/server/db";
 import { HttpError } from "@/server/http";
 import { listEpisodes } from "@/server/queries";
 import { DeleteEpisode } from "@/components/episode/DeleteEpisode";
@@ -33,7 +34,7 @@ export default async function EpisodePage({ params }: { params: Promise<{ id: st
 
   const superAdmin = isSuper(staff);
   const [review, artifact, queue] = await Promise.all([
-    prisma.episodeReview.findUnique({ where: { collectionId: id }, include: { reviewer: { select: { name: true } } } }),
+    prisma.episodeReview.findUnique({ where: { dashboard_collectionId: { dashboard: DASHBOARD, collectionId: id } }, include: { reviewer: { select: { name: true } } } }),
     prisma.episodeArtifact.findUnique({ where: { collectionId: id }, select: { status: true } }),
     // For admins: what to open after this one (oldest waiting first, like the queue).
     superAdmin ? null : listEpisodes(staff, { status: "PENDING", oldestFirst: true }),
@@ -64,7 +65,7 @@ export default async function EpisodePage({ params }: { params: Promise<{ id: st
         </div>
         <div className="ml-auto flex flex-col items-end gap-2">
           <EpisodeStatus pipeline={pipeline} review={review?.status} />
-          <DeleteEpisode episodeId={id} backHref={superAdmin ? "/episodes" : "/queue"} />
+          {BRAND.ownsCollectorApp && <DeleteEpisode episodeId={id} backHref={superAdmin ? "/episodes" : "/queue"} />}
         </div>
       </div>
       <EpisodeWorkspace

@@ -13,7 +13,7 @@ import { Stat } from "@/components/ui/Stat";
 import { fmtDate, fmtDuration } from "@/lib/format";
 import { assertCollectorAccess, isSuper } from "@/server/access";
 import { requireStaffPage } from "@/server/auth";
-import { prisma } from "@/server/db";
+import { DASHBOARD, prisma } from "@/server/db";
 import { HttpError } from "@/server/http";
 import { countToReview, listEpisodes } from "@/server/queries";
 
@@ -35,7 +35,7 @@ export default async function CollectorPage({ params, searchParams }: { params: 
     countToReview([id]),
     prisma.skillCollectionSession.aggregate({ where: { userId: id, videoUrl: { not: null } }, _count: true, _sum: { durationSec: true } }),
     prisma.skillCollectionSession.groupBy({ by: ["skillId"], where: { userId: id, videoUrl: { not: null } }, _count: true, orderBy: { _count: { skillId: "desc" } }, take: 8 }),
-    prisma.collectorAssignment.findUnique({ where: { collectorId: id }, select: { staffId: true, staff: { select: { name: true } } } }),
+    prisma.collectorAssignment.findUnique({ where: { dashboard_collectorId: { dashboard: DASHBOARD, collectorId: id } }, select: { staffId: true, staff: { select: { name: true } } } }),
     superAdmin ? prisma.staffUser.findMany({ where: { role: "ADMIN" }, select: { id: true, name: true, active: true }, orderBy: { name: "asc" } }) : Promise.resolve([]),
   ]);
   const skillNames = await prisma.skillDefinition.findMany({ where: { id: { in: skills.map((s) => s.skillId) } }, select: { id: true, name: true } });

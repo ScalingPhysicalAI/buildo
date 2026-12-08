@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { audit } from "@/server/audit";
 import { requireStaffApi } from "@/server/auth";
-import { prisma } from "@/server/db";
+import { DASHBOARD, prisma } from "@/server/db";
 import { body, clientIp, handler, HttpError, json } from "@/server/http";
 import { collectorIdsIn, requireActiveAdmin } from "@/server/team";
 
@@ -27,7 +27,7 @@ export const PATCH = handler(async (req: Request, { params }: Ctx) => {
     prisma.collectorAssignment.deleteMany({ where: { staffId: id, collectorId: { in: input.remove } } }),
     ...add.map((collectorId) =>
       prisma.collectorAssignment.upsert({
-        where: { collectorId },
+        where: { dashboard_collectorId: { dashboard: DASHBOARD, collectorId } },
         create: { staffId: id, collectorId, grantedById: staff.id },
         update: { staffId: id, grantedById: staff.id },
       })

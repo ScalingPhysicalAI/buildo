@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getAccessibleCollection } from "@/server/access";
 import { audit } from "@/server/audit";
 import { requireStaffApi } from "@/server/auth";
-import { prisma } from "@/server/db";
+import { DASHBOARD, prisma } from "@/server/db";
 import { body, clientIp, handler, HttpError, json } from "@/server/http";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -25,7 +25,7 @@ export const PATCH = handler(async (req: Request, { params }: Ctx) => {
   if (!c.videoUrl) throw new HttpError(404, "Not found"); // not fully uploaded yet
   const input = await body(req, schema);
 
-  const current = await prisma.episodeReview.findUnique({ where: { collectionId: id } });
+  const current = await prisma.episodeReview.findUnique({ where: { dashboard_collectionId: { dashboard: DASHBOARD, collectionId: id } } });
   const status = input.status ?? current?.status ?? "PENDING";
   const note = input.note !== undefined ? input.note || null : (current?.note ?? null);
   if ((status === "REJECTED" || status === "NEEDS_RERECORD") && !note) {
@@ -40,7 +40,7 @@ export const PATCH = handler(async (req: Request, { params }: Ctx) => {
     ...(input.status === "PENDING" ? { reviewerId: null, reviewedAt: null } : input.status ? { reviewerId: staff.id, reviewedAt: new Date() } : {}),
   };
   const review = await prisma.episodeReview.upsert({
-    where: { collectionId: id },
+    where: { dashboard_collectionId: { dashboard: DASHBOARD, collectionId: id } },
     create: { collectionId: id, ...data },
     update: data,
     include: { reviewer: { select: { name: true } } },

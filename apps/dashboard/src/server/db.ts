@@ -1,9 +1,61 @@
 import "server-only";
 
-import { PrismaClient } from "@prisma/client";
+import { type Dashboard, Prisma, PrismaClient } from "@prisma/client";
 
-const g = globalThis as unknown as { dashboardPrisma?: PrismaClient };
+import { BRAND } from "@/lib/brand";
 
-export const prisma = g.dashboardPrisma ?? new PrismaClient({ log: ["error"] });
+/** This deployment's owner value for staff, teams, reviews and audit rows. */
+export const DASHBOARD: Dashboard = BRAND.id === "starforge" ? "STARFORGE" : "LOONI";
+
+// The Looni and Starforge dashboards share one database. Staff accounts,
+// teams (collector assignments), reviews and the audit log belong to one
+// dashboard each: every query on those tables is scoped to this deployment's
+// here, in one place, so no call site can forget. Recordings and collectors
+// are shared and not scoped.
+const SCOPED = new Set<string>(["StaffUser", "CollectorAssignment", "EpisodeReview", "StaffAuditLog"]);
+
+type Args = { where?: Record<string, unknown>; data?: unknown; create?: Record<string, unknown> };
+
+function scope(model: string | undefined, operation: string, args: Args): Args {
+  if (!model || !SCOPED.has(model)) return args;
+  const a = { ...args };
+  switch (operation) {
+    case "create":
+      a.data = { ...(a.data as object), dashboard: DASHBOARD };
+      break;
+    case "createMany":
+    case "createManyAndReturn":
+      a.data = (Array.isArray(a.data) ? a.data : [a.data]).map((d) => ({ ...(d as object), dashboard: DASHBOARD }));
+      break;
+    case "upsert":
+      a.where = { ...a.where, dashboard: DASHBOARD };
+      a.create = { ...a.create, dashboard: DASHBOARD };
+      break;
+    default:
+      // find*, count, aggregate, groupBy, update*, delete*: filter.
+      a.where = { ...a.where, dashboard: DASHBOARD };
+  }
+  return a;
+}
+
+function makeClient() {
+  return new PrismaClient({ log: ["error"] }).$extends({
+    name: "dashboard-scope",
+    query: {
+      $allModels: {
+        $allOperations({ model, operation, args, query }) {
+          return query(scope(model, operation, args as Args) as typeof args);
+        },
+      },
+    },
+  });
+}
+
+type Client = ReturnType<typeof makeClient>;
+const g = globalThis as unknown as { dashboardPrisma?: Client };
+
+export const prisma: Client = g.dashboardPrisma ?? makeClient();
 
 if (process.env.NODE_ENV !== "production") g.dashboardPrisma = prisma;
+
+export { Prisma };

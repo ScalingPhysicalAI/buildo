@@ -3,7 +3,7 @@ import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 
 import { collectorBase } from "./access";
-import { prisma } from "./db";
+import { DASHBOARD, prisma } from "./db";
 import { HttpError } from "./http";
 
 // Team membership and collector-account actions. A collector is on at most
@@ -61,7 +61,7 @@ export async function setCollectorTeam(collectorId: string, adminId: string | nu
     return;
   }
   await prisma.collectorAssignment.upsert({
-    where: { collectorId },
+    where: { dashboard_collectorId: { dashboard: DASHBOARD, collectorId } },
     create: { collectorId, staffId: adminId, grantedById },
     update: { staffId: adminId, grantedById, createdAt: new Date() },
   });

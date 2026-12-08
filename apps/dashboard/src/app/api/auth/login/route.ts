@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { audit } from "@/server/audit";
 import { createSession, dummyHash, gateFor, hashPassword, readSession, verifyPassword } from "@/server/auth";
-import { prisma } from "@/server/db";
+import { DASHBOARD, prisma } from "@/server/db";
 import { body, clientIp, handler, HttpError, json } from "@/server/http";
 import { loginThrottled } from "@/server/rate-limit";
 
@@ -16,7 +16,7 @@ export const POST = handler(async (req: Request) => {
   if (await loginThrottled(email, ip)) throw new HttpError(429, "Too many attempts. Wait 15 minutes and try again.");
 
   await bootstrapFirstAdmin(email, password);
-  const staff = await prisma.staffUser.findUnique({ where: { email } });
+  const staff = await prisma.staffUser.findUnique({ where: { dashboard_email: { dashboard: DASHBOARD, email } } });
   const ok = await verifyPassword(password, staff?.passwordHash ?? (await dummyHash()));
   if (!staff || !ok) {
     await audit(staff?.id ?? null, "auth.login_failed", { targetType: "email", targetId: email, ip, detail: { reason: !staff ? "unknown" : "password" } });
@@ -54,7 +54,7 @@ async function bootstrapFirstAdmin(email: string, password: string) {
   if (email !== envEmail || !same(password, envPassword)) return;
   if (await prisma.staffUser.count({ where: { role: "SUPER_ADMIN" } })) return;
   const su = await prisma.staffUser.upsert({
-    where: { email },
+    where: { dashboard_email: { dashboard: DASHBOARD, email } },
     create: { email, name: email.split("@")[0], role: "SUPER_ADMIN", passwordHash: await hashPassword(password), mustChangePassword: false },
     update: { role: "SUPER_ADMIN", active: true, passwordHash: await hashPassword(password), mustChangePassword: false },
   });

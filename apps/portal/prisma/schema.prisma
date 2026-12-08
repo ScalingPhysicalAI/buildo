@@ -487,6 +487,15 @@ model GadgetOrder {
 
 // Exactly two roles. A super admin is never created from the UI: the first
 // one comes from DASHBOARD_ADMIN_EMAIL/PASSWORD at first sign-in.
+/// Which review dashboard a staff record belongs to. The Looni and Starforge
+/// dashboards are deployments of the same app (apps/dashboard, DASHBOARD_BRAND)
+/// on this one database: each has its own staff, teams, reviews and audit log,
+/// and both see the same recordings and collectors.
+enum Dashboard {
+  LOONI
+  STARFORGE
+}
+
 enum StaffRole {
   SUPER_ADMIN // the CEO: every collector and episode, admins, skills, audit
   ADMIN // runs a team: sees and reviews only the collectors on their team
@@ -494,7 +503,8 @@ enum StaffRole {
 
 model StaffUser {
   id           String    @id @default(cuid())
-  email        String    @unique
+  dashboard    Dashboard @default(LOONI)
+  email        String
   name         String
   passwordHash String
   role         StaffRole @default(ADMIN)
@@ -511,6 +521,9 @@ model StaffUser {
   assignmentsMade CollectorAssignment[] @relation("AssignmentGrantor")
   reviewsDone     EpisodeReview[]       @relation("ReviewReviewer")
   auditLogs       StaffAuditLog[]
+
+  /// The same email can have one account in each dashboard.
+  @@unique([dashboard, email])
 }
 
 // Opaque random token in an httpOnly cookie; only its SHA-256 is stored.
@@ -536,13 +549,15 @@ model StaffSession {
 // moving a collector to another team hands over all their data with them.
 model CollectorAssignment {
   id          String     @id @default(cuid())
+  dashboard   Dashboard  @default(LOONI)
   staffId     String
   staff       StaffUser  @relation("AssignmentStaff", fields: [staffId], references: [id], onDelete: Cascade)
-  collectorId String     @unique // User.id of the data collector
+  collectorId String // User.id of the data collector; on at most one team per dashboard
   grantedById String?
   grantedBy   StaffUser? @relation("AssignmentGrantor", fields: [grantedById], references: [id], onDelete: SetNull)
   createdAt   DateTime   @default(now())
 
+  @@unique([dashboard, collectorId])
   @@index([staffId])
 }
 
@@ -575,7 +590,9 @@ enum ReviewStatus {
 // means PENDING. Who reviews it follows from the collector's team.
 model EpisodeReview {
   id           String       @id @default(cuid())
-  collectionId String       @unique
+  /// Each dashboard reviews independently; the collector app only sees LOONI's.
+  dashboard    Dashboard    @default(LOONI)
+  collectionId String
   status       ReviewStatus @default(PENDING)
   reviewerId   String?
   reviewer     StaffUser?   @relation("ReviewReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
@@ -585,12 +602,14 @@ model EpisodeReview {
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
 
+  @@unique([dashboard, collectionId])
   @@index([status])
 }
 
 // Append-only: every sign-in, every decrypted view, every admin change.
 model StaffAuditLog {
   id         String     @id @default(cuid())
+  dashboard  Dashboard  @default(LOONI)
   staffId    String?
   staff      StaffUser? @relation(fields: [staffId], references: [id], onDelete: SetNull)
   action     String
@@ -601,6 +620,7 @@ model StaffAuditLog {
   createdAt  DateTime   @default(now())
 
   @@index([staffId, createdAt])
+  @@index([dashboard, createdAt])
   @@index([action, createdAt])
   @@index([targetType, targetId])
 }
