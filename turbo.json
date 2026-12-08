@@ -11,7 +11,9 @@
         "dist/**"
       ],
       "env": [
-        "DASHBOARD_BASE_PATH"
+        "DASHBOARD_BASE_PATH",
+        "DASHBOARD_BRAND",
+        "STARFORGE_DASHBOARD_ORIGIN"
       ],
       "passThroughEnv": [
         "DATABASE_URL",
@@ -24,6 +26,7 @@
         "PIPELINE_SECRET",
         "LOONI_DEVICE_KEYS",
         "LOONI_DASHBOARD_ORIGIN",
+        "STARFORGE_PIPELINE_SECRET",
         "AUTH_SECRET",
         "ADMIN_SECRET",
         "RESEND_API_KEY"
