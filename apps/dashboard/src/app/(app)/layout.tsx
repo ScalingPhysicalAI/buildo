@@ -1,7 +1,6 @@
-import { withBase } from "@/lib/base-path";
 import { ShieldCheck } from "lucide-react";
-import Image from "next/image";
 
+import { BrandLogo } from "@/components/BrandLogo";
 import { Nav, SignOut } from "@/components/shell/Nav";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Avatar } from "@/components/ui/Avatar";
@@ -16,9 +15,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="flex min-h-dvh">
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-line bg-surface-2/60 px-3 py-4 backdrop-blur md:flex">
-        <div className="mb-6 flex items-center gap-2.5 px-2">
-          <Image src={withBase("/looni-mark.png")} alt="" width={30} height={30} className="rounded-lg" />
-          <div className="font-display text-xl leading-none tracking-wider">LOONI DASHBOARD</div>
+        <div className="mb-6 px-2">
+          <BrandLogo />
         </div>
         <Nav superAdmin={isSuper(staff)} queueCount={queueCount} />
         <div className="mt-auto space-y-3 px-1">
@@ -39,7 +37,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <div className="min-w-0 flex-1">
         <header className="sticky top-0 z-20 border-b border-line bg-bg/85 px-4 pt-2.5 pb-2 backdrop-blur md:hidden">
           <div className="mb-2 flex items-center justify-between">
-            <div className="font-display text-lg tracking-wider">LOONI DASHBOARD</div>
+            <BrandLogo size="sm" />
             <div className="flex items-center gap-2">
               <ThemeToggle />
               <SignOut />

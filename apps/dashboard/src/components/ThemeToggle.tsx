@@ -3,6 +3,8 @@
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { BRAND } from "@/lib/brand";
+
 type Mode = "light" | "dark" | "system";
 
 function apply(mode: Mode) {
@@ -14,13 +16,14 @@ export function ThemeToggle() {
   const [mode, setMode] = useState<Mode>("system");
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- read persisted preference once on mount
-    setMode((localStorage.getItem("looni-theme") as Mode) || "system");
+    setMode((localStorage.getItem(`${BRAND.storage}-theme`) as Mode) || "system");
   }, []);
   const set = (m: Mode) => {
     setMode(m);
-    localStorage.setItem("looni-theme", m);
+    localStorage.setItem(`${BRAND.storage}-theme`, m);
     apply(m);
   };
+  if (BRAND.darkOnly) return null; // e.g. Starforge: dark only, like the developer portal
   const items: [Mode, typeof Sun, string][] = [
     ["light", Sun, "Light"],
     ["system", Monitor, "System"],

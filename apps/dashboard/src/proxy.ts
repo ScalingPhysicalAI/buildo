@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import { sessionCookieName } from "@/lib/brand";
+
 // First line of defence only. Real authorization happens server-side on
 // every request (DB-backed session + role + row-level checks in
 // src/server/*). This layer:
@@ -8,11 +10,11 @@ import { NextResponse, type NextRequest } from "next/server";
 //   2. bounces page requests without a session cookie straight to /login.
 // Paths here are relative to basePath (Next strips it from nextUrl.pathname).
 
-const COOKIE = process.env.NODE_ENV === "production" ? "__Host-looni_staff" : "looni_staff";
+const COOKIE = sessionCookieName(process.env.NODE_ENV === "production");
 const PUBLIC_PAGES = ["/login"];
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 // Extra origins allowed to POST, e.g. the portal domain when the dashboard is
-// served through the portal's /looni-dashboard rewrite.
+// served through the portal's /looni-dashboard (or /starforge-dashboard) rewrite.
 const ALLOWED_ORIGINS = (process.env.DASHBOARD_ALLOWED_ORIGINS ?? "")
   .split(",")
   .map((s) => s.trim().replace(/\/+$/, ""))
@@ -44,12 +46,13 @@ export function proxy(request: NextRequest) {
   if (!hasCookie && !PUBLIC_PAGES.includes(pathname)) {
     const url = request.nextUrl.clone(); // keeps basePath
     url.pathname = "/login";
-    url.search = pathname !== "/" ? `?next=${encodeURIComponent(pathname)}` : "";
+    const target = pathname + request.nextUrl.search;
+    url.search = pathname !== "/" ? `?next=${encodeURIComponent(target)}` : "";
     return NextResponse.redirect(url);
   }
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|looni-mark.png).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|looni-mark.png|starforge-mark.svg|starforge-wordmark.png).*)"],
 };

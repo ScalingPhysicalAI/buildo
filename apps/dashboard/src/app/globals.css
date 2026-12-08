@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Looni palette (same family as apps/mobile/src/theme): warm sand + brand gold,
+/* Looni palette (default brand; same family as apps/mobile/src/theme): warm sand + brand gold,
    a light "paper" theme and a dark "hero" theme. Components use the semantic
    tokens below via Tailwind (bg-surface, text-muted, border-line, ...). */
 :root {
@@ -57,6 +57,39 @@
   --chart-bar: #b8921f;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px -16px rgba(0, 0, 0, 0.7);
   color-scheme: dark;
+}
+
+/* Starforge Dashboard (DASHBOARD_BRAND=starforge): the developer portal's look,
+   near-black panels with sand accents, Bebas display / Barlow body / Space
+   Mono technical. Dark only (the portal has no light theme). */
+[data-brand="starforge"],
+[data-brand="starforge"][data-theme="dark"] {
+  --bg: #050505;
+  --bg-alt: #0d0a06;
+  --surface: #0a0805;
+  --surface-2: #120e08;
+  --text: #e8e2d6;
+  --muted: #9a8e7c;
+  --line: rgba(184, 156, 114, 0.18);
+  --line-strong: rgba(184, 156, 114, 0.35);
+  --accent: #d4b98a;
+  --accent-ink: #050505;
+  --accent-soft: #1e170e;
+  --sand: #b89c72;
+  --stage: #0a0805;
+  --stage-grid: #1c160e;
+  --chart-bar: #b89c72;
+  --shadow: 0 0 0 1px rgba(184, 156, 114, 0.06), 0 12px 40px -16px rgba(0, 0, 0, 0.9);
+  color-scheme: dark;
+}
+[data-brand="starforge"] body {
+  background-image:
+    linear-gradient(rgba(184, 156, 114, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(184, 156, 114, 0.045) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+[data-brand="starforge"] .card {
+  border-radius: 6px;
 }
 
 @theme inline {

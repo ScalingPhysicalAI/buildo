@@ -6,6 +6,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/Badge";
 import { Empty } from "@/components/ui/Empty";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { BRAND } from "@/lib/brand";
 import { fmtDuration, fmtRelative } from "@/lib/format";
 import { isSuper } from "@/server/access";
 import { requireStaffPage } from "@/server/auth";
@@ -39,7 +40,7 @@ export default async function CollectorsPage({ searchParams }: { searchParams: P
         title={superAdmin ? (teamAdmin ? `${teamAdmin.name}'s team` : "Data collectors") : "My team"}
         subtitle={
           superAdmin
-            ? "Everyone who records with the Looni app. Open a collector to put them on a team, ban them or delete their account."
+            ? `Everyone who records with ${BRAND.appName}. Open a collector to put them on a team, ban them or delete their account.`
             : "The data collectors whose recordings you review. A super admin adds people; you can remove them."
         }
       />
@@ -105,7 +106,7 @@ export default async function CollectorsPage({ searchParams }: { searchParams: P
               ? "Try another name or email."
               : superAdmin
                 ? view === "all"
-                  ? "People show up here after they record with the Looni app."
+                  ? `People show up here after they record with ${BRAND.appName}.`
                   : null
                 : "A super admin adds data collectors to your team. Their recordings then appear in your review queue."}
           </Empty>

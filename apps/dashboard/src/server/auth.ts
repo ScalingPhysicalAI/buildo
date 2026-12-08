@@ -7,6 +7,8 @@ import type { StaffSession, StaffUser } from "@prisma/client";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
+import { sessionCookieName } from "@/lib/brand";
+
 import { prisma } from "./db";
 import { HttpError } from "./http";
 
@@ -17,7 +19,7 @@ import { HttpError } from "./http";
 
 const IS_PROD = process.env.NODE_ENV === "production";
 // __Host- prefix: browser enforces Secure, Path=/ and no Domain (no subdomain can set/overwrite it).
-export const SESSION_COOKIE = IS_PROD ? "__Host-looni_staff" : "looni_staff";
+export const SESSION_COOKIE = sessionCookieName(IS_PROD);
 const ABSOLUTE_TTL_MS = 12 * 60 * 60 * 1000; // re-login at least every 12 h
 const IDLE_TTL_MS = 2 * 60 * 60 * 1000; // ... or after 2 h of inactivity
 const TOUCH_EVERY_MS = 5 * 60 * 1000;

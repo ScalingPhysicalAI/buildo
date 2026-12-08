@@ -29,13 +29,13 @@ const securityHeaders = [
   { key: "X-Robots-Tag", value: "noindex, nofollow" },
 ];
 
-// Served under a sub-path when DASHBOARD_BASE_PATH is set (e.g. "/looni-dashboard"
+// Served under a sub-path when DASHBOARD_BASE_PATH is set (e.g. "/looni-dashboard" or "/starforge-dashboard"
 // behind the portal's rewrite); at the root otherwise.
 const basePath = process.env.DASHBOARD_BASE_PATH || undefined;
 
 const nextConfig: NextConfig = {
   basePath,
-  env: { NEXT_PUBLIC_BASE_PATH: basePath ?? "" },
+  env: { NEXT_PUBLIC_BASE_PATH: basePath ?? "", NEXT_PUBLIC_DASHBOARD_BRAND: process.env.DASHBOARD_BRAND === "starforge" ? "starforge" : "looni" },
   transpilePackages: ["@looni/episode"],
   poweredByHeader: false,
   // The decryptor only runs in Node route handlers; keep Prisma external.

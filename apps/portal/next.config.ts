@@ -1,18 +1,26 @@
 import type { NextConfig } from "next";
 
-// The Looni review dashboard (apps/dashboard) is a separate deployment built
-// with basePath "/looni-dashboard". Setting LOONI_DASHBOARD_ORIGIN (its own
-// deployment URL, e.g. https://looni-dashboard.vercel.app) serves it at
-// <portal>/looni-dashboard via this rewrite (Next multi-zones).
-const dashboardOrigin = process.env.LOONI_DASHBOARD_ORIGIN?.replace(/\/+$/, "");
+// The review dashboards (apps/dashboard) are separate deployments of the same
+// app: Looni (basePath "/looni-dashboard") and Starforge (DASHBOARD_BRAND=
+// starforge, basePath "/starforge-dashboard"). Setting LOONI_DASHBOARD_ORIGIN /
+// STARFORGE_DASHBOARD_ORIGIN (each deployment's own URL, e.g.
+// https://looni-dashboard.vercel.app) serves it at <portal>/<basePath> via
+// these rewrites (Next multi-zones).
+const zones = [
+  ["/looni-dashboard", process.env.LOONI_DASHBOARD_ORIGIN],
+  ["/starforge-dashboard", process.env.STARFORGE_DASHBOARD_ORIGIN],
+] as const;
 
 const nextConfig: NextConfig = {
   async rewrites() {
-    if (!dashboardOrigin) return [];
-    return [
-      { source: "/looni-dashboard", destination: `${dashboardOrigin}/looni-dashboard` },
-      { source: "/looni-dashboard/:path*", destination: `${dashboardOrigin}/looni-dashboard/:path*` },
-    ];
+    return zones.flatMap(([path, raw]) => {
+      const origin = raw?.replace(/\/+$/, "");
+      if (!origin) return [];
+      return [
+        { source: path, destination: `${origin}${path}` },
+        { source: `${path}/:path*`, destination: `${origin}${path}/:path*` },
+      ];
+    });
   },
   // packages/buildo-schema/ts ships raw TypeScript (main: src/index.ts).
   transpilePackages: ["@buildo/schema", "@looni/episode"],
