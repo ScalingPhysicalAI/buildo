@@ -7,7 +7,7 @@ import type { Side } from "@/server/episode-views";
 
 import type { PlayerClock } from "../player/clock";
 import { fsrLevels, heatColor, IMU_SLOTS, rawQuat } from "../player/glove-data";
-import { presentCounts, rotations } from "../player/hand";
+import { drawHand, presentCounts, rotations, type View, VIEW0, VIEW_PALM } from "../player/hand";
 import { type Facing, Hand3D } from "../player/hand3d";
 import { type GloveSide, type GloveSides } from "./gloves";
 import { EmptyNote, Panel, Seg } from "./Panel";
@@ -22,6 +22,7 @@ export function HandTrackingPanel({ n, clock, gloves, className }: { n?: number;
   const [facing, setFacing] = useState<Facing>("back");
   const [taxels, setTaxels] = useState(true);
   const [resetKey, setResetKey] = useState(0);
+  const [mode, setMode] = useState<"3d" | "classic">("3d");
   const has = { left: !!gloves.left, right: !!gloves.right };
   const sides = (["left", "right"] as Side[]).filter((s) => has[s] && (which === "both" || which === s));
   const shown = sides.length ? sides : (["left", "right"] as Side[]).filter((s) => has[s]);
@@ -35,6 +36,7 @@ export function HandTrackingPanel({ n, clock, gloves, className }: { n?: number;
       className={className}
       actions={
         <>
+          <Seg value={mode} onChange={setMode} options={[["3d", "3D"], ["classic", "Classic"]]} />
           <Seg value={facing} onChange={setFacing} options={[["back", "Back"], ["palm", "Palm"], ["side", "Side"]]} />
           <Seg value={taxels ? "on" : "off"} onChange={(v) => setTaxels(v === "on")} options={[["on", "Taxels"], ["off", "Off"]]} />
           <Seg value={which} onChange={setWhich} options={[["both", "Both", !(has.left && has.right)], ["left", "L", !has.left], ["right", "R", !has.right]]} />
@@ -51,7 +53,11 @@ export function HandTrackingPanel({ n, clock, gloves, className }: { n?: number;
         <>
           <div className={`grid min-h-0 flex-1 ${shown.length === 2 ? "grid-cols-2" : "grid-cols-1"}`}>
             {shown.map((s) => (
-              <HandCanvas key={s} g={gloves[s]!} clock={clock} facing={facing} resetKey={resetKey} taxels={taxels} />
+              mode === "3d" ? (
+                <HandCanvas key={s} g={gloves[s]!} clock={clock} facing={facing} resetKey={resetKey} taxels={taxels} />
+              ) : (
+                <ClassicHand key={`${s}-${facing}-${resetKey}`} g={gloves[s]!} clock={clock} facing={facing} taxels={taxels} />
+              )
             ))}
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-t border-line px-3 py-1.5 text-[10px] text-muted">
@@ -177,5 +183,72 @@ function HandCanvas({ g, clock, facing, resetKey, taxels }: { g: GloveSide; cloc
         <div className="absolute inset-0 flex items-center justify-center text-xs text-muted">{err ? `3D view unavailable: ${err}` : "Loading 3D hand…"}</div>
       )}
     </div>
+  );
+}
+
+/** The original 2D-canvas hand (same pose maths), kept as an alternative view. */
+function ClassicHand({ g, clock, facing, taxels }: { g: GloveSide; clock: PlayerClock; facing: Facing; taxels: boolean }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const viewRef = useRef<View>({ ...(facing === "palm" ? VIEW_PALM : facing === "side" ? { ...VIEW0, yaw: 1.57, pitch: 0.15 } : VIEW0) });
+  const drag = useRef<{ x: number; y: number; yaw: number; pitch: number } | null>(null);
+  const renderRef = useRef<(force?: boolean) => void>(() => {});
+  useEffect(() => {
+    const canvas = ref.current!;
+    const ctx = canvas.getContext("2d")!;
+    const st = getComputedStyle(document.documentElement);
+    const stage = st.getPropertyValue("--stage").trim() || "#171512";
+    const grid = st.getPropertyValue("--stage-grid").trim() || "#26231d";
+    let last = -2;
+    const render = (force = false) => {
+      const i = g.indexAt(clock.state.timeMs);
+      if (!force && i === last) return;
+      last = i;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const r = canvas.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      if (canvas.width !== Math.round(r.width * dpr) || canvas.height !== Math.round(r.height * dpr)) {
+        canvas.width = Math.round(r.width * dpr);
+        canvas.height = Math.round(r.height * dpr);
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawHand(ctx, r.width, r.height, { track: g.track, index: i, cal: g.cal, handedness: g.side, view: viewRef.current, stage, grid, taxels: taxels && i >= 0 ? fsrLevels(g.track, i, g.scale) : null });
+      ctx.font = "600 10px ui-monospace, monospace";
+      ctx.fillStyle = "rgba(255,255,255,.75)";
+      ctx.fillText(`${g.side === "left" ? "LEFT" : "RIGHT"} HAND${i >= 0 ? ` · #${i + 1}/${g.track.count}` : ""}`, 10, 18);
+    };
+    renderRef.current = render;
+    const ro = new ResizeObserver(() => render(true));
+    ro.observe(canvas);
+    const unsub = clock.subscribe(() => render());
+    render(true);
+    return () => {
+      ro.disconnect();
+      unsub();
+    };
+  }, [clock, g, taxels]);
+  return (
+    <canvas
+      ref={ref}
+      className="block h-full min-h-40 w-full cursor-grab touch-none active:cursor-grabbing"
+      onPointerDown={(e) => {
+        (e.target as HTMLElement).setPointerCapture(e.pointerId);
+        drag.current = { x: e.clientX, y: e.clientY, yaw: viewRef.current.yaw, pitch: viewRef.current.pitch };
+      }}
+      onPointerMove={(e) => {
+        if (!drag.current) return;
+        viewRef.current = {
+          ...viewRef.current,
+          yaw: drag.current.yaw - (e.clientX - drag.current.x) * 0.01,
+          pitch: Math.min(1.45, Math.max(-1.45, drag.current.pitch + (e.clientY - drag.current.y) * 0.01)),
+        };
+        renderRef.current(true);
+      }}
+      onPointerUp={() => (drag.current = null)}
+      onWheel={(e) => {
+        viewRef.current = { ...viewRef.current, dist: Math.min(110, Math.max(18, viewRef.current.dist + e.deltaY * 0.03)) };
+        renderRef.current(true);
+      }}
+      aria-label={`${g.side} hand pose (classic)`}
+    />
   );
 }

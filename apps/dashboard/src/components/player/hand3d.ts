@@ -134,6 +134,14 @@ export class Hand3D {
     this.scene.add(this.grid);
     this.setColors(colors);
 
+    // The WebXR hand's joints are all siblings (an XR runtime poses each one
+    // directly). Chain them wrist -> metacarpal -> phalanges -> tip, so a joint
+    // rotation carries everything beyond it, like a real finger. attach()
+    // keeps each world transform, so the skin's bind pose is unchanged.
+    const chain = (names: string[]) => names.slice(1).forEach((n, i) => this.bones.get(names[i])?.attach(this.bones.get(n)!));
+    FINGERS.forEach((f, k) => chain(["wrist", ...(k === 0 ? [] : [`${f}-metacarpal`]), ...SEGMENTS[k], TIP(k)]));
+    holder.updateMatrixWorld(true);
+
     // Rest orientation (world) of every bone we drive.
     for (const [name, bone] of this.bones) this.rest.set(name, bone.getWorldQuaternion(new THREE.Quaternion()));
 
@@ -172,16 +180,24 @@ export class Hand3D {
       const p0 = P(name);
       const axis = P(child).sub(p0).normalize();
       const nn = n.clone().addScaledVector(axis, -n.dot(axis)).normalize();
-      const c = verts.length ? verts.reduce((s, v) => s.add(v), V()).multiplyScalar(1 / verts.length) : P(name).add(P(child)).multiplyScalar(0.5);
       const lat = V().crossVectors(axis, nn).normalize();
-      let ext = 0.006;
-      let half = 0.006;
+      // Only this segment's own surface: vertices between its two joints and
+      // close to its axis (the skin weights also pull in palm / web vertices).
+      const len = P(child).sub(p0).length();
+      const along: number[] = [];
+      const across: number[] = [];
       for (const v of verts) {
-        const d = v.clone().sub(c);
-        ext = Math.max(ext, d.dot(nn));
-        half = Math.max(half, Math.abs(d.dot(lat)));
+        const d = v.clone().sub(p0);
+        const t = d.dot(axis);
+        if (t < 0 || t > len) continue;
+        const radial = d.clone().addScaledVector(axis, -t);
+        if (radial.length() > 0.02) continue;
+        along.push(radial.dot(nn));
+        across.push(Math.abs(radial.dot(lat)));
       }
-      return { c, n: nn, lat, ext, half };
+      const pct = (xs: number[], q: number, fb: number) => (xs.length ? xs.sort((a, b) => a - b)[Math.floor(q * (xs.length - 1))] : fb);
+      const mid = p0.clone().addScaledVector(axis, len / 2);
+      return { c: mid, n: nn, lat, ext: Math.max(0.004, pct(along, 0.9, 0.007)), half: Math.max(0.004, pct(across, 0.85, 0.007)) };
     };
 
     const sphere = new THREE.SphereGeometry(1, 12, 8);
@@ -199,7 +215,7 @@ export class Hand3D {
         const j = TAXEL_SEG[ch];
         const child = segs[j + 1] ?? TIP(k);
         const s = surface(segs[j], child, palmar(segs[j], child));
-        const r = Math.max(0.0028, s.ext * 0.3);
+        const r = Math.min(0.0045, Math.max(0.0028, s.ext * 0.3));
         const m = new THREE.Mesh(sphere, new THREE.MeshBasicMaterial({ color: 0x555a60 }));
         m.scale.setScalar(r);
         m.position.copy(s.c).addScaledVector(s.n, s.ext + r * 0.4).addScaledVector(s.lat, TAXEL_SIDE[ch] * s.half * 0.42);

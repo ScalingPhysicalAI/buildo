@@ -27,6 +27,10 @@ export const FILTERS = 8;
 export const K = 3; // conv kernel size
 export const EMBED_DIM = 8;
 export const TAU = 0.07; // InfoNCE temperature
+/** The similarity matrix is always MATRIX_SIZE x MATRIX_SIZE (that many synchronized windows). */
+export const MATRIX_SIZE = 256;
+/** A window always spans at least this many glove samples (they overlap on short recordings). */
+const MIN_SPAN = 16;
 const POOL_H = Math.floor(FINGERS.length / 2); // 2
 const POOL_W = Math.floor(FSR_CHANNELS / 2); // 3
 export const TACTILE_DIM = POOL_H * POOL_W * FILTERS; // 48
@@ -114,9 +118,12 @@ function quatToRotVec(q: [number, number, number, number]): [number, number, num
 export function makeWindows(track: GloveTrack, cal: Calibration, scale: FsrScale, n: number): Window[] {
   const out: Window[] = [];
   const per = track.count / n;
+  const span = Math.max(per, Math.min(MIN_SPAN, track.count));
   for (let w = 0; w < n; w++) {
-    const from = Math.floor(w * per);
-    const to = Math.max(from + 1, Math.floor((w + 1) * per));
+    // Evenly spaced centres; each window spans `span` samples around its centre.
+    const c = (w + 0.5) * per;
+    const from = Math.max(0, Math.min(track.count - Math.ceil(span), Math.floor(c - span / 2)));
+    const to = Math.min(track.count, Math.max(from + 1, Math.floor(from + span)));
     // Tactile: T_STEPS frames spread over the window.
     const input: number[][][] = [];
     let anyFsr = false;
@@ -253,15 +260,16 @@ function pca(Xc: Mat, k: number): Mat {
   return vectors.map((row) => row.slice(0, k));
 }
 
-export function contrastive(track: GloveTrack, cal: Calibration, scale: FsrScale, nWindows = Math.min(96, Math.floor(track.count / 12))): ContrastiveOutcome {
-  if (nWindows < 24) return { ok: false, reason: `Too short: ${track.count} glove samples (need ${24 * 12}+).` };
+export function contrastive(track: GloveTrack, cal: Calibration, scale: FsrScale, nWindows = MATRIX_SIZE): ContrastiveOutcome {
+  if (track.count < MIN_SPAN * 4) return { ok: false, reason: `Too short: ${track.count} glove samples (need ${MIN_SPAN * 4}+).` };
   const windows = makeWindows(track, cal, scale, nWindows);
-  const idx = windows.map((w, i) => (w.tactile && w.hasPose ? i : -1)).filter((i) => i >= 0);
   if (!windows.some((w) => w.tactile)) return { ok: false, reason: "No tactile (FSR) data in this glove's recording." };
   if (!windows.some((w) => w.hasPose)) return { ok: false, reason: "No hand-pose (IMU) data in this glove's recording." };
-  if (idx.length < 12) return { ok: false, reason: `Only ${idx.length} windows have both tactile and pose data (need 12+).` };
-
-  const X = idx.map((i) => windows[i].tactile!.features);
+  // Every window is a row/column, so the matrix is always nWindows x nWindows;
+  // a window missing one sensor contributes zeros for it.
+  const idx = windows.map((_, i) => i);
+  const zeros48 = new Array(TACTILE_DIM).fill(0);
+  const X = idx.map((i) => windows[i].tactile?.features ?? zeros48);
   const Y = idx.map((i) => windows[i].pose);
   const fit = idx.map((_, k) => k).filter((k) => k % 2 === 0);
   const test = idx.map((_, k) => k).filter((k) => k % 2 === 1);

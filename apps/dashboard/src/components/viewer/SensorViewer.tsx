@@ -122,7 +122,7 @@ export function DenseViewer({ p, v, gloves, header, barExtra }: { p: EpisodePlay
           {ready ? <ImuPanel n={3} clock={p.clock} gloves={gloves} className={clsx(cell, "lg:col-span-3")} /> : <GloveLoading id="imu" n={3} title="IMU" className={clsx(cell, "lg:col-span-3")} />}
           {p.manifest && <SensorTimelinePanel n={4} clock={p.clock} manifest={p.manifest} gloves={gloves} className={clsx(cell, "lg:col-span-3")} />}
           {ready ? <TactilePanel n={5} clock={p.clock} gloves={gloves} className={clsx(cell, "lg:col-span-3")} /> : <GloveLoading id="tactile" n={5} title="Tactile pressure" className={clsx(cell, "lg:col-span-3")} />}
-          {ready ? <ContrastivePanel n={6} clock={p.clock} gloves={gloves} className={clsx(cell, "lg:col-span-3")} /> : <GloveLoading id="contrastive" n={6} title="Tactile ↔ pose contrastive" className={clsx(cell, "lg:col-span-3")} />}
+          {ready ? <ContrastivePanel n={6} clock={p.clock} gloves={gloves} className={clsx(cell, "lg:col-span-3")} /> : <GloveLoading id="contrastive" n={6} title="Contrastive similarity matrix" className={clsx(cell, "lg:col-span-3")} />}
           <div className="flex min-h-0 flex-col gap-2 lg:col-span-3">
             {p.manifest && <AudioPanel n={7} clock={p.clock} manifest={p.manifest} className="min-h-[150px] shrink-0 lg:h-[36%] lg:min-h-0" />}
             {p.manifest && <FormatsPanel n={8} clock={p.clock} manifest={p.manifest} gloves={gloves} className="min-h-[260px] flex-1 lg:min-h-0" />}
@@ -162,9 +162,9 @@ export function SensorPanels({ p, gloves }: { p: EpisodePlayer; gloves: GloveSid
         <AudioPanel n={7} clock={p.clock} manifest={m} className="h-[260px] md:col-span-4" />
         <FormatsPanel n={8} clock={p.clock} manifest={m} gloves={gloves} className="h-[260px] md:col-span-8" />
         {ready || !anyGlove ? (
-          <ContrastivePanel n={6} clock={p.clock} gloves={gloves} className="h-[560px] md:col-span-12" />
+          <ContrastivePanel n={6} clock={p.clock} gloves={gloves} className="h-[600px] md:col-span-12" />
         ) : (
-          <GloveLoading id="contrastive" n={6} title="Tactile ↔ pose contrastive" className="h-[560px] md:col-span-12" />
+          <GloveLoading id="contrastive" n={6} title="Contrastive similarity matrix" className="h-[560px] md:col-span-12" />
         )}
       </div>
     </PanelGroup>
