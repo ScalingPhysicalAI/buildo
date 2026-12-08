@@ -38,7 +38,7 @@ Two roles. Super admins are never created from the UI (see Deploy, step 4).
 | Lands on | Overview (every team's backlog) | Review queue |
 | Add admins, build teams, ban / delete collectors | ✓ | — |
 | Remove a collector from their own team | ✓ | ✓ |
-| Skills, data pipeline, audit log | ✓ | — |
+| Skills, audit log | ✓ | — |
 
 A collector is on at most one team, and their admin sees everything they ever
 recorded. Moving a collector to another team moves their recordings with them.
@@ -71,7 +71,7 @@ one, it shows as "Preparing".
    (run with the production `DATABASE_URL`).
 5. Decrypt everything uploaded before today:
    `PIPELINE_SECRET=... pnpm --filter @buildo/portal backfill:episodes`.
-   It's safe to re-run. Progress and failures show on the **Data pipeline** page.
+   It's safe to re-run; it prints progress and failures. Each episode page shows its own status.
 
 ## Starforge Dashboard (second deployment, same app, same database)
 

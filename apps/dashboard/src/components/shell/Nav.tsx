@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { ClipboardCheck, Cpu, Film, LayoutDashboard, ListChecks, LogOut, ScrollText, Settings, Users, UserSquare2 } from "lucide-react";
+import { ClipboardCheck, Film, LayoutDashboard, ListChecks, LogOut, ScrollText, Settings, Users, UserSquare2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
@@ -17,7 +17,6 @@ const SUPER_ITEMS: Item[] = [
   { href: "/collectors", label: "Data collectors", icon: UserSquare2 },
   { href: "/team", label: "Admins & teams", icon: Users },
   { href: "/skills", label: "Skills", icon: ListChecks },
-  { href: "/pipeline", label: "Data pipeline", icon: Cpu },
   { href: "/audit", label: "Audit log", icon: ScrollText },
   { href: "/settings", label: "Settings", icon: Settings },
 ];

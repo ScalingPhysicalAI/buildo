@@ -42,7 +42,7 @@ export default async function OverviewPage() {
             </Alert>
           )}
           {o.failed > 0 && (
-            <Alert href="/pipeline" icon={AlertTriangle} action="Open pipeline" tone="bad">
+            <Alert href="/episodes" icon={AlertTriangle} action="Open episodes" tone="bad">
               {o.failed} recording{o.failed === 1 ? "" : "s"} couldn&apos;t be decrypted.
             </Alert>
           )}
