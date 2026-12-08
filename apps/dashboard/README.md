@@ -73,23 +73,40 @@ one, it shows as "Preparing".
    `PIPELINE_SECRET=... pnpm --filter @buildo/portal backfill:episodes`.
    It's safe to re-run. Progress and failures show on the **Data pipeline** page.
 
-## Starforge Dashboard (second deployment, same app)
+## Starforge Dashboard (second deployment, same app, same database)
 
 The Starforge Dashboard is this same app with `DASHBOARD_BRAND=starforge`:
 the developer portal's look (near-black + sand, Bebas / Barlow / Space Mono,
-the Starforge wordmark, dark only) and its own sign-in cookie. Every feature,
-access rule and audit entry is shared, so any update ships to both.
+the Starforge wordmark, dark only). It uses the **same database and Blob
+store** as Looni, and is separate where it matters:
+
+| | Looni Dashboard | Starforge Dashboard |
+|---|---|---|
+| Super admin, admins, teams | its own | its own (same email may exist in both) |
+| Reviews, audit log | its own | its own |
+| Recordings and collectors | sees all | sees all (same data) |
+| Ban / delete collectors, delete recordings, edit the app's skills | yes | no (managed from Looni) |
+| Re-record requests reach the collector's app | yes | no |
+
+How: `StaffUser`, `CollectorAssignment`, `EpisodeReview` and `StaffAuditLog`
+have a `dashboard` column (LOONI / STARFORGE); `src/server/db.ts` scopes every
+query on them to this deployment, and a session only works in its own
+dashboard. Shared-data actions check `BRAND.ownsCollectorApp`.
+
+Deploy:
 
 1. New Vercel project from the same repo, root directory `apps/dashboard`,
-   same Neon database and Blob store, same env vars as the Looni project,
-   except: `DASHBOARD_BRAND=starforge`,
-   `DASHBOARD_BASE_PATH=/starforge-dashboard`.
+   the same Neon database and Blob store, the same env vars as the Looni
+   project, except `DASHBOARD_BRAND=starforge` and
+   `DASHBOARD_BASE_PATH=/starforge-dashboard`. For its first super admin also
+   set `DASHBOARD_ADMIN_EMAIL` / `DASHBOARD_ADMIN_PASSWORD` (12+ characters).
 2. Set the portal's `STARFORGE_DASHBOARD_ORIGIN` to that project's URL and
-   redeploy the portal; it's then at
+   redeploy the portal: it's then at
    `portal.starforgerobotics.com/starforge-dashboard`.
-
-Staff accounts are shared (same database): a super admin or admin signs in to
-either dashboard with the same email and password.
+3. Sign in there with that email and password: it becomes the Starforge super
+   admin. Then remove the two `DASHBOARD_ADMIN_*` vars. (Or, instead of them:
+   `pnpm --filter @looni/dashboard staff:create-admin --dashboard starforge --email ...`
+   with the production `DATABASE_URL`.)
 
 ## Viewer
 
