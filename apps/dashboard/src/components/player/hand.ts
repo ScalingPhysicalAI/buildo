@@ -12,6 +12,7 @@
 // (yaw = 0): finger curl, grasp and pressure read correctly, absolute
 // headings are approximate.
 
+import { heatColor } from "./glove-data";
 import { GLOVE_STRIDE, type GloveTrack } from "./loader";
 
 type Vec3 = [number, number, number];
@@ -163,7 +164,7 @@ export function presentCounts(track: GloveTrack, i: number) {
   return { imu, fsr };
 }
 
-function rotations(track: GloveTrack, i: number, cal: Calibration): (Quat | null)[] {
+export function rotations(track: GloveTrack, i: number, cal: Calibration): (Quat | null)[] {
   // bone = A * (q * rest^-1) * A^-1, A = the sensor's heading about view-up:
   // the app's own formula (GloveHandView rotations()).
   return cal.rest.map((r, s) => {
@@ -198,9 +199,17 @@ const PALM: Vec3[] = [
 type Prim =
   | { kind: "cap"; a: Vec3; b: Vec3; r: number; tone: 0 | 1 }
   | { kind: "poly"; pts: Vec3[]; n: Vec3; t: number }
-  | { kind: "ball"; c: Vec3; r: number; finger: number };
+  | { kind: "ball"; c: Vec3; r: number; finger: number }
+  | { kind: "taxel"; c: Vec3; r: number; heat: number | null };
 
-function buildHand(R: (Quat | null)[], handedness: "left" | "right"): Prim[] {
+// Each finger's FSR board has 6 channels. They're drawn as taxels on the
+// palm side of the finger, two side by side per phalanx, channel 0-1 on the
+// proximal phalanx, 2-3 middle, 4-5 distal (fingertip). This placement is a
+// drawing convention: the glove firmware only says "6 channels per finger".
+const TAXEL_PHALANX = [0, 0, 1, 1, 2, 2];
+const TAXEL_SIDE = [-1, 1, -1, 1, -1, 1];
+
+function buildHand(R: (Quat | null)[], handedness: "left" | "right", taxels: (number[] | null)[] | null = null): Prim[] {
   const mx = handedness === "left" ? -1 : 1;
   const M = (p: Vec3): Vec3 => [p[0] * mx, p[1], p[2]];
   const at = (i: number) => R[i] ?? null;
@@ -217,7 +226,18 @@ function buildHand(R: (Quat | null)[], handedness: "left" | "right"): Prim[] {
     const dir = V.norm(M(f.dir));
     [Q.slerp(palm, mid, 0.5), mid, tip].forEach((q, j) => {
       const e = V.add(p, V.mul(Q.rot(q, dir), f.len[j]));
-      prims.push({ kind: "cap", a: p, b: e, r: f.r * (1 - 0.1 * j), tone: j ? 0 : 1 });
+      const r = f.r * (1 - 0.1 * j);
+      prims.push({ kind: "cap", a: p, b: e, r, tone: j ? 0 : 1 });
+      if (taxels) {
+        const m = V.mul(V.add(p, e), 0.5);
+        const palmar = Q.rot(q, [0, -1, 0]);
+        const lateral = Q.rot(q, M([1, 0, 0]));
+        TAXEL_PHALANX.forEach((ph, c) => {
+          if (ph !== j) return;
+          const heat = taxels[k] ? taxels[k]![c] : null;
+          prims.push({ kind: "taxel", c: V.add(V.add(m, V.mul(palmar, r * 0.92)), V.mul(lateral, TAXEL_SIDE[c] * r * 0.42)), r: r * 0.36, heat });
+        });
+      }
       p = e;
     });
     prims.push({ kind: "ball", c: p, r: f.r * 0.86, finger: k });
@@ -231,6 +251,8 @@ export interface View {
   dist: number;
 }
 export const VIEW0: View = { yaw: 1.95, pitch: 0.5, dist: 46 };
+/** Looking up at the palm (where the pressure taxels are). */
+export const VIEW_PALM: View = { yaw: 2.6, pitch: -1.2, dist: 44 };
 const TARGET: Vec3 = [0, 1.5, -8];
 const LIGHT = V.norm([0.35, 0.85, -0.4]);
 
@@ -264,7 +286,17 @@ export function drawHand(
   ctx: CanvasRenderingContext2D,
   w: number,
   h: number,
-  opts: { track: GloveTrack | null; index: number; cal: Calibration | null; handedness: "left" | "right"; view: View; stage: string; grid: string }
+  opts: {
+    track: GloveTrack | null;
+    index: number;
+    cal: Calibration | null;
+    handedness: "left" | "right";
+    view: View;
+    stage: string;
+    grid: string;
+    /** 0..1 per finger x channel: draws the 30 FSR taxels (null = finger absent). */
+    taxels?: (number[] | null)[] | null;
+  }
 ) {
   ctx.clearRect(0, 0, w, h);
   ctx.fillStyle = opts.stage;
@@ -289,7 +321,7 @@ export function drawHand(
   const { track, index, cal } = opts;
   const R = track && cal && index >= 0 ? rotations(track, index, cal) : new Array(12).fill(null);
   const press = track && cal && index >= 0 ? pressures(track, index, cal) : [null, null, null, null, null];
-  const prims = buildHand(R, opts.handedness);
+  const prims = buildHand(R, opts.handedness, opts.taxels ?? null);
 
   const projected = prims.map((p) => {
     if (p.kind === "cap") {
@@ -305,7 +337,8 @@ export function drawHand(
       return { p, depth: sp.reduce((s, q) => s + q[2], 0) / sp.length + 0.5, front: sp[0][2], draw: () => drawPoly(ctx, sp, p.t, k) };
     }
     const sc = P(p.c);
-    return { p, depth: sc[2] - 0.6, front: sc[2], draw: () => drawBall(ctx, sc, p.r, press[p.finger] ?? 0) };
+    if (p.kind === "taxel") return { p, depth: sc[2] - 0.15, front: sc[2], draw: () => drawTaxel(ctx, sc, p.r, p.heat) };
+    return { p, depth: sc[2] - 0.6, front: sc[2], draw: () => drawBall(ctx, sc, p.r, opts.taxels ? 0 : (press[p.finger] ?? 0)) };
   });
   if (projected.some((x) => x.front < 1)) return; // camera inside the hand
   projected.sort((a, b) => b.depth - a.depth).forEach((x) => x.draw());
@@ -363,6 +396,28 @@ function drawBall(ctx: CanvasRenderingContext2D, sc: Screen, r0: number, pressur
   ctx.beginPath();
   ctx.arc(sc[0], sc[1], r, 0, Math.PI * 2);
   ctx.fill();
+}
+
+function drawTaxel(ctx: CanvasRenderingContext2D, sc: Screen, r0: number, heat: number | null) {
+  const r = Math.max(1.5, r0 * sc[3]);
+  ctx.beginPath();
+  ctx.arc(sc[0], sc[1], r, 0, Math.PI * 2);
+  if (heat === null) {
+    ctx.fillStyle = "rgba(120,120,120,.35)";
+    ctx.fill();
+    return;
+  }
+  ctx.fillStyle = heatColor(0.08 + 0.92 * heat);
+  ctx.fill();
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = "rgba(0,0,0,.45)";
+  ctx.stroke();
+  if (heat > 0.25) {
+    ctx.beginPath();
+    ctx.arc(sc[0], sc[1], r * (1.4 + heat), 0, Math.PI * 2);
+    ctx.fillStyle = heatColor(heat, 0.18 * heat);
+    ctx.fill();
+  }
 }
 
 export const PRESSURE_COLOR = paint(PRESSURE);

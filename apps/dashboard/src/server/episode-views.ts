@@ -25,6 +25,8 @@ export type EpisodeManifest = Omit<ArtifactManifest, "video" | "gloves"> & {
       video?: { startMs: number; endMs: number } | null;
     }
   >;
+  /** The glasses' microphone per side, when the recording has one. */
+  audio?: Partial<Record<Side, { rate: number; startMs: number; durationMs: number }>>;
 };
 
 interface Base {
@@ -53,5 +55,8 @@ export function toEpisodeManifest(base: Base, m: ArtifactManifest): EpisodeManif
     sizeBytes: base.sizeBytes,
     video: { left: strip(m.video.left), right: strip(m.video.right) },
     gloves: { left: gloves(m.gloves.left), right: gloves(m.gloves.right) },
+    audio: m.audio
+      ? Object.fromEntries(Object.entries(m.audio).map(([side, a]) => [side, { rate: a.rate, startMs: a.startMs, durationMs: a.durationMs }]))
+      : undefined,
   } as EpisodeManifest;
 }

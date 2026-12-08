@@ -76,6 +76,13 @@ export interface ArtifactManifest {
   >;
   /** Episode events on the video timeline (start/stop/slave_lost/...). */
   events: { tMs: number; event: string; detail?: string }[];
+  /**
+   * The glasses' microphone, when a recording has one: `file` is a 16-bit
+   * mono PCM WAV ("audio-<side>.wav"), `startMs` its first sample on the
+   * video timeline. Optional and not written by the pipeline yet (the app
+   * doesn't record an audio track); players show "no microphone" without it.
+   */
+  audio?: Partial<Record<Side, { file: string; rate: number; startMs: number; durationMs: number }>>;
   boardSummary: unknown;
 }
 

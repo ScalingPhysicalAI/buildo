@@ -18,17 +18,19 @@ interface Props {
   watermark: string;
   /** Focus (full-screen) view: shorter, so the glove view fits underneath. */
   compact?: boolean;
+  /** Fill the parent's height (viewer grid panels); frames are letterboxed. */
+  fill?: boolean;
 }
 
 // Draws the current frame of each visible camera on a canvas, every clock
 // tick. Frames decode lazily (see FrameStore); upcoming frames are
 // prefetched in proportion to the playback rate so 5x stays smooth.
-export function VideoStage({ clock, stores, layout, overlay, detections, watermark, compact = false }: Props) {
+export function VideoStage({ clock, stores, layout, overlay, detections, watermark, compact = false, fill = false }: Props) {
   const sides: Side[] = layout === "both" ? ["left", "right"] : [layout];
   return (
-    <div className={`grid gap-1 bg-black ${sides.length === 2 ? "grid-cols-2" : "grid-cols-1"}`}>
+    <div className={`grid gap-1 bg-black ${sides.length === 2 ? "grid-cols-2" : "grid-cols-1"} ${fill ? "h-full" : ""}`}>
       {sides.map((side) => (
-        <SideCanvas key={side} side={side} clock={clock} store={stores[side]} overlay={overlay} detections={detections[side]} watermark={watermark} compact={compact} />
+        <SideCanvas key={side} side={side} clock={clock} store={stores[side]} overlay={overlay} detections={detections[side]} watermark={watermark} compact={compact} fill={fill} />
       ))}
     </div>
   );
@@ -42,6 +44,7 @@ function SideCanvas({
   detections,
   watermark,
   compact,
+  fill,
 }: {
   side: Side;
   clock: PlayerClock;
@@ -50,6 +53,7 @@ function SideCanvas({
   detections: Map<number, [number, number, number]>;
   watermark: string;
   compact: boolean;
+  fill: boolean;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const aspect = store && store.width && store.height ? store.width / store.height : 4 / 3;
@@ -183,8 +187,8 @@ function SideCanvas({
   return (
     <canvas
       ref={ref}
-      className={`block w-full select-none ${compact ? "max-h-[50vh]" : "max-h-[62vh]"}`}
-      style={{ aspectRatio: aspect }}
+      className={`block w-full select-none ${fill ? "h-full min-h-0" : compact ? "max-h-[50vh]" : "max-h-[62vh]"}`}
+      style={fill ? undefined : { aspectRatio: aspect }}
       onContextMenu={(e) => e.preventDefault()}
       aria-label={`${side} camera`}
     />

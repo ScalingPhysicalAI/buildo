@@ -2,20 +2,17 @@
 
 import clsx from "clsx";
 import { ClipboardCheck, Info, Keyboard, Loader2, Lock, RefreshCw, ShieldAlert } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { api } from "@/lib/api";
-import { withBase } from "@/lib/base-path";
-import type { EpisodeManifest, Side } from "@/server/episode-views";
 
-import { PlayerClock } from "../player/clock";
-import { Controls } from "../player/Controls";
-import { FrameStore } from "../player/frames";
-import { HandsPanel } from "../player/HandsPanel";
-import { type GloveTrack, loadGloves, loadVideo } from "../player/loader";
-import { Timeline } from "../player/Timeline";
+import { SHORTCUTS, usePlayerKeys } from "../player/keys";
+import { type EpisodePlayer, useEpisodePlayer } from "../player/useEpisodePlayer";
 import { type Layout, VideoStage } from "../player/VideoStage";
 import { Button } from "../ui/Button";
+import { useGloveSides } from "../viewer/gloves";
+import { DenseViewer, PlayerBar, SensorPanels, type ViewState } from "../viewer/SensorViewer";
+import { ShareButton } from "../viewer/ShareButton";
 import { DetailsPanel } from "./DetailsPanel";
 import { ReviewPanel, type ReviewState } from "./ReviewPanel";
 
@@ -30,115 +27,26 @@ interface Props {
 
 type Tab = "review" | "details";
 
-const SHORTCUTS: [string, string][] = [
-  ["Space / K", "Play · pause"],
-  ["J / L", "Slower · faster"],
-  ["← / →", "−5 s · +5 s (Shift: 1 s)"],
-  [", / .", "Previous · next frame"],
-  ["0–9", "Jump to 0–90 %"],
-  ["O", "Hand-tracker overlay"],
-  ["F", "Fullscreen"],
-];
 
 export function EpisodeWorkspace(p: Props) {
-  const clock = useMemo(() => new PlayerClock(), []);
-  const [manifest, setManifest] = useState<EpisodeManifest | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [preparing, setPreparing] = useState<{ status: string; error: string | null; progress?: number | null } | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
-  const [stores, setStores] = useState<Partial<Record<Side, FrameStore>>>({});
-  const [gloves, setGloves] = useState<Partial<Record<Side, GloveTrack | null>>>({});
-  const [buffered, setBuffered] = useState(0);
+  const player = useEpisodePlayer(p.episodeId);
+  const { clock, manifest, stores, error, preparing } = player;
+  const gloves = useGloveSides(player);
   const [layout, setLayout] = useState<Layout>("left");
   const [overlay, setOverlay] = useState(true);
-  const [offsetMs, setOffsetMs] = useState(0);
   const [tab, setTab] = useState<Tab>("review");
   const [showKeys, setShowKeys] = useState(false);
-  const stageRef = useRef<HTMLDivElement>(null);
-  // Full screen = a focus view of everything recorded: both cameras on top,
-  // controls, then every glove that has data underneath.
+  // Full screen = the dense viewer: every stream of the episode on one screen.
   const focusRef = useRef<HTMLDivElement>(null);
   const [isFull, setIsFull] = useState(false);
-  const layoutBeforeFull = useRef<Layout | null>(null);
 
-  // Persist the glove offset per episode in this browser.
+  // Start on whichever camera has video (both, once in full screen).
+  const hasLeft = !!stores.left;
+  const hasRight = !!stores.right;
   useEffect(() => {
-    const v = Number(localStorage.getItem(`looni-offset-${p.episodeId}`));
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- restore a saved preference once
-    if (Number.isFinite(v) && v) setOffsetMs(v);
-  }, [p.episodeId]);
-  useEffect(() => {
-    localStorage.setItem(`looni-offset-${p.episodeId}`, String(offsetMs));
-  }, [offsetMs, p.episodeId]);
-
-  // 1) decrypt + manifest, 2) stream frames for both cameras, 3) glove tracks.
-  useEffect(() => {
-    const ac = new AbortController();
-    let made: FrameStore[] = [];
-    (async () => {
-      try {
-        const res = await fetch(withBase(`/api/episodes/${p.episodeId}/manifest`), { cache: "no-store", signal: ac.signal });
-        if (res.status === 409) {
-          // The backend pipeline hasn't finished decrypting this one yet.
-          const info = (await res.json()) as { status: string; error: string | null; progress?: number | null };
-          setPreparing(info);
-          if (info.status === "PENDING" || info.status === "PROCESSING") setTimeout(() => !ac.signal.aborted && setReloadKey((k) => k + 1), 5000);
-          return;
-        }
-        if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `Couldn't load (${res.status})`);
-        const m = (await res.json()) as EpisodeManifest;
-        if (ac.signal.aborted) return;
-        setPreparing(null);
-        setManifest(m);
-        const s: Partial<Record<Side, FrameStore>> = {};
-        for (const side of ["left", "right"] as Side[]) {
-          const v = m.video[side];
-          if (v.count) s[side] = new FrameStore(v.timesMs, v.width, v.height);
-        }
-        made = Object.values(s);
-        setStores(s);
-        setLayout(s.left ? "left" : s.right ? "right" : "left");
-        const end = (side: Side) => {
-          const t = m.video[side].timesMs;
-          return t.length ? t[t.length - 1] + (t.length > 1 ? (t[t.length - 1] - t[0]) / (t.length - 1) : 0) : 0;
-        };
-        // A glove with a place on the video timeline ends at its endMs; otherwise its own length.
-        const gloveEnd = Math.max(...(["left", "right"] as Side[]).map((g) => m.gloves[g].video?.endMs ?? m.gloves[g].durationMs));
-        clock.setDuration(Math.max(end("left"), end("right"), gloveEnd, 1000));
-        // Playback waits for the slowest visible camera.
-        clock.setBufferSource(() => Math.min(...Object.values(s).map((st) => st.bufferedUntilMs()), Infinity));
-        const progress = () => {
-          setBuffered(Math.min(...Object.values(s).map((st) => st.bufferedUntilMs()), clock.state.durationMs));
-          clock.poke();
-        };
-        const prio = (st: FrameStore) => () => st.indexAt(clock.state.timeMs);
-        await Promise.all([
-          ...Object.entries(s).map(([side, st]) => loadVideo(p.episodeId, side as Side, st, prio(st), progress, ac.signal)),
-          (async () => {
-            const [l, r] = await Promise.all([
-              m.gloves.left.count ? loadGloves(p.episodeId, "left", ac.signal, m.gloves.left.parts) : null,
-              m.gloves.right.count ? loadGloves(p.episodeId, "right", ac.signal, m.gloves.right.parts) : null,
-            ]);
-            if (!ac.signal.aborted) setGloves({ left: l, right: r });
-          })(),
-        ]);
-        if (!Object.keys(s).length) setBuffered(clock.state.durationMs);
-      } catch (e) {
-        if (!ac.signal.aborted) setError((e as Error).message);
-      }
-    })();
-    return () => {
-      ac.abort();
-      clock.destroy();
-      made.forEach((st) => st.destroy());
-    };
-  }, [p.episodeId, clock, reloadKey]);
-
-  const detections = useMemo(() => {
-    const out = { left: new Map<number, [number, number, number]>(), right: new Map<number, [number, number, number]>() };
-    if (manifest) for (const side of ["left", "right"] as Side[]) for (const [i, x, y, s] of manifest.detections[side]) out[side].set(i, [x, y, s]);
-    return out;
-  }, [manifest]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- pick a layout once the cameras are known
+    setLayout(hasLeft ? "left" : hasRight ? "right" : "left");
+  }, [hasLeft, hasRight]);
 
   const stepFrame = (dir: 1 | -1) => {
     clock.pause();
@@ -154,14 +62,15 @@ export function EpisodeWorkspace(p: Props) {
     if (document.fullscreenElement) void document.exitFullscreen();
     else void el.requestFullscreen();
   };
+  // Show both cameras while in full screen; put the old layout back after.
+  const layoutBeforeFull = useRef<Layout | null>(null);
   useEffect(() => {
     const onChange = () => {
       const full = document.fullscreenElement === focusRef.current && !!focusRef.current;
       setIsFull(full);
       if (full) {
-        // Show every camera that has video while focused; put the old layout back after.
         layoutBeforeFull.current = layout;
-        if (stores.left && stores.right) setLayout("both");
+        if (hasLeft && hasRight) setLayout("both");
       } else if (layoutBeforeFull.current) {
         setLayout(layoutBeforeFull.current);
         layoutBeforeFull.current = null;
@@ -169,66 +78,9 @@ export function EpisodeWorkspace(p: Props) {
     };
     document.addEventListener("fullscreenchange", onChange);
     return () => document.removeEventListener("fullscreenchange", onChange);
-  }, [layout, stores.left, stores.right]);
+  }, [layout, hasLeft, hasRight]);
 
-  // Keyboard shortcuts (ignored while typing).
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement;
-      if (el.closest("input, textarea, select, [contenteditable]") || e.metaKey || e.ctrlKey || e.altKey) return;
-      // Space always drives the player, never "clicks" a focused button or scrolls.
-      if (e.key === " " && el.closest("button")) (el.closest("button") as HTMLButtonElement).blur();
-      const r = clock.state.rate;
-      const steps = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4, 5];
-      switch (e.key) {
-        case " ":
-        case "k":
-          e.preventDefault();
-          clock.toggle();
-          break;
-        case "j":
-          clock.setRate([...steps].reverse().find((s) => s < r) ?? 0.25);
-          break;
-        case "l":
-          clock.setRate(steps.find((s) => s > r) ?? 5);
-          break;
-        case "ArrowLeft":
-          e.preventDefault();
-          clock.seek(clock.state.timeMs - (e.shiftKey ? 1000 : 5000));
-          break;
-        case "ArrowRight":
-          e.preventDefault();
-          clock.seek(clock.state.timeMs + (e.shiftKey ? 1000 : 5000));
-          break;
-        case ",":
-          stepFrame(-1);
-          break;
-        case ".":
-          stepFrame(1);
-          break;
-        case "o":
-          setOverlay((v) => !v);
-          break;
-        case "f":
-          fullscreen();
-          break;
-        case "?":
-          setShowKeys((v) => !v);
-          break;
-        default:
-          if (/^[0-9]$/.test(e.key)) clock.seek((Number(e.key) / 10) * clock.state.durationMs);
-      }
-    };
-    const onKeyUp = (e: KeyboardEvent) => {
-      if (e.key === " " && !(e.target as HTMLElement).closest("input, textarea, select, [contenteditable]")) e.preventDefault();
-    };
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("keyup", onKeyUp);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("keyup", onKeyUp);
-    };
-  });
+  usePlayerKeys(clock, { stepFrame, toggleOverlay: () => setOverlay((v) => !v), fullscreen, toggleHelp: () => setShowKeys((v) => !v) });
 
   if (error) {
     return (
@@ -241,65 +93,49 @@ export function EpisodeWorkspace(p: Props) {
   }
 
   if (preparing) {
-    return <PreparingState episodeId={p.episodeId} superAdmin={p.superAdmin} status={preparing.status} error={preparing.error} progress={preparing.progress ?? null} onRetry={() => setReloadKey((k) => k + 1)} />;
+    return <PreparingState episodeId={p.episodeId} superAdmin={p.superAdmin} status={preparing.status} error={preparing.error} progress={preparing.progress ?? null} onRetry={player.reload} />;
   }
 
-  const hasVideo = !!(stores.left || stores.right);
-  const controls = manifest ? (
-    <div className="space-y-2 border-t border-white/5 px-3 pt-2 pb-3">
-        <Timeline clock={clock} bufferedMs={buffered} events={manifest.events} />
-        <Controls
-          clock={clock}
-          layout={layout}
-          setLayout={setLayout}
-          hasLeft={!!stores.left}
-          hasRight={!!stores.right}
-          overlay={overlay}
-          setOverlay={setOverlay}
-          stepFrame={stepFrame}
-          onFullscreen={fullscreen}
-        />
-      </div>
-  ) : null;
-  const hands = manifest ? (
-    gloves.left !== undefined || gloves.right !== undefined || (!manifest.gloves.left.count && !manifest.gloves.right.count) ? (
-      <HandsPanel clock={clock} tracks={gloves} offsetMs={offsetMs} setOffsetMs={setOffsetMs} saved={manifest?.gloves} focus={isFull} />
-    ) : (
-      <div className="flex items-center gap-2 text-sm text-muted">
-        <Loader2 className="size-4 animate-spin" /> Loading glove data…
-      </div>
-    )
-  ) : null;
+  const hasVideo = hasLeft || hasRight;
   const watermark = `${p.viewer.email} · ${new Date().toISOString().slice(0, 16).replace("T", " ")}`;
+  const view: ViewState = { layout, setLayout, overlay, setOverlay, stepFrame, onFullscreen: fullscreen, watermark };
+  const share = <ShareButton episodeId={p.episodeId} clock={clock} dark />;
 
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
       <div className="min-w-0 space-y-4">
-        <div ref={focusRef} className={isFull ? "flex h-screen flex-col gap-3 overflow-y-auto bg-bg p-3" : ""}>
-        <div ref={stageRef} className="overflow-hidden rounded-2xl bg-[#0d0c0a] shadow-card">
-          {!manifest ? (
-            <div className="flex aspect-[4/3] max-h-[62vh] w-full flex-col items-center justify-center gap-3 text-white/70">
-              <Loader2 className="size-7 animate-spin text-accent" />
-              <div className="text-sm">Loading decrypted recording…</div>
-              <div className="flex items-center gap-1.5 text-xs text-white/40">
-                <Lock className="size-3" /> decrypted by the backend pipeline · no keys in this app
-              </div>
-            </div>
-          ) : hasVideo ? (
-            <VideoStage clock={clock} stores={stores} layout={layout} overlay={overlay} detections={detections} watermark={watermark} compact={isFull} />
+        {/* Full screen: the dense viewer. Otherwise the player, then every sensor panel below it. */}
+        <div ref={focusRef} className={isFull ? "h-screen" : ""}>
+          {isFull ? (
+            <DenseViewer p={player} v={view} gloves={gloves} barExtra={share} />
           ) : (
-            <div className="flex aspect-[16/6] items-center justify-center text-sm text-white/60">This episode has no camera video. Glove data is below.</div>
+            <div className="overflow-hidden rounded-2xl bg-[#0d0c0a] shadow-card">
+              {!manifest ? (
+                <div className="flex aspect-[4/3] max-h-[62vh] w-full flex-col items-center justify-center gap-3 text-white/70">
+                  <Loader2 className="size-7 animate-spin text-accent" />
+                  <div className="text-sm">Loading decrypted recording…</div>
+                  <div className="flex items-center gap-1.5 text-xs text-white/40">
+                    <Lock className="size-3" /> decrypted by the backend pipeline · no keys in this app
+                  </div>
+                </div>
+              ) : hasVideo ? (
+                <VideoStage clock={clock} stores={stores} layout={layout} overlay={overlay} detections={player.detections} watermark={watermark} />
+              ) : (
+                <div className="flex aspect-[16/6] items-center justify-center text-sm text-white/60">This episode has no camera video. Glove data is below.</div>
+              )}
+              {manifest && (
+                <div className="border-t border-white/5">
+                  <PlayerBar p={player} v={view} extra={share} />
+                </div>
+              )}
+            </div>
           )}
-          {manifest && !isFull && controls}
-        </div>
-          {/* Focus view: cameras on top, gloves below; the controls stay at the very bottom (keyboard works too). */}
-          {isFull && hands}
-          {isFull && manifest && <div className="mt-auto overflow-hidden rounded-2xl bg-[#0d0c0a]">{controls}</div>}
         </div>
 
-        <div className="flex items-center justify-between">
-          <h2 className="font-semibold">Hand gestures</h2>
-          <button className="inline-flex items-center gap-1 text-xs text-muted hover:text-ink" onClick={() => setShowKeys((v) => !v)}>
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="font-semibold">Sensor data</h2>
+          {manifest && <GloveSync player={player} />}
+          <button className="ml-auto inline-flex items-center gap-1 text-xs text-muted hover:text-ink" onClick={() => setShowKeys((v) => !v)}>
             <Keyboard className="size-3.5" /> Shortcuts
           </button>
         </div>
@@ -312,7 +148,7 @@ export function EpisodeWorkspace(p: Props) {
             ))}
           </div>
         )}
-        {!isFull && hands}
+        {manifest && !isFull && <SensorPanels p={player} gloves={gloves} />}
       </div>
 
       <aside className="card flex max-h-[calc(100dvh-7rem)] min-h-[520px] flex-col overflow-hidden xl:sticky xl:top-6">
@@ -345,6 +181,34 @@ export function EpisodeWorkspace(p: Props) {
             ))}
         </div>
       </aside>
+    </div>
+  );
+}
+
+/**
+ * Glove ↔ video alignment. Recordings with clock checks line up on their own
+ * (the slider only fine-tunes); older ones are lined up by hand here.
+ */
+function GloveSync({ player }: { player: EpisodePlayer }) {
+  const m = player.manifest!;
+  const sides = (["left", "right"] as const).filter((s) => m.gloves[s].count);
+  if (!sides.length) return null;
+  const auto = sides.every((s) => !!m.gloves[s].video);
+  const { offsetMs, setOffsetMs } = player;
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-xs text-muted" title={auto ? "Synced to the video automatically (clock check at start and end)." : "No clock check in this recording: line the gloves up by hand."}>
+      <span className="font-semibold tracking-wider uppercase">{auto ? "Glove fine-tune" : "Glove sync offset"}</span>
+      <input type="range" className="scrub w-40" min={-5000} max={5000} step={20} value={offsetMs} onChange={(e) => setOffsetMs(Number(e.target.value))} />
+      <span className="w-14 font-mono">
+        {offsetMs > 0 ? "+" : ""}
+        {offsetMs} ms
+      </span>
+      {offsetMs !== 0 && (
+        <button className="text-accent hover:underline" onClick={() => setOffsetMs(0)}>
+          reset
+        </button>
+      )}
+      <span className="hidden lg:inline">{auto ? "· auto-synced" : "· line up by hand"}</span>
     </div>
   );
 }
