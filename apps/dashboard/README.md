@@ -73,6 +73,39 @@ one, it shows as "Preparing".
    `PIPELINE_SECRET=... pnpm --filter @buildo/portal backfill:episodes`.
    It's safe to re-run. Progress and failures show on the **Data pipeline** page.
 
+## Starforge Dashboard (second deployment, same app)
+
+The Starforge Dashboard is this same app with `DASHBOARD_BRAND=starforge`:
+the developer portal's look (near-black + sand, Bebas / Barlow / Space Mono,
+the Starforge wordmark, dark only) and its own sign-in cookie. Every feature,
+access rule and audit entry is shared, so any update ships to both.
+
+1. New Vercel project from the same repo, root directory `apps/dashboard`,
+   same Neon database and Blob store, same env vars as the Looni project,
+   except: `DASHBOARD_BRAND=starforge`,
+   `DASHBOARD_BASE_PATH=/starforge-dashboard`.
+2. Set the portal's `STARFORGE_DASHBOARD_ORIGIN` to that project's URL and
+   redeploy the portal; it's then at
+   `portal.starforgerobotics.com/starforge-dashboard`.
+
+Staff accounts are shared (same database): a super admin or admin signs in to
+either dashboard with the same email and password.
+
+## Viewer
+
+Each episode page shows the player plus every sensor panel underneath; **F**
+(or the full-screen button) turns it into one dense screen. **Share** copies a
+link to `/view/<id>?t=<seconds>`, the full-screen viewer at that moment. The
+link only opens for signed-in staff who already have access to the episode
+(others get sign-in, then the link, or a 404), and every open is audited.
+
+Panels: stereo cameras (tracker overlay), 3D hand pose with the 30 FSR taxels
+per hand, IMU table (12 quaternions per glove, or Euler angles), tactile
+matrix (5 fingers x 6 channels, raw ADC) with a heat strip over the whole
+recording, a synchronized timeline of every stream, the glasses' microphone
+(when a recording has an `audio` entry in its manifest; the pipeline doesn't
+produce one yet) and the data formats, with the live glove sample as JSON.
+
 ## Local development
 
 Run the portal with `LOCAL_EPISODES_DIR`, `LOCAL_ARTIFACT_DIR`,
