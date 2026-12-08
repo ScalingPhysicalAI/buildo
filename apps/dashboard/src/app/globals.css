@@ -79,6 +79,12 @@
   --stage: #0a0805;
   --stage-grid: #1c160e;
   --chart-bar: #b89c72;
+  /* Status tints in the sand family: the default dark ones read as muddy grey-brown here. */
+  --warn: #e9a45b;
+  --warn-soft: rgba(233, 164, 91, 0.1);
+  --ok-soft: rgba(61, 220, 115, 0.1);
+  --bad-soft: rgba(242, 96, 91, 0.1);
+  --info-soft: rgba(122, 162, 255, 0.1);
   --shadow: 0 0 0 1px rgba(184, 156, 114, 0.06), 0 12px 40px -16px rgba(0, 0, 0, 0.9);
   color-scheme: dark;
 }

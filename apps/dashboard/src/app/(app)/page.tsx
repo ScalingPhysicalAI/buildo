@@ -24,7 +24,7 @@ export default async function OverviewPage() {
 
   return (
     <>
-      <PageHeader title="Overview" subtitle="Collection and review across every team." />
+      <PageHeader title="Overview" />
 
       {(o.unassignedCollectors > 0 || o.failed > 0 || o.teams.length === 0) && (
         <div className="mb-4 space-y-2">
@@ -35,8 +35,10 @@ export default async function OverviewPage() {
           )}
           {o.unassignedCollectors > 0 && (
             <Alert href="/collectors?view=unassigned" icon={Users} action="Assign them">
-              {o.unassignedCollectors} collector{o.unassignedCollectors === 1 ? " isn't" : "s aren't"} on any team
-              {o.unassignedBacklog.count > 0 && <> · {o.unassignedBacklog.count} of their recordings have no reviewer</>}.
+              {o.unassignedCollectors === 1 ? "1 collector hasn't" : `${o.unassignedCollectors} collectors haven't`} been assigned to a team yet
+              {o.unassignedBacklog.count > 0
+                ? `, so ${o.unassignedBacklog.count === 1 ? "1 recording is" : `${o.unassignedBacklog.count} recordings are`} waiting for a reviewer.`
+                : "."}
             </Alert>
           )}
           {o.failed > 0 && (
@@ -98,8 +100,8 @@ export default async function OverviewPage() {
               </tr>
             ))}
             {o.unassignedBacklog.count > 0 && (
-              <tr className="bg-warn-soft/40">
-                <td className="py-3 pl-5 font-medium text-warn">No team</td>
+              <tr className="shadow-[inset_3px_0_0_var(--warn)]">
+                <td className="py-3 pl-5 font-semibold text-warn">No team</td>
                 <td className="py-3">
                   <Link className="hover:text-accent" href="/collectors?view=unassigned">
                     {o.unassignedCollectors}
