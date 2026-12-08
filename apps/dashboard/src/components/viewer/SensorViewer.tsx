@@ -13,7 +13,6 @@ import { glovesReady } from "../player/useEpisodePlayer";
 import { type Layout, VideoStage } from "../player/VideoStage";
 import { AudioPanel } from "./AudioPanel";
 import { ContrastivePanel } from "./ContrastivePanel";
-import { FormatsPanel } from "./FormatsPanel";
 import { type GloveSides } from "./gloves";
 import { HandTrackingPanel } from "./HandTrackingPanel";
 import { ImuPanel } from "./ImuPanel";
@@ -123,10 +122,7 @@ export function DenseViewer({ p, v, gloves, header, barExtra }: { p: EpisodePlay
           {p.manifest && <SensorTimelinePanel n={4} clock={p.clock} manifest={p.manifest} gloves={gloves} className={clsx(cell, "lg:col-span-3")} />}
           {ready ? <TactilePanel n={5} clock={p.clock} gloves={gloves} className={clsx(cell, "lg:col-span-3")} /> : <GloveLoading id="tactile" n={5} title="Tactile pressure" className={clsx(cell, "lg:col-span-3")} />}
           {ready ? <ContrastivePanel n={6} clock={p.clock} gloves={gloves} className={clsx(cell, "lg:col-span-3")} /> : <GloveLoading id="contrastive" n={6} title="Contrastive similarity matrix" className={clsx(cell, "lg:col-span-3")} />}
-          <div className="flex min-h-0 flex-col gap-2 lg:col-span-3">
-            {p.manifest && <AudioPanel n={7} clock={p.clock} manifest={p.manifest} className="min-h-[150px] shrink-0 lg:h-[36%] lg:min-h-0" />}
-            {p.manifest && <FormatsPanel n={8} clock={p.clock} manifest={p.manifest} gloves={gloves} className="min-h-[260px] flex-1 lg:min-h-0" />}
-          </div>
+          {p.manifest && <AudioPanel n={7} clock={p.clock} manifest={p.manifest} className={clsx(cell, "lg:col-span-3")} />}
         </div>
         <div className="shrink-0 border-t border-line bg-[#0d0c0a]">
           <PlayerBar p={p} v={v} extra={barExtra} />
@@ -159,8 +155,7 @@ export function SensorPanels({ p, gloves }: { p: EpisodePlayer; gloves: GloveSid
           </>
         )}
         <SensorTimelinePanel n={4} clock={p.clock} manifest={m} gloves={gloves} className="h-[360px] md:col-span-6" />
-        <AudioPanel n={7} clock={p.clock} manifest={m} className="h-[260px] md:col-span-4" />
-        <FormatsPanel n={8} clock={p.clock} manifest={m} gloves={gloves} className="h-[260px] md:col-span-8" />
+        <AudioPanel n={7} clock={p.clock} manifest={m} className="h-[420px] md:col-span-12" />
         {ready || !anyGlove ? (
           <ContrastivePanel n={6} clock={p.clock} gloves={gloves} className="h-[600px] md:col-span-12" />
         ) : (
