@@ -1,15 +1,22 @@
 "use client";
 
-// WebGL hand for recorded glove data: a rigged, skinned hand mesh (the
-// MIT-licensed WebXR "generic hand", public/models/hands) drawn as a grey
-// surface with its wireframe on top, posed by the glove's 12 IMUs, with the
-// 30 FSR taxels on the palm side of the fingers (coloured by pressure) and a
-// marker on every IMU (cyan = sending, grey = absent).
+// WebGL glove for recorded glove data: our own glove's 3D design
+// (public/models/glove.bin, built from the CAD model) posed by its 12 IMUs.
+// The glove shell is skinned to a hand skeleton derived from the design
+// itself; its IMU housings, IMU chips and FSR pads are rigid parts riding on
+// the finger segment they sit on. FSR pads are coloured by pressure, IMU
+// chips are cyan while that IMU is sending, grey when absent.
 //
 // Pose maths is the same as the 2D hand (hand.ts rotations()): each IMU gives
 // a rotation from its calibrated rest pose, in view space (y up, palm down,
 // fingers towards -z). A bone's world orientation = that rotation x its own
 // rest orientation; bones are set root to tip so children follow parents.
+//
+// glove.bin: "GLV1" | u32 jsonBytes | JSON | binary. JSON = { units: "cm",
+// side: "left" (the CAD model is a left glove), bones: [{ name, parent, pos }], meshes: [{ kind: "shell" |
+// "hardware" | "pad" | "chip", bone?, slot?, finger?, channel?, pos: [offset,
+// count], idx: [offset, count, 16|32], skin?: [offset] }] }. The other hand is
+// the same glove mirrored.
 
 import type * as T from "three";
 
@@ -28,14 +35,12 @@ const FINGERS = ["thumb", "index-finger", "middle-finger", "ring-finger", "pinky
 const SEGMENTS: string[][] = FINGERS.map((f) =>
   f === "thumb" ? ["thumb-metacarpal", "thumb-phalanx-proximal", "thumb-phalanx-distal"] : [`${f}-phalanx-proximal`, `${f}-phalanx-intermediate`, `${f}-phalanx-distal`]
 );
-const TIP = (k: number) => (k === 0 ? "thumb-tip" : `${FINGERS[k]}-tip`);
-/** Taxel channel -> segment (two per phalanx, base to tip) and side. Same convention as hand.ts. */
-const TAXEL_SEG = [0, 0, 1, 1, 2, 2];
-const TAXEL_SIDE = [-1, 1, -1, 1, -1, 1];
 
 const IMU_ON = 0x22d3ee;
-const IMU_OFF = 0x4b5057;
-const SKIN = 0x8e949c;
+const IMU_OFF = 0x5a6068;
+const SHELL = 0x7d8691;
+const HARDWARE = 0x2c3036;
+const PAD_IDLE = 0x50555c;
 
 const CAMERA: Record<Facing, [number, number, number]> = {
   back: [0.2, 0.3, 0.3],
@@ -43,14 +48,50 @@ const CAMERA: Record<Facing, [number, number, number]> = {
   side: [0.42, 0.06, 0.02],
 };
 
+interface GloveFile {
+  units: "cm";
+  side: "left" | "right";
+  bones: { name: string; parent: string | null; pos: [number, number, number] }[];
+  meshes: {
+    kind: "shell" | "hardware" | "pad" | "chip";
+    bone?: string;
+    slot?: number;
+    finger?: number;
+    channel?: number;
+    pos: [number, number];
+    idx: [number, number, 16 | 32];
+    skin?: [number];
+  }[];
+}
+
+/** Model files are fetched once per page and shared by both hands. */
+let gloveFile: Promise<{ meta: GloveFile; blob: ArrayBuffer; base: number }> | null = null;
+function loadGloveFile() {
+  gloveFile ??= fetch(withBase("/models/glove.bin"))
+    .then((r) => {
+      if (!r.ok) throw new Error(`glove model: ${r.status}`);
+      return r.arrayBuffer();
+    })
+    .then((buf) => {
+      const dv = new DataView(buf);
+      if (String.fromCharCode(...new Uint8Array(buf, 0, 4)) !== "GLV1") throw new Error("glove model: bad file");
+      const n = dv.getUint32(4, true);
+      const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, n))) as GloveFile;
+      return { meta, blob: buf, base: 8 + n };
+    })
+    .catch((e) => {
+      gloveFile = null;
+      throw e;
+    });
+  return gloveFile;
+}
+
 export class Hand3D {
   private disposed = false;
   private bones = new Map<string, T.Bone>();
   private rest = new Map<string, T.Quaternion>();
-  private taxels: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>[][] = []; // [finger][channel]
-  private imus: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>[] = []; // [slot]
-  private forearm!: T.Object3D;
-  private forearmRest!: T.Quaternion;
+  private pads: { finger: number; channel: number; mat: T.MeshStandardMaterial }[] = [];
+  private imus: T.MeshStandardMaterial[] = []; // [slot]
   private readonly tmpQ: T.Quaternion;
   private grid!: T.GridHelper;
 
@@ -66,12 +107,7 @@ export class Hand3D {
   }
 
   static async create(canvas: HTMLCanvasElement, side: "left" | "right", colors: { stage: string; grid: string }): Promise<Hand3D> {
-    const [THREE, { GLTFLoader }, { OrbitControls }] = await Promise.all([
-      import("three"),
-      import("three/examples/jsm/loaders/GLTFLoader.js"),
-      import("three/examples/jsm/controls/OrbitControls.js"),
-    ]);
-    const gltf = await new GLTFLoader().loadAsync(withBase(`/models/hands/${side}.glb`));
+    const [THREE, { OrbitControls }, file] = await Promise.all([import("three"), import("three/examples/jsm/controls/OrbitControls.js"), loadGloveFile()]);
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     const scene = new THREE.Scene();
@@ -81,34 +117,102 @@ export class Hand3D {
     controls.minDistance = 0.12;
     controls.maxDistance = 1.2;
     const h = new Hand3D(THREE, renderer, scene, camera, controls, side);
-    h.build(gltf.scene, colors);
+    h.build(file, colors);
     controls.addEventListener("change", () => h.render());
     return h;
   }
 
-  private build(model: T.Object3D, colors: { stage: string; grid: string }) {
+  /** Bones + skinned shell + rigid parts, in metres, mirrored for the left hand. */
+  private buildModel({ meta, blob, base }: { meta: GloveFile; blob: ArrayBuffer; base: number }): { root: T.Object3D; shell: T.SkinnedMesh } {
+    const THREE = this.THREE;
+    const k = 0.01; // cm -> m
+    const mx = this.side === meta.side ? 1 : -1; // mirror for the other hand
+    const world = new Map<string, T.Vector3>();
+    const order: T.Bone[] = [];
+    for (const b of meta.bones) {
+      const bone = new THREE.Bone();
+      bone.name = b.name;
+      const p = new THREE.Vector3(b.pos[0] * k * mx, b.pos[1] * k, b.pos[2] * k);
+      world.set(b.name, p);
+      if (b.parent) {
+        bone.position.copy(p).sub(world.get(b.parent)!);
+        this.bones.get(b.parent)!.add(bone);
+      } else bone.position.copy(p);
+      this.bones.set(b.name, bone);
+      order.push(bone);
+    }
+    const root = order[0];
+
+    const geometry = (m: GloveFile["meshes"][number]) => {
+      const src = new Float32Array(blob, base + m.pos[0], m.pos[1] * 3);
+      const pos = new Float32Array(src.length);
+      for (let i = 0; i < src.length; i += 3) {
+        pos[i] = src[i] * k * mx;
+        pos[i + 1] = src[i + 1] * k;
+        pos[i + 2] = src[i + 2] * k;
+      }
+      const raw = m.idx[2] === 16 ? new Uint16Array(blob, base + m.idx[0], m.idx[1]) : new Uint32Array(blob, base + m.idx[0], m.idx[1]);
+      const idx = m.idx[2] === 16 ? new Uint16Array(raw) : new Uint32Array(raw);
+      if (mx < 0) for (let i = 0; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]]; // mirrored: keep faces outward
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+      g.setIndex(new THREE.BufferAttribute(idx, 1));
+      return g;
+    };
+
+    // Skinned shell.
+    const sm = meta.meshes.find((m) => m.kind === "shell")!;
+    const g = geometry(sm);
+    const skin = new Uint8Array(blob, base + sm.skin![0], sm.pos[1] * 8);
+    const si = new Uint16Array(sm.pos[1] * 4);
+    const sw = new Float32Array(sm.pos[1] * 4);
+    for (let i = 0; i < sm.pos[1]; i++)
+      for (let j = 0; j < 4; j++) {
+        si[i * 4 + j] = skin[i * 8 + j];
+        sw[i * 4 + j] = skin[i * 8 + 4 + j] / 255;
+      }
+    g.setAttribute("skinIndex", new THREE.BufferAttribute(si, 4));
+    g.setAttribute("skinWeight", new THREE.BufferAttribute(sw, 4));
+    g.computeVertexNormals();
+    const shell = new THREE.SkinnedMesh(g, new THREE.MeshStandardMaterial({ color: SHELL, roughness: 0.85, metalness: 0.02 }));
+    shell.add(root);
+    shell.updateMatrixWorld(true);
+    shell.bind(new THREE.Skeleton(order));
+
+    // Rigid parts ride on their bone (bones aren't rotated at rest, so the
+    // part's offset is just minus the bone's position).
+    const hardware = new THREE.MeshStandardMaterial({ color: HARDWARE, roughness: 0.55, metalness: 0.25, flatShading: true });
+    for (const m of meta.meshes) {
+      if (m.kind === "shell" || !m.bone) continue;
+      const geo = geometry(m);
+      geo.computeVertexNormals();
+      let mat: T.MeshStandardMaterial = hardware;
+      if (m.kind === "pad") {
+        mat = new THREE.MeshStandardMaterial({ color: PAD_IDLE, roughness: 0.6 });
+        this.pads.push({ finger: m.finger!, channel: m.channel!, mat });
+      } else if (m.kind === "chip") {
+        // One material per IMU slot, shared by its board and top plate.
+        mat = this.imus[m.slot!] ??= new THREE.MeshStandardMaterial({ color: IMU_OFF, roughness: 0.4, emissive: 0x000000 });
+      }
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.copy(world.get(m.bone)!).negate();
+      this.bones.get(m.bone)!.add(mesh);
+    }
+    return { root: shell, shell };
+  }
+
+  private build(file: { meta: GloveFile; blob: ArrayBuffer; base: number }, colors: { stage: string; grid: string }) {
     const THREE = this.THREE;
     const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x30343a, 1.6));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x30343a, 1.7));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.7);
     sun.position.set(0.3, 1, 0.6);
     this.scene.add(sun);
+    const fill = new THREE.DirectionalLight(0xffffff, 0.6);
+    fill.position.set(-0.4, -0.6, -0.3);
+    this.scene.add(fill);
 
-    let mesh: T.SkinnedMesh | null = null;
-    model.traverse((o) => {
-      if ((o as T.Bone).isBone) this.bones.set(o.name, o as T.Bone);
-      if ((o as T.SkinnedMesh).isSkinnedMesh) mesh = o as T.SkinnedMesh;
-    });
-    if (!mesh) throw new Error("hand model has no skinned mesh");
-    const skin = mesh as T.SkinnedMesh;
-    skin.material = new THREE.MeshStandardMaterial({ color: SKIN, roughness: 0.75, metalness: 0.05, flatShading: true });
-    // Wireframe on top of the surface (shares the skeleton, so it deforms with it).
-    const wire = new THREE.SkinnedMesh(skin.geometry, new THREE.MeshBasicMaterial({ color: 0xd7dce2, wireframe: true, transparent: true, opacity: 0.22 }));
-    skin.parent!.add(wire);
-    wire.position.copy(skin.position);
-    wire.quaternion.copy(skin.quaternion);
-    wire.scale.copy(skin.scale);
-    wire.bind(skin.skeleton, skin.bindMatrix);
+    const { root: model, shell } = this.buildModel(file);
 
     // Turn the model into view space: fingers -z, index -> pinky +x (right) / -x (left), back of hand +y.
     const holder = new THREE.Group();
@@ -117,14 +221,14 @@ export class Hand3D {
     holder.updateMatrixWorld(true);
     const P = (n: string) => this.bones.get(n)!.getWorldPosition(V());
     const f = P("middle-finger-tip").sub(P("wrist")).normalize();
-    const a = P("pinky-finger-metacarpal").sub(P("index-finger-metacarpal"));
+    const a = P("pinky-finger-phalanx-proximal").sub(P("index-finger-phalanx-proximal"));
     a.addScaledVector(f, -a.dot(f)).normalize();
     const b = this.side === "right" ? V().crossVectors(a, f) : V().crossVectors(f, a);
     const from = new THREE.Matrix4().makeBasis(f, a, b);
     const to = new THREE.Matrix4().makeBasis(V(0, 0, -1), V(this.side === "right" ? 1 : -1, 0, 0), V(0, 1, 0));
     holder.quaternion.setFromRotationMatrix(to.multiply(from.invert()));
     holder.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(skin);
+    const box = new THREE.Box3().setFromObject(shell);
     const center = box.getCenter(V());
     holder.position.sub(center);
     holder.updateMatrixWorld(true);
@@ -134,118 +238,8 @@ export class Hand3D {
     this.scene.add(this.grid);
     this.setColors(colors);
 
-    // The WebXR hand's joints are all siblings (an XR runtime poses each one
-    // directly). Chain them wrist -> metacarpal -> phalanges -> tip, so a joint
-    // rotation carries everything beyond it, like a real finger. attach()
-    // keeps each world transform, so the skin's bind pose is unchanged.
-    const chain = (names: string[]) => names.slice(1).forEach((n, i) => this.bones.get(names[i])?.attach(this.bones.get(n)!));
-    FINGERS.forEach((f, k) => chain(["wrist", ...(k === 0 ? [] : [`${f}-metacarpal`]), ...SEGMENTS[k], TIP(k)]));
-    holder.updateMatrixWorld(true);
-
     // Rest orientation (world) of every bone we drive.
     for (const [name, bone] of this.bones) this.rest.set(name, bone.getWorldQuaternion(new THREE.Quaternion()));
-
-    // Forearm (the glove's wrist IMU): a tapered cylinder back from the wrist.
-    const wristPos = P("wrist");
-    this.forearm = new THREE.Object3D();
-    this.forearm.position.copy(wristPos);
-    const armGeo = new THREE.CylinderGeometry(0.024, 0.02, 0.13, 14, 1, true);
-    armGeo.rotateX(Math.PI / 2);
-    armGeo.translate(0, 0, 0.07);
-    const arm = new THREE.Mesh(armGeo, skin.material);
-    arm.add(new THREE.Mesh(armGeo, new THREE.MeshBasicMaterial({ color: 0xd7dce2, wireframe: true, transparent: true, opacity: 0.18 })));
-    this.forearm.add(arm);
-    this.scene.add(this.forearm);
-    this.forearmRest = this.forearm.quaternion.clone();
-
-    // Skinned vertex positions (world) by dominant bone, for placing sensors on the surface.
-    const byBone = new Map<string, T.Vector3[]>();
-    const si = skin.geometry.getAttribute("skinIndex");
-    const sw = skin.geometry.getAttribute("skinWeight");
-    for (let i = 0; i < skin.geometry.getAttribute("position").count; i++) {
-      let best = 0;
-      for (let k = 1; k < 4; k++) if (sw.getComponent(i, k) > sw.getComponent(i, best)) best = k;
-      const bone = skin.skeleton.bones[si.getComponent(i, best)];
-      if (!bone) continue;
-      const v = skin.getVertexPosition(i, V());
-      skin.localToWorld(v);
-      (byBone.get(bone.name) ?? byBone.set(bone.name, []).get(bone.name)!).push(v);
-    }
-    const palmCenter = P("middle-finger-metacarpal");
-    const UP = V(0, 1, 0);
-
-    /** Point on a segment's surface in direction n (from its vertices), plus its half-width across `lat`. */
-    const surface = (name: string, child: string, n: T.Vector3) => {
-      const verts = byBone.get(name) ?? [];
-      const p0 = P(name);
-      const axis = P(child).sub(p0).normalize();
-      const nn = n.clone().addScaledVector(axis, -n.dot(axis)).normalize();
-      const lat = V().crossVectors(axis, nn).normalize();
-      // Only this segment's own surface: vertices between its two joints and
-      // close to its axis (the skin weights also pull in palm / web vertices).
-      const len = P(child).sub(p0).length();
-      const along: number[] = [];
-      const across: number[] = [];
-      for (const v of verts) {
-        const d = v.clone().sub(p0);
-        const t = d.dot(axis);
-        if (t < 0 || t > len) continue;
-        const radial = d.clone().addScaledVector(axis, -t);
-        if (radial.length() > 0.02) continue;
-        along.push(radial.dot(nn));
-        across.push(Math.abs(radial.dot(lat)));
-      }
-      const pct = (xs: number[], q: number, fb: number) => (xs.length ? xs.sort((a, b) => a - b)[Math.floor(q * (xs.length - 1))] : fb);
-      const mid = p0.clone().addScaledVector(axis, len / 2);
-      return { c: mid, n: nn, lat, ext: Math.max(0.004, pct(along, 0.9, 0.007)), half: Math.max(0.004, pct(across, 0.85, 0.007)) };
-    };
-
-    const sphere = new THREE.SphereGeometry(1, 12, 8);
-    const cube = new THREE.BoxGeometry(1, 1, 1);
-    FINGERS.forEach((_, k) => {
-      const segs = SEGMENTS[k];
-      const row: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>[] = [];
-      const palmar = (seg: string, child: string) => {
-        if (k !== 0) return UP.clone().negate();
-        // The thumb's pad faces the palm, not the floor.
-        const mid = P(seg).add(P(child)).multiplyScalar(0.5);
-        return palmCenter.clone().sub(mid).normalize().add(UP.clone().negate()).normalize();
-      };
-      for (let ch = 0; ch < 6; ch++) {
-        const j = TAXEL_SEG[ch];
-        const child = segs[j + 1] ?? TIP(k);
-        const s = surface(segs[j], child, palmar(segs[j], child));
-        const r = Math.min(0.0045, Math.max(0.0028, s.ext * 0.3));
-        const m = new THREE.Mesh(sphere, new THREE.MeshBasicMaterial({ color: 0x555a60 }));
-        m.scale.setScalar(r);
-        m.position.copy(s.c).addScaledVector(s.n, s.ext + r * 0.4).addScaledVector(s.lat, TAXEL_SIDE[ch] * s.half * 0.42);
-        this.bones.get(segs[j])!.attach(m);
-        row.push(m);
-      }
-      this.taxels.push(row);
-      // IMUs: one on the middle segment, one on the tip segment (back of the finger).
-      [1, 2].forEach((j) => {
-        const child = segs[j + 1] ?? TIP(k);
-        const s = surface(segs[j], child, palmar(segs[j], child).negate());
-        const m = new THREE.Mesh(cube, new THREE.MeshBasicMaterial({ color: IMU_OFF }));
-        m.scale.setScalar(Math.max(0.005, s.ext * 0.55));
-        m.position.copy(s.c).addScaledVector(s.n, s.ext + 0.002);
-        this.bones.get(segs[j])!.attach(m);
-        this.imus[2 * k + (j - 1)] = m;
-      });
-    });
-    // Palm IMU on the back of the hand; wrist IMU on the forearm.
-    const back = surface("middle-finger-metacarpal", "middle-finger-phalanx-proximal", UP);
-    const palmImu = new THREE.Mesh(cube, new THREE.MeshBasicMaterial({ color: IMU_OFF }));
-    palmImu.scale.set(0.016, 0.006, 0.02);
-    palmImu.position.copy(back.c).addScaledVector(back.n, back.ext + 0.003);
-    this.bones.get("middle-finger-metacarpal")!.attach(palmImu);
-    this.imus[PALM_SLOT] = palmImu;
-    const wristImu = new THREE.Mesh(cube, new THREE.MeshBasicMaterial({ color: IMU_OFF }));
-    wristImu.scale.set(0.014, 0.006, 0.016);
-    wristImu.position.set(0, 0.025, 0.05);
-    this.forearm.add(wristImu);
-    this.imus[WRIST_SLOT] = wristImu;
   }
 
   setColors(c: { stage: string; grid: string }) {
@@ -289,6 +283,7 @@ export class Hand3D {
       bone.quaternion.copy(parentW.invert().multiply(target));
       bone.updateMatrixWorld(true);
     };
+    set("forearm", fore);
     set("wrist", palm);
     FINGERS.forEach((f, k) => {
       const mid = q(R[2 * k]) ?? palm;
@@ -298,17 +293,19 @@ export class Hand3D {
       set(SEGMENTS[k][1], mid);
       set(SEGMENTS[k][2], tip);
     });
-    this.forearm.quaternion.copy(fore).multiply(this.forearmRest);
 
-    this.taxels.forEach((row, f) => {
-      const lv = levels?.[f];
-      row.forEach((m, ch) => {
-        m.visible = levels !== null;
-        if (!lv) m.material.color.set(0x555a60);
-        else m.material.color.setStyle(heatColor(0.08 + 0.92 * lv[ch]).replace(/hsla\((.*),\s*[\d.]+\)$/, "hsl($1)"));
-      });
+    // FSR pads: pressure colour (grey when off / that finger's board absent).
+    for (const p of this.pads) {
+      const lv = levels?.[p.finger];
+      if (!lv) p.mat.color.set(PAD_IDLE);
+      else p.mat.color.setStyle(heatColor(0.08 + 0.92 * lv[p.channel]).replace(/hsla\((.*),\s*[\d.]+\)$/, "hsl($1)"));
+    }
+    // IMU chips: cyan while sending.
+    this.imus.forEach((m, s) => {
+      if (!m) return;
+      m.color.set(present[s] ? IMU_ON : IMU_OFF);
+      m.emissive.set(present[s] ? 0x0b4f5a : 0x000000);
     });
-    this.imus.forEach((m, s) => m?.material.color.set(present[s] ? IMU_ON : IMU_OFF));
     this.render();
   }
 
