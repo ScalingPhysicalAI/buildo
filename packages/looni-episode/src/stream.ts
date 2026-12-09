@@ -56,6 +56,7 @@ import {
 import { jpegSize, PREVIEW_FORMAT } from "./preview";
 import { JpegDepacketizer, type DepacketizerState } from "./rtp-jpeg";
 import { SrtpError, SrtpSession, type SrtpState } from "./srtp";
+import { audioTimeUs, decryptAudio, previewAudio } from "./audio";
 
 /** Random access to one raw file of an upload (a Blob URL with Range requests, a zip entry, a local file). */
 export interface RawSource {
@@ -517,6 +518,62 @@ async function gloveStage(
 
 // ------------------------------------------------------------------ manifest
 
+const MAX_AUDIO_BYTES = 512 * 1024 * 1024;
+
+/**
+ * The glasses' microphone, if the recording has it: decrypted (device) or as
+ * recorded (preview), placed on the video timeline, written as
+ * audio-<side>.wav. Never fails the episode: a problem only adds a warning.
+ */
+async function audioStage(
+  state: EpisodeJobState,
+  sources: RawSources,
+  keyRing: DeviceKey[],
+  sink: ArtifactSink,
+  messages: Record<string, unknown>[],
+  clockMs: number | null,
+  shiftMs: Record<Side, number>,
+  warnings: string[]
+): Promise<ArtifactManifest["audio"]> {
+  const out: NonNullable<ArtifactManifest["audio"]> = {};
+  const refUs = (messages.find((m) => typeof m.t_us === "number")?.t_us as number | undefined) ?? null;
+  for (const side of SIDES) {
+    try {
+      if (state.source === "preview") {
+        const raw = await readAll(sources[`preview-audio-${side}.bin`], MAX_AUDIO_BYTES, `preview-audio-${side}.bin`);
+        if (!raw?.length) continue;
+        const { track, firstMs, truncated } = previewAudio(raw);
+        if (truncated) warnings.push(`${side} audio: last packet was cut off (recording stopped mid-write); skipped it.`);
+        if (!track.samples || firstMs === null) continue;
+        // Preview video time = ms since the recording started, moved by the same shift as the frames.
+        const shift = state.video.left.t.length ? shiftMs.left : shiftMs.right;
+        await sink.write(`audio-${side}.wav`, track.wav(), "audio/wav");
+        out[side] = { file: `audio-${side}.wav`, rate: 16000, startMs: Math.round(firstMs + shift), durationMs: Math.round(track.durationMs) };
+      } else {
+        const raw = await readAll(sources[`audio-${side}.rtp`], MAX_AUDIO_BYTES, `audio-${side}.rtp`);
+        if (!raw?.length) continue;
+        if (state.glassesPair === null) {
+          warnings.push(`${side} audio: no glasses key, so it couldn't be decrypted.`);
+          continue;
+        }
+        const key = glassesKeyFor(state, keyRing);
+        const am = ((state.meta?.audio ?? {}) as Partial<Record<Side, { sessions?: [number, string | null][] }>>)[side];
+        const { track, stats } = decryptAudio(raw, am?.sessions ?? [], (enc) => videoMaster(key, enc));
+        if (stats.bad) warnings.push(`${side} audio: ${stats.bad} of ${stats.packets} packets failed authentication.`);
+        if (!track.samples || track.firstTs === null) continue;
+        let startMs = 0;
+        if (clockMs !== null) startMs = Math.round(audioTimeUs(track.firstTs % 2 ** 32, refUs) / 1000 + clockMs);
+        else warnings.push(`${side} audio: no frame timing to line it up with the video; it starts at 0.`);
+        await sink.write(`audio-${side}.wav`, track.wav(), "audio/wav");
+        out[side] = { file: `audio-${side}.wav`, rate: 16000, startMs, durationMs: Math.round(track.durationMs) };
+      }
+    } catch (e) {
+      warnings.push(`${side} audio: skipped (${(e as Error).message}).`);
+    }
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 async function finish(state: EpisodeJobState, sources: RawSources, keyRing: DeviceKey[], sink: ArtifactSink): Promise<EpisodeJobResult> {
   let messages: Record<string, unknown>[] = [];
   if (state.source === "device" && state.glassesPair !== null) {
@@ -558,6 +615,7 @@ async function finish(state: EpisodeJobState, sources: RawSources, keyRing: Devi
     };
     if (g.files.length) gloves[side].files = g.files;
   }
+  const audio = await audioStage(state, sources, keyRing, sink, messages, clockMs, shiftMs, warnings);
   const ep = state.episode;
   const manifest: ArtifactManifest = {
     version: ARTIFACT_VERSION,
@@ -581,6 +639,7 @@ async function finish(state: EpisodeJobState, sources: RawSources, keyRing: Devi
     detections,
     gloves,
     events,
+    ...(audio ? { audio } : {}),
     boardSummary: state.meta?.summary ?? null,
   };
   await sink.flush?.();

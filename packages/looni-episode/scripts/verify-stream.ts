@@ -127,7 +127,9 @@ async function compare(label: string, raw: RawEpisodeFiles, expected: ReturnType
 }
 
 async function main() {
-  const ids = readdirSync(root).filter((id) => existsSync(join(root, id, "raw")));
+  // Device captures only: Preview recordings are covered by verify-preview.ts (and the synthetic preview below).
+  const isPreview = (id: string) => existsSync(join(root, id, "raw", "episode.json")) && /"looni-preview-v1"/.test(readFileSync(join(root, id, "raw", "episode.json"), "utf8"));
+  const ids = readdirSync(root).filter((id) => existsSync(join(root, id, "raw")) && !isPreview(id));
   console.log(`Streaming processor vs in-memory, ${ids.length} reference captures:`);
   let lastJpegs: Buffer[] = [];
   for (const id of ids) {

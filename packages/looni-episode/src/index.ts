@@ -1,5 +1,6 @@
 export { decryptEpisode, IMU_PHYSICAL_FOR_LOGICAL, parsePlainGloveFrame, PLAIN_GLOVE_FRAME_BYTES } from "./decrypt";
 export { isPreviewRecording, jpegSize, PREVIEW_FORMAT, previewEpisode } from "./preview";
+export { AUDIO_RATE, AudioAssembler, audioTimeUs, decryptAudio, previewAudio, rtpPayload } from "./audio";
 export type { DecryptedEpisode, DeviceKey, GloveCalibration, GloveSample, RawEpisodeFiles, VideoFrame } from "./decrypt";
 export {
   ARTIFACT_VERSION,

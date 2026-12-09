@@ -7,7 +7,7 @@
 //   environments/<env>/skills/<slug>/episodes/<collectionId>.zip
 
 /** Files a recording may contain (normal and Preview-screen recordings). */
-export const RECORDING_FILE = /^(meta\.json|episode\.json|data\.jsonl|video-(left|right)\.rtp|glove(-(left|right))?-data\.bin|preview-(video|glove)-(left|right)\.bin)$/;
+export const RECORDING_FILE = /^(meta\.json|episode\.json|data\.jsonl|(video|audio)-(left|right)\.rtp|glove(-(left|right))?-data\.bin|preview-(video|glove|audio)-(left|right)\.bin)$/;
 
 const SEGMENT = "[a-z0-9_-]{1,80}";
 

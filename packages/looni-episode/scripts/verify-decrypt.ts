@@ -59,6 +59,8 @@ for (const id of readdirSync(root)) {
   const rawDir = join(root, id, "raw");
   const refDir = join(root, id, "decrypted");
   if (!existsSync(rawDir)) continue;
+  // Preview recordings (plain, from the app's Preview screen) aren't device captures: verify-preview.ts covers them.
+  if (existsSync(join(rawDir, "episode.json")) && /"looni-preview-v1"/.test(readFileSync(join(rawDir, "episode.json"), "utf8"))) continue;
   const t0 = performance.now();
   const ep = decryptEpisode(readTree(rawDir), keyRing);
   const ms = Math.round(performance.now() - t0);
