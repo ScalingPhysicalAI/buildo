@@ -64,12 +64,44 @@ export interface RawRtpPacket {
   encHeader: string | null;
 }
 
+// One packet of the glasses' microphone (RTSP audio track: RTP L16, 16 kHz,
+// mono -- only glasses that have a microphone offer it). `test` = a plain
+// test-mode packet (ssrc = the audio SETUP's ssrc XOR 1, like video) or a
+// stream with no encryption at all: its payload is readable PCM. Otherwise
+// it's SRTP-encrypted with the video's session and only the server can read
+// it, so it's saved as-is.
+export interface AudioRtpPacket {
+  packet: Buffer;
+  encHeader: string | null;
+  test: boolean;
+}
+
+/** The audio track (L16) of an SDP, if there is one: its a=control value. */
+export function sdpAudioTrack(sdp: string): { control: string; rtpmap: string } | null {
+  let cur: { media: string; control: string; rtpmap: string } | null = null;
+  const media: { media: string; control: string; rtpmap: string }[] = [];
+  for (const raw of sdp.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (line.startsWith("m=")) {
+      cur = { media: line.slice(2).split(" ")[0], control: "", rtpmap: "" };
+      media.push(cur);
+    } else if (cur && line.startsWith("a=rtpmap:")) cur.rtpmap = line.slice(9).split(" ").slice(1).join(" ");
+    else if (cur && line.startsWith("a=control:")) cur.control = line.slice(10).trim();
+  }
+  const audio = media.find((m) => m.media === "audio" && m.rtpmap.toUpperCase().startsWith("L16/") && m.control);
+  return audio ? { control: audio.control, rtpmap: audio.rtpmap } : null;
+}
+
 export class RtspJpegClient {
   private url: string;
   private onFrame: (frame: RtpJpegFrame) => void;
   private onLog: (line: string) => void;
   private onRawPacket?: (packet: RawRtpPacket) => void;
+  private onAudioPacket?: (packet: AudioRtpPacket) => void;
   private currentEncHeader: string | null = null;
+  // The microphone track, when the glasses offer one (see setupAudio).
+  private audioUdp: UdpSocketInstance | null = null;
+  private audioSsrc: number | null = null;
 
   private tcp: TcpSocketInstance | null = null;
   private udp: UdpSocketInstance | null = null;
@@ -136,12 +168,14 @@ export class RtspJpegClient {
     private readonly localAddress: string | undefined,
     onFrame: (frame: RtpJpegFrame) => void,
     onLog: (line: string) => void = () => {},
-    onRawPacket?: (packet: RawRtpPacket) => void
+    onRawPacket?: (packet: RawRtpPacket) => void,
+    onAudioPacket?: (packet: AudioRtpPacket) => void
   ) {
     this.url = url;
     this.onFrame = onFrame;
     this.onLog = onLog;
     this.onRawPacket = onRawPacket;
+    this.onAudioPacket = onAudioPacket;
   }
 
   // Same race as glasses-link.ts's identically-named helper: these native
@@ -191,7 +225,7 @@ export class RtspJpegClient {
 
     await this.waitForConnect();
     await this.request("OPTIONS", this.url);
-    await this.request("DESCRIBE", this.url, { Accept: "application/sdp" });
+    const describe = await this.request("DESCRIBE", this.url, { Accept: "application/sdp" });
 
     const setupResponse = await this.request("SETUP", this.url, {
       Transport: `RTP/AVP;unicast;client_port=${localPort}-${localPort + 1}`,
@@ -206,7 +240,14 @@ export class RtspJpegClient {
         (this.setupSsrc != null ? ` (ssrc=${this.setupSsrc.toString(16)})` : "")
     );
 
-    const playResponse = await this.request("PLAY", this.url, { Session: this.session });
+    // The microphone track, only when the glasses offer one AND a caller wants
+    // audio. Anything going wrong here leaves video exactly as it was.
+    const audioUp = this.onAudioPacket ? await this.setupAudio(describe, localPort) : false;
+
+    // With audio, PLAY the aggregate (Content-Base), as the hardware team's
+    // client does; video-only glasses get the very same PLAY as always.
+    const playUrl = audioUp ? (describe.headers["content-base"] ?? this.url) : this.url;
+    const playResponse = await this.request("PLAY", playUrl, { Session: this.session });
     // New SRTP keys get derived from this per PLAY (test_enc.py: "each PLAY
     // gets new keys") -- null if encryption is off, which the server-side
     // decrypt step treats as "this whole recording failed" per its own
@@ -219,6 +260,51 @@ export class RtspJpegClient {
         this.onLog(`RTSP: keepalive failed: ${err instanceof Error ? err.message : String(err)}`)
       );
     }, OPTIONS_KEEPALIVE_MS);
+  }
+
+  /** SETUP of the glasses' audio track on its own UDP port (video port + 2). True if it's set up. */
+  private async setupAudio(describe: RtspResponse, videoPort: number): Promise<boolean> {
+    let track: { control: string; rtpmap: string } | null = null;
+    try {
+      track = sdpAudioTrack(describe.body);
+    } catch {
+      track = null;
+    }
+    if (!track) return false;
+    const base = (describe.headers["content-base"] ?? this.url).replace(/\/+$/, "");
+    const url = track.control.startsWith("rtsp://") ? track.control : `${base}/${track.control}`;
+    const port = videoPort + 2;
+    try {
+      const udp = dgram.createSocket({ type: "udp4" });
+      await new Promise<void>((resolve, reject) => {
+        const onError = (err: unknown) => reject(err instanceof Error ? err : new Error(String(err)));
+        udp.once("error", onError);
+        udp.bind(port, undefined, () => {
+          udp.removeListener("error", onError);
+          resolve();
+        });
+      });
+      this.audioUdp = udp;
+      udp.on("message", (msg: Buffer) => this.handleAudioPacket(msg));
+      const res = await this.request("SETUP", url, { Transport: `RTP/AVP;unicast;client_port=${port}-${port + 1}`, Session: this.session! });
+      const m = /ssrc=([0-9a-fA-F]+)/.exec(res.headers.transport ?? "");
+      this.audioSsrc = m ? Number.parseInt(m[1], 16) : null;
+      this.onLog(`RTSP: audio ${track.rtpmap} on local port ${port}`);
+      return true;
+    } catch (err) {
+      this.onLog(`RTSP: audio not set up (${err instanceof Error ? err.message : String(err)}); video only`);
+      if (this.audioUdp) this.safeSocketOp("audio udp close", () => this.audioUdp!.close());
+      this.audioUdp = null;
+      return false;
+    }
+  }
+
+  private handleAudioPacket(packet: Buffer) {
+    if (this.stopped || !this.onAudioPacket) return;
+    const header = parseRtpHeader(packet);
+    if (!header) return;
+    const test = !this.currentEncHeader || (this.audioSsrc != null && header.ssrc === (this.audioSsrc ^ 1));
+    this.onAudioPacket({ packet, encHeader: this.currentEncHeader, test });
   }
 
   async stop(): Promise<void> {
@@ -236,6 +322,8 @@ export class RtspJpegClient {
     this.tcp = null;
     if (this.udp) this.safeSocketOp("udp close", () => this.udp!.close());
     this.udp = null;
+    if (this.audioUdp) this.safeSocketOp("audio udp close", () => this.audioUdp!.close());
+    this.audioUdp = null;
   }
 
   private waitForConnect(): Promise<void> {

@@ -7,6 +7,7 @@
 // the duration instead of the normal encrypted 318). Both revert to normal
 // mode automatically when the test ends (the unsolicited test_done push),
 // or immediately on Cancel/leaving this screen.
+import { Buffer } from "buffer";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { ChevronDown, ChevronLeft, ChevronUp, Circle, Square, Trash2, Upload } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -25,7 +26,9 @@ import { deleteSavedRecording, listSavedRecordings, type SavedRecording } from "
 import { PreviewRecorder } from "../../lib/glasses/preview-recorder";
 import { formatBytes } from "../../lib/glasses/recording-upload";
 import { useNotifications } from "../../lib/notifications-context";
-import type { RtpJpegFrame } from "../../lib/glasses/rtsp-client";
+import type { AudioRtpPacket, RtpJpegFrame } from "../../lib/glasses/rtsp-client";
+import { parseRtpHeader } from "../../lib/glasses/rtp-jpeg";
+import { LiveTranscript, type LiveTranscriptHandle } from "../../components/LiveTranscript";
 import { useSkills } from "../../lib/skills-context";
 import { TestUnsupportedError } from "../../lib/glasses/glasses-session";
 import type { GloveSession, GloveSessionState } from "../../lib/gloves/glove-session";
@@ -184,6 +187,52 @@ export default function TestConnectionScreen() {
     }
   }, []);
   useFocusEffect(reloadSaved);
+
+  // ---- The glasses' microphone (only glasses that have one): plain test-mode
+  // audio is saved with the Preview recording, metered, and (on request)
+  // subtitled live by Whisper on this phone. Encrypted packets can't be read
+  // here, same as encrypted video.
+  const transcriptRef = useRef<LiveTranscriptHandle>(null);
+  const micRef = useRef({ side: null as "left" | "right" | null, packets: 0, encrypted: 0, sumSq: 0, n: 0 });
+  const [mic, setMic] = useState<{ side: "left" | "right" | null; packets: number; encrypted: number; level: number }>({ side: null, packets: 0, encrypted: 0, level: 0 });
+  const [subtitlesOn, setSubtitlesOn] = useState(false);
+  const [subtitleTask, setSubtitleTask] = useState<"translate" | "transcribe">("translate");
+  const onAudio = useCallback((side: "left" | "right", p: AudioRtpPacket) => {
+    const m = micRef.current;
+    if (!p.test) {
+      m.encrypted++;
+      return;
+    }
+    const header = parseRtpHeader(p.packet);
+    if (!header) return;
+    const payload = p.packet.slice(header.payloadOffset);
+    recorderRef.current?.addAudioPacket(side, header.timestamp, payload);
+    m.side ??= side;
+    if (side !== m.side) return; // meter / subtitles: one microphone
+    m.packets++;
+    // L16 big-endian -> little-endian for Whisper, and the level
+    const le = Buffer.alloc(payload.length & ~1);
+    for (let i = 0; i + 1 < payload.length; i += 2) {
+      const v = payload.readInt16BE(i);
+      le.writeInt16LE(v, i);
+      m.sumSq += (v / 32768) ** 2;
+      m.n++;
+    }
+    transcriptRef.current?.push(le);
+  }, []);
+  const onLeftAudio = useCallback((p: AudioRtpPacket) => onAudio("left", p), [onAudio]);
+  const onRightAudio = useCallback((p: AudioRtpPacket) => onAudio("right", p), [onAudio]);
+  useEffect(() => {
+    const t = setInterval(() => {
+      const m = micRef.current;
+      if (!m.packets && !m.encrypted) return;
+      const level = m.n ? Math.min(1, Math.sqrt(m.sumSq / m.n) * 4) : 0;
+      m.sumSq = 0;
+      m.n = 0;
+      setMic({ side: m.side, packets: m.packets, encrypted: m.encrypted, level });
+    }, 250);
+    return () => clearInterval(t);
+  }, []);
 
   // Stable identities: GlassesVideoPanel reconnects when onFrame changes.
   const onLeftFrame = useCallback((f: RtpJpegFrame) => recorderRef.current?.addVideoFrame("left", f.jpeg, f.rtpTimestamp), []);
@@ -540,9 +589,38 @@ export default function TestConnectionScreen() {
       {leftRtsp || rightRtsp ? (
         <Section title="Live video">
           <View style={styles.videoBox}>
-            <GlassesVideoPanel label="Left (master)" url={leftRtsp} localPort={15000} localAddress={gatewayIp} onLog={pushLog} onFrame={onLeftFrame} />
-            <GlassesVideoPanel label="Right (slave)" url={rightRtsp} localPort={15010} localAddress={gatewayIp} onLog={pushLog} onFrame={onRightFrame} />
+            <GlassesVideoPanel label="Left (master)" url={leftRtsp} localPort={15000} localAddress={gatewayIp} onLog={pushLog} onFrame={onLeftFrame} onAudioPacket={onLeftAudio} />
+            <GlassesVideoPanel label="Right (slave)" url={rightRtsp} localPort={15010} localAddress={gatewayIp} onLog={pushLog} onFrame={onRightFrame} onAudioPacket={onRightAudio} />
           </View>
+        </Section>
+      ) : null}
+
+      {mic.packets || mic.encrypted ? (
+        <Section title="Microphone">
+          {mic.packets ? (
+            <>
+              <Text style={styles.sectionHint}>
+                {mic.side === "left" ? "Left" : "Right"} glasses · {mic.packets} packets{recording ? " · recording" : ""}
+              </Text>
+              <View style={styles.micBar}>
+                <View style={[styles.micLevel, { width: `${Math.round(mic.level * 100)}%` }]} />
+              </View>
+              <View style={styles.micRow}>
+                <Button label={subtitlesOn ? "Live subtitles: on" : "Live subtitles: off"} variant={subtitlesOn ? "primary" : "secondary"} onPress={() => setSubtitlesOn((v) => !v)} />
+                <Button
+                  label={subtitleTask === "translate" ? "Text: English" : "Text: as spoken"}
+                  variant="secondary"
+                  onPress={() => setSubtitleTask((t) => (t === "translate" ? "transcribe" : "translate"))}
+                />
+              </View>
+              <LiveTranscript ref={transcriptRef} enabled={subtitlesOn} task={subtitleTask} color={colors.textPrimary} muted={colors.textMuted} />
+              {subtitlesOn ? (
+                <Text style={styles.sectionHint}>Whisper (open source) runs on this phone; the speech model downloads once (~75 MB).</Text>
+              ) : null}
+            </>
+          ) : (
+            <Text style={styles.sectionHint}>Audio is arriving encrypted ({mic.encrypted} packets): it&apos;s saved with recordings and readable on the dashboard, not here.</Text>
+          )}
         </Section>
       ) : null}
 
@@ -593,6 +671,23 @@ const makeStyles = (colors: Colors) =>
   },
   logCard: {
     marginBottom: spacing.md,
+  },
+  micBar: {
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: colors.border,
+    overflow: "hidden",
+    marginTop: spacing.sm,
+  },
+  micLevel: {
+    height: 8,
+    backgroundColor: colors.accent,
+  },
+  micRow: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+    flexWrap: "wrap",
   },
   logHeader: {
     flexDirection: "row",

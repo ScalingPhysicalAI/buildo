@@ -5,7 +5,7 @@ import { Image, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "r
 
 import { Buffer } from "buffer";
 
-import { RtspJpegClient, type RawRtpPacket, type RtpJpegFrame } from "../lib/glasses/rtsp-client";
+import { RtspJpegClient, type AudioRtpPacket, type RawRtpPacket, type RtpJpegFrame } from "../lib/glasses/rtsp-client";
 import { useTheme } from "../lib/theme-context";
 import { fonts, radii, spacing, type Colors } from "../theme";
 
@@ -112,6 +112,7 @@ export function GlassesVideoPanel({
   onLog,
   onFrame,
   onRawPacket,
+  onAudioPacket,
   style,
   hideLabel = false,
 }: {
@@ -129,6 +130,9 @@ export function GlassesVideoPanel({
   // Every UDP packet, undecoded -- what gets saved now that video is
   // encrypted and this app has no key to decode it with.
   onRawPacket?: (packet: RawRtpPacket) => void;
+  // The glasses' microphone (only glasses that have one): asks the RTSP
+  // client to also set up the audio track. Must be a stable callback.
+  onAudioPacket?: (packet: AudioRtpPacket) => void;
   style?: StyleProp<ViewStyle>;
   hideLabel?: boolean;
 }) {
@@ -189,6 +193,12 @@ export function GlassesVideoPanel({
             setLastEncHeader(packet.encHeader);
             onRawPacket(packet);
           }
+        : undefined,
+      onAudioPacket
+        ? (packet) => {
+            if (cancelled) return;
+            onAudioPacket(packet);
+          }
         : undefined
     );
     clientRef.current = client;
@@ -203,7 +213,7 @@ export function GlassesVideoPanel({
       client.stop().catch(() => undefined);
       clientRef.current = null;
     };
-  }, [url, label, localPort, localAddress, onLog, onFrame, onRawPacket, frames]);
+  }, [url, label, localPort, localAddress, onLog, onFrame, onRawPacket, onAudioPacket, frames]);
 
   if (!url) return null;
 

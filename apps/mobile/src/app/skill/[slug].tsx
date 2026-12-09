@@ -35,7 +35,7 @@ import { formatBytes } from "../../lib/glasses/recording-upload";
 import { useNotifications } from "../../lib/notifications-context";
 import type { SessionState } from "../../lib/glasses/glasses-session";
 import type { EpisodeEventMessage } from "../../lib/glasses/protocol";
-import type { RawRtpPacket } from "../../lib/glasses/rtsp-client";
+import type { AudioRtpPacket, RawRtpPacket } from "../../lib/glasses/rtsp-client";
 import type { GloveSession, GloveSessionState } from "../../lib/gloves/glove-session";
 import { getDisplayStatus } from "../../lib/skill-status";
 import { useSkills } from "../../lib/skills-context";
@@ -186,6 +186,17 @@ export default function SkillDetailScreen() {
   }, []);
   const onRightPacket = useCallback((p: RawRtpPacket) => {
     recorderRef.current?.saveVideoPacket("right", p.packet, p.encHeader);
+  }, []);
+  // The glasses' microphone (only glasses that have one): saved still
+  // encrypted, like video. Test-tagged packets inside an encrypted session
+  // aren't part of the recording (video skips those too).
+  const onLeftAudio = useCallback((p: AudioRtpPacket) => {
+    if (p.test && p.encHeader) return;
+    recorderRef.current?.saveAudioPacket("left", p.packet, p.encHeader);
+  }, []);
+  const onRightAudio = useCallback((p: AudioRtpPacket) => {
+    if (p.test && p.encHeader) return;
+    recorderRef.current?.saveAudioPacket("right", p.packet, p.encHeader);
   }, []);
   const noLog = useCallback((line: string) => console.log(`[skill-record] ${line}`), []);
 
@@ -657,8 +668,8 @@ export default function SkillDetailScreen() {
               packet (EpisodeRecorder.saveVideoPacket) -- removing these would
               stop video from being recorded at all. */}
           <View style={styles.hiddenCapture} pointerEvents="none">
-            <GlassesVideoPanel label="Left (master)" url={leftRtsp} localPort={15000} localAddress={devices.glassesSession.gatewayIp} onLog={noLog} onRawPacket={onLeftPacket} hideLabel />
-            <GlassesVideoPanel label="Right (slave)" url={peerRtsp} localPort={15010} localAddress={devices.glassesSession.gatewayIp} onLog={noLog} onRawPacket={onRightPacket} hideLabel />
+            <GlassesVideoPanel label="Left (master)" url={leftRtsp} localPort={15000} localAddress={devices.glassesSession.gatewayIp} onLog={noLog} onRawPacket={onLeftPacket} onAudioPacket={onLeftAudio} hideLabel />
+            <GlassesVideoPanel label="Right (slave)" url={peerRtsp} localPort={15010} localAddress={devices.glassesSession.gatewayIp} onLog={noLog} onRawPacket={onRightPacket} onAudioPacket={onRightAudio} hideLabel />
           </View>
 
           {recording ? (

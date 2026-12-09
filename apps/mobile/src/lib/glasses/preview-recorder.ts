@@ -9,6 +9,9 @@
 //   preview-video-<side>.bin   per frame: u32le jpegLength | u32le rtpTimestamp |
 //                              u32le msSinceRecordingStart | JPEG bytes
 //   preview-glove-<side>.bin   plain 302-byte glove frames, concatenated
+//   preview-audio-<side>.bin   the glasses' microphone (only glasses that have one), per RTP
+//                              packet: u32le payloadLength | u32le rtpTimestamp |
+//                              u32le msSinceRecordingStart | payload (L16 big-endian, 16 kHz mono)
 import { Directory, File, FileMode, Paths, type FileHandle } from "expo-file-system";
 
 import { getSavedGloveCalibration, type StoredGloveCalibration } from "../gloves/glove-calibration-store";
@@ -42,6 +45,10 @@ export class PreviewRecorder {
   private readonly startedAtMs = Date.now();
   private video: Record<Side, FileHandle | null> = { left: null, right: null };
   private gloves: Record<Side, FileHandle | null> = { left: null, right: null };
+  // Opened on the first audio packet: glasses without a microphone leave no file.
+  private audio: Record<Side, FileHandle | null> = { left: null, right: null };
+  private audioPending: Record<Side, Uint8Array[]> = { left: [], right: [] };
+  private audioPackets: Record<Side, number> = { left: 0, right: 0 };
   private pending: Record<Side, Uint8Array[]> = { left: [], right: [] };
   private frames: Record<Side, number> = { left: 0, right: 0 };
   private gloveFrames: Record<Side, number> = { left: 0, right: 0 };
@@ -86,13 +93,17 @@ export class PreviewRecorder {
       durationSec: Math.max(1, Math.round((stoppedAtMs - this.startedAtMs) / 1000)),
       frames: this.frames,
       gloveFrames: this.gloveFrames,
+      ...(this.audioPackets.left || this.audioPackets.right ? { audioPackets: this.audioPackets } : {}),
       glove: { left: { calibration: this.calibration.left }, right: { calibration: this.calibration.right } },
     };
   }
 
   private checkpoint() {
     if (this.finished) return;
-    for (const side of SIDES) this.flushGloves(side);
+    for (const side of SIDES) {
+      this.flushGloves(side);
+      this.flushAudio(side);
+    }
     const now = Date.now();
     new File(this.directory, IN_PROGRESS_FILE).write(JSON.stringify({ ...this.episodeJson(now), checkpointAt: new Date(now).toISOString() }));
   }
@@ -121,6 +132,34 @@ export class PreviewRecorder {
     out.set(jpeg, 12);
     handle.writeBytes(out);
     this.frames[side]++;
+  }
+
+  /** One plain microphone RTP payload (L16 big-endian, 16 kHz mono) with its RTP timestamp. */
+  addAudioPacket(side: Side, rtpTimestamp: number, payload: Uint8Array) {
+    if (this.finished) return;
+    const out = new Uint8Array(12 + payload.length);
+    const view = new DataView(out.buffer);
+    view.setUint32(0, payload.length, true);
+    view.setUint32(4, rtpTimestamp >>> 0, true);
+    view.setUint32(8, Math.max(0, Date.now() - this.startedAtMs), true);
+    out.set(payload, 12);
+    this.audioPending[side].push(out);
+    this.audioPackets[side]++;
+    if (this.audioPending[side].length >= 25) this.flushAudio(side); // ~0.5 s of 20 ms packets
+  }
+
+  private flushAudio(side: Side) {
+    const batch = this.audioPending[side];
+    if (!batch.length) return;
+    this.audioPending[side] = [];
+    const out = new Uint8Array(batch.reduce((n, f) => n + f.length, 0));
+    let o = 0;
+    for (const f of batch) {
+      out.set(f, o);
+      o += f.length;
+    }
+    this.audio[side] ??= this.open(`preview-audio-${side}.bin`);
+    this.audio[side]!.writeBytes(out);
   }
 
   /** One plain 302-byte glove test frame. */
@@ -154,10 +193,13 @@ export class PreviewRecorder {
       this.finished = true;
       for (const side of SIDES) {
         this.flushGloves(side);
+        this.flushAudio(side);
         this.video[side]?.close();
         this.gloves[side]?.close();
+        this.audio[side]?.close();
         this.video[side] = null;
         this.gloves[side] = null;
+        this.audio[side] = null;
       }
     }
     const stoppedAtMs = Date.now();
@@ -178,6 +220,7 @@ export class PreviewRecorder {
       for (const side of SIDES) {
         this.video[side]?.close();
         this.gloves[side]?.close();
+        this.audio[side]?.close();
       }
     }
     if (this.directory.exists) this.directory.delete();

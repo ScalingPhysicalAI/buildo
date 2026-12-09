@@ -4,6 +4,8 @@
 // three). Both are encrypted and this app has no key for either, so it
 // saves exactly what came off each wire, undecoded:
 //   video-left.rtp / video-right.rtp         4-byte-BE-length-prefixed RTP packets (glasses)
+//   audio-left.rtp / audio-right.rtp         the glasses' microphone (only glasses that have one),
+//                                            same format; sessions in meta.json's `audio`
 //   data.jsonl                                every glasses data-channel line, as received
 //   glove-left-data.bin / glove-right-data.bin  that glove's frames (318 bytes each), concatenated raw
 //   meta.json                                 hello/data_hellos/summary/sessions/status/glove
@@ -47,6 +49,8 @@ const ZIP_CHUNK_BYTES = 1024 * 1024;
 // traffic for an hour-long recording. Packets are collected per camera and
 // written in pieces of about this size instead (same bytes, same order).
 const VIDEO_FLUSH_BYTES = 256 * 1024;
+// Microphone audio is ~33 KB/s per side; written in pieces of about this size.
+const AUDIO_FLUSH_BYTES = 64 * 1024;
 
 // How often a recording in progress saves meta.json (+ recording.json), so a
 // crash, a killed app or a dead battery leaves a recording that can still be
@@ -110,6 +114,15 @@ export class EpisodeRecorder {
   private glovePending: { left: Uint8Array[]; right: Uint8Array[] } = { left: [], right: [] };
   private readonly startedAtMs = Date.now();
   private videoPending: { left: Uint8Array[]; right: Uint8Array[] } = { left: [], right: [] };
+  // The glasses' microphone (RTSP audio track), saved exactly like video:
+  // still SRTP-encrypted, length-prefixed, with its session boundaries. The
+  // file only exists once audio actually arrives (glasses without a
+  // microphone leave the recording exactly as before).
+  private audioCount = { left: 0, right: 0 };
+  private audioSessions: { left: VideoSessionBoundary[]; right: VideoSessionBoundary[] } = { left: [], right: [] };
+  private audioHandles: { left: FileHandle | null; right: FileHandle | null } = { left: null, right: null };
+  private audioPending: { left: Uint8Array[]; right: Uint8Array[] } = { left: [], right: [] };
+  private audioPendingBytes = { left: 0, right: 0 };
   private videoPendingBytes = { left: 0, right: 0 };
   private bytesWritten = 0;
   private lastAt = { videoLeft: 0, videoRight: 0, data: 0, gloveLeft: 0, gloveRight: 0 };
@@ -199,6 +212,8 @@ export class EpisodeRecorder {
     if (this.finished) return;
     this.flushVideo("left");
     this.flushVideo("right");
+    this.flushAudio("left");
+    this.flushAudio("right");
     this.flushGloveBuffer("left");
     this.flushGloveBuffer("right");
     this.writeMeta();
@@ -308,6 +323,40 @@ export class EpisodeRecorder {
     this.lastAt[side === "left" ? "videoLeft" : "videoRight"] = Date.now();
   }
 
+  /** One microphone RTP packet, exactly as received (encrypted). Same bookkeeping as saveVideoPacket. */
+  saveAudioPacket(side: "left" | "right", packet: Uint8Array, encHeader: string | null) {
+    if (this.finished) return;
+    const sessions = this.audioSessions[side];
+    const index = this.audioCount[side];
+    if (sessions.length === 0 || sessions[sessions.length - 1].enc !== encHeader) sessions.push({ index, enc: encHeader });
+    this.audioPending[side].push(bigEndianUint32(packet.length), packet.slice());
+    this.audioPendingBytes[side] += 4 + packet.length;
+    if (this.audioPendingBytes[side] >= AUDIO_FLUSH_BYTES) this.flushAudio(side);
+    this.audioCount[side] = index + 1;
+  }
+
+  private flushAudio(side: "left" | "right") {
+    const pending = this.audioPending[side];
+    if (!pending.length) return;
+    const out = new Uint8Array(this.audioPendingBytes[side]);
+    let o = 0;
+    for (const p of pending) {
+      out.set(p, o);
+      o += p.length;
+    }
+    this.audioPending[side] = [];
+    this.audioPendingBytes[side] = 0;
+    let handle = this.audioHandles[side];
+    if (!handle) {
+      const file = new File(this.directory, `audio-${side}.rtp`);
+      if (!file.exists) file.create();
+      handle = file.open(FileMode.Append);
+      this.audioHandles[side] = handle;
+    }
+    handle.writeBytes(out);
+    this.bytesWritten += out.length;
+  }
+
   // Raw data-channel line, exactly as received -- data_hello is still
   // plaintext; everything else is now an opaque encrypted envelope (no
   // "type"/"N"/"left" fields visible on the wire at all anymore).
@@ -366,6 +415,14 @@ export class EpisodeRecorder {
         left: { packets: this.packetCount.left, sessions: this.sessions.left.map((s) => [s.index, s.enc]) },
         right: { packets: this.packetCount.right, sessions: this.sessions.right.map((s) => [s.index, s.enc]) },
       },
+      ...(this.audioCount.left || this.audioCount.right
+        ? {
+            audio: {
+              left: { packets: this.audioCount.left, sessions: this.audioSessions.left.map((s) => [s.index, s.enc]) },
+              right: { packets: this.audioCount.right, sessions: this.audioSessions.right.map((s) => [s.index, s.enc]) },
+            },
+          }
+        : {}),
       status: this.lastStatus,
       glove: {
         left: { hello: this.gloveHellos.left, frameCount: this.gloveFrameCount.left, calibration: this.gloveCalibrations.left },
@@ -384,12 +441,17 @@ export class EpisodeRecorder {
     // point is the tail of the episode, not a partial/incomplete frame.
     this.flushVideo("left");
     this.flushVideo("right");
+    this.flushAudio("left");
+    this.flushAudio("right");
     this.flushGloveBuffer("left");
     this.flushGloveBuffer("right");
     this.finished = true;
 
     this.videoHandles.left?.close();
     this.videoHandles.right?.close();
+    this.audioHandles.left?.close();
+    this.audioHandles.right?.close();
+    this.audioHandles = { left: null, right: null };
     this.dataHandle?.close();
     this.gloveHandles.left?.close();
     this.gloveHandles.right?.close();
@@ -435,6 +497,8 @@ export class EpisodeRecorder {
     markRecordingActive(this.meta.episodeName, false);
     this.videoHandles.left?.close();
     this.videoHandles.right?.close();
+    this.audioHandles.left?.close();
+    this.audioHandles.right?.close();
     this.dataHandle?.close();
     this.gloveHandles.left?.close();
     this.gloveHandles.right?.close();
