@@ -9,7 +9,7 @@
 // or immediately on Cancel/leaving this screen.
 import { Buffer } from "buffer";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { ChevronDown, ChevronLeft, ChevronUp, Circle, Square, Trash2, Upload } from "lucide-react-native";
+import { ChevronDown, ChevronLeft, ChevronUp, Circle, Square, Trash2, Upload, Volume2, VolumeX } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -28,7 +28,7 @@ import { formatBytes } from "../../lib/glasses/recording-upload";
 import { useNotifications } from "../../lib/notifications-context";
 import type { AudioRtpPacket, RtpJpegFrame } from "../../lib/glasses/rtsp-client";
 import { parseRtpHeader } from "../../lib/glasses/rtp-jpeg";
-import { LiveTranscript, type LiveTranscriptHandle } from "../../components/LiveTranscript";
+import { LiveAudio, type LiveAudioHandle } from "../../components/LiveAudio";
 import { useSkills } from "../../lib/skills-context";
 import { TestUnsupportedError } from "../../lib/glasses/glasses-session";
 import type { GloveSession, GloveSessionState } from "../../lib/gloves/glove-session";
@@ -189,14 +189,13 @@ export default function TestConnectionScreen() {
   useFocusEffect(reloadSaved);
 
   // ---- The glasses' microphone (only glasses that have one): plain test-mode
-  // audio is saved with the Preview recording, metered, and (on request)
-  // subtitled live by Whisper on this phone. Encrypted packets can't be read
-  // here, same as encrypted video.
-  const transcriptRef = useRef<LiveTranscriptHandle>(null);
+  // audio is saved with the Preview recording, metered, and (unmuted) played
+  // live on the phone's speaker. Encrypted packets can't be read here, same
+  // as encrypted video.
+  const speakerRef = useRef<LiveAudioHandle>(null);
   const micRef = useRef({ side: null as "left" | "right" | null, packets: 0, encrypted: 0, sumSq: 0, n: 0 });
   const [mic, setMic] = useState<{ side: "left" | "right" | null; packets: number; encrypted: number; level: number }>({ side: null, packets: 0, encrypted: 0, level: 0 });
-  const [subtitlesOn, setSubtitlesOn] = useState(false);
-  const [subtitleTask, setSubtitleTask] = useState<"translate" | "transcribe">("translate");
+  const [speakerOn, setSpeakerOn] = useState(false);
   const onAudio = useCallback((side: "left" | "right", p: AudioRtpPacket) => {
     const m = micRef.current;
     if (!p.test) {
@@ -208,9 +207,9 @@ export default function TestConnectionScreen() {
     const payload = p.packet.slice(header.payloadOffset);
     recorderRef.current?.addAudioPacket(side, header.timestamp, payload);
     m.side ??= side;
-    if (side !== m.side) return; // meter / subtitles: one microphone
+    if (side !== m.side) return; // meter / speaker: one microphone
     m.packets++;
-    // L16 big-endian -> little-endian for Whisper, and the level
+    // L16 big-endian -> little-endian for the speaker, and the level
     const le = Buffer.alloc(payload.length & ~1);
     for (let i = 0; i + 1 < payload.length; i += 2) {
       const v = payload.readInt16BE(i);
@@ -218,7 +217,7 @@ export default function TestConnectionScreen() {
       m.sumSq += (v / 32768) ** 2;
       m.n++;
     }
-    transcriptRef.current?.push(le);
+    speakerRef.current?.push(le);
   }, []);
   const onLeftAudio = useCallback((p: AudioRtpPacket) => onAudio("left", p), [onAudio]);
   const onRightAudio = useCallback((p: AudioRtpPacket) => onAudio("right", p), [onAudio]);
@@ -606,17 +605,17 @@ export default function TestConnectionScreen() {
                 <View style={[styles.micLevel, { width: `${Math.round(mic.level * 100)}%` }]} />
               </View>
               <View style={styles.micRow}>
-                <Button label={subtitlesOn ? "Live subtitles: on" : "Live subtitles: off"} variant={subtitlesOn ? "primary" : "secondary"} onPress={() => setSubtitlesOn((v) => !v)} />
-                <Button
-                  label={subtitleTask === "translate" ? "Text: English" : "Text: as spoken"}
-                  variant="secondary"
-                  onPress={() => setSubtitleTask((t) => (t === "translate" ? "transcribe" : "translate"))}
-                />
+                <Pressable
+                  onPress={() => setSpeakerOn((v) => !v)}
+                  style={[styles.speakerButton, speakerOn && styles.speakerButtonOn]}
+                  accessibilityRole="button"
+                  accessibilityLabel={speakerOn ? "Mute the glasses microphone" : "Listen to the glasses microphone"}
+                >
+                  {speakerOn ? <Volume2 size={18} color={colors.accent} /> : <VolumeX size={18} color={colors.textMuted} />}
+                  <Text style={[styles.speakerLabel, speakerOn && { color: colors.accent }]}>{speakerOn ? "Listening" : "Muted"}</Text>
+                </Pressable>
               </View>
-              <LiveTranscript ref={transcriptRef} enabled={subtitlesOn} task={subtitleTask} color={colors.textPrimary} muted={colors.textMuted} />
-              {subtitlesOn ? (
-                <Text style={styles.sectionHint}>Whisper (open source) runs on this phone; the speech model downloads once (~75 MB).</Text>
-              ) : null}
+              <LiveAudio ref={speakerRef} muted={!speakerOn} />
             </>
           ) : (
             <Text style={styles.sectionHint}>Audio is arriving encrypted ({mic.encrypted} packets): it&apos;s saved with recordings and readable on the dashboard, not here.</Text>
@@ -688,6 +687,23 @@ const makeStyles = (colors: Colors) =>
     gap: spacing.sm,
     marginTop: spacing.sm,
     flexWrap: "wrap",
+  },
+  speakerButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  speakerButtonOn: {
+    borderColor: colors.accent,
+  },
+  speakerLabel: {
+    fontFamily: fonts.bodySemiBold,
+    color: colors.textMuted,
   },
   logHeader: {
     flexDirection: "row",
