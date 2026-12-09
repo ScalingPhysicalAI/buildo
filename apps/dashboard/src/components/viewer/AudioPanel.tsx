@@ -241,7 +241,7 @@ const MODELS = [
   ["onnx-community/whisper-small", "Accurate", "~250 MB"],
 ] as const;
 const LANGUAGES: [string, string][] = [
-  ["auto", "Auto-detect"],
+  ["auto", "Auto-detect (mixed is fine)"],
   ["en", "English"],
   ["hi", "Hindi"],
   ["mr", "Marathi"],
@@ -273,7 +273,8 @@ async function to16k(buf: AudioBuffer): Promise<Float32Array> {
 function Transcript({ episodeId, side, buf, startMs, clock }: { episodeId: string; side: Side; buf: AudioBuffer; startMs: number; clock: PlayerClock }) {
   const [model, setModel] = useState<string>(MODELS[1][0]);
   const [language, setLanguage] = useState("auto");
-  const key = `${BRAND.storage}-transcript-${episodeId}-${side}-${model}-${language}`;
+  const [task, setTask] = useState<"translate" | "transcribe">("translate");
+  const key = `${BRAND.storage}-transcript-v2-${episodeId}-${side}-${model}-${language}-${task}`;
   const [chunks, setChunks] = useState<Chunk[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
@@ -321,7 +322,7 @@ function Transcript({ episodeId, side, buf, startMs, clock }: { episodeId: strin
           w.terminate();
         }
       };
-      w.postMessage({ type: "run", audio, language, model, ortBase: `${window.location.origin}${withBase("/ort/")}` }, [audio.buffer]);
+      w.postMessage({ type: "run", audio, language, task, model, ortBase: `${window.location.origin}${withBase("/ort/")}` }, [audio.buffer]);
     } catch (e) {
       setError((e as Error).message);
       setBusy(null);
@@ -343,6 +344,10 @@ function Transcript({ episodeId, side, buf, startMs, clock }: { episodeId: strin
     <div className="mt-2 flex min-h-0 flex-1 flex-col border-t border-line pt-2">
       <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
         <span className="font-semibold tracking-wider text-muted uppercase">Subtitles</span>
+        <select className="rounded-md border border-line bg-bg-alt px-1 py-0.5" value={task} onChange={(e) => setTask(e.target.value as "translate" | "transcribe")} disabled={!!busy} aria-label="Output text">
+          <option value="translate">English text</option>
+          <option value="transcribe">As spoken</option>
+        </select>
         <select className="rounded-md border border-line bg-bg-alt px-1 py-0.5" value={language} onChange={(e) => setLanguage(e.target.value)} disabled={!!busy} aria-label="Spoken language">
           {LANGUAGES.map(([v, l]) => (
             <option key={v} value={v}>
