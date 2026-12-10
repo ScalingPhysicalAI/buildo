@@ -60,7 +60,10 @@ export async function assertCollectorAccess(staff: Staff, collectorId: string) {
 export async function getAccessibleCollection(staff: Staff, collectionId: string) {
   const c = await prisma.skillCollectionSession.findUnique({
     where: { id: collectionId },
-    include: { user: { select: { id: true, name: true, email: true } }, skill: { select: { slug: true, name: true, category: true } } },
+    include: {
+      user: { select: { id: true, name: true, email: true } },
+      skill: { select: { slug: true, name: true, category: true, summary: true, instructions: true, group: { select: { key: true, title: true } } } },
+    },
   });
   if (!c) throw new HttpError(404, "Not found");
   await assertCollectorAccess(staff, c.userId);

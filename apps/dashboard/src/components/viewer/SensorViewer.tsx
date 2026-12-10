@@ -12,13 +12,13 @@ import type { EpisodePlayer } from "../player/useEpisodePlayer";
 import { glovesReady } from "../player/useEpisodePlayer";
 import { type Layout, VideoStage } from "../player/VideoStage";
 import { AudioPanel } from "./AudioPanel";
-import { ContrastivePanel } from "./ContrastivePanel";
 import { type GloveSides } from "./gloves";
 import { HandTrackingPanel } from "./HandTrackingPanel";
 import { ImuPanel } from "./ImuPanel";
 import { EmptyNote, Panel, PanelGroup, Seg } from "./Panel";
 import { SensorTimelinePanel } from "./SensorTimelinePanel";
 import { TactilePanel } from "./TactilePanel";
+import { WorkflowPanel } from "./WorkflowPanel";
 
 export interface ViewState {
   layout: Layout;
@@ -118,10 +118,10 @@ export function DenseViewer({ p, v, gloves, header, barExtra }: { p: EpisodePlay
         <div className="grid min-h-0 flex-1 gap-2 overflow-y-auto p-2 lg:grid-cols-12 lg:grid-rows-[minmax(0,1.1fr)_minmax(0,1fr)] lg:overflow-hidden">
           <CamerasPanel n={1} p={p} v={v} className={clsx(cell, "lg:col-span-5")} />
           {ready ? <HandTrackingPanel n={2} clock={p.clock} gloves={gloves} className={clsx(cell, "lg:col-span-4")} /> : <GloveLoading id="hands" n={2} title="Hand tracking" className={clsx(cell, "lg:col-span-4")} />}
-          {ready ? <ImuPanel n={3} clock={p.clock} gloves={gloves} className={clsx(cell, "lg:col-span-3")} /> : <GloveLoading id="imu" n={3} title="IMU" className={clsx(cell, "lg:col-span-3")} />}
-          {p.manifest && <SensorTimelinePanel n={4} clock={p.clock} manifest={p.manifest} gloves={gloves} className={clsx(cell, "lg:col-span-3")} />}
+          {p.manifest && <SensorTimelinePanel n={3} clock={p.clock} manifest={p.manifest} gloves={gloves} className={clsx(cell, "lg:col-span-3")} />}
+          {ready ? <ImuPanel n={4} clock={p.clock} gloves={gloves} className={clsx(cell, "lg:col-span-3")} /> : <GloveLoading id="imu" n={4} title="IMU" className={clsx(cell, "lg:col-span-3")} />}
           {ready ? <TactilePanel n={5} clock={p.clock} gloves={gloves} className={clsx(cell, "lg:col-span-3")} /> : <GloveLoading id="tactile" n={5} title="Tactile pressure" className={clsx(cell, "lg:col-span-3")} />}
-          {ready ? <ContrastivePanel n={6} clock={p.clock} gloves={gloves} className={clsx(cell, "lg:col-span-3")} /> : <GloveLoading id="contrastive" n={6} title="Contrastive similarity matrix" className={clsx(cell, "lg:col-span-3")} />}
+          {p.manifest && <WorkflowPanel n={6} manifest={p.manifest} className={clsx(cell, "lg:col-span-3")} />}
           {p.manifest && <AudioPanel n={7} clock={p.clock} manifest={p.manifest} className={clsx(cell, "lg:col-span-3")} />}
         </div>
         <div className="shrink-0 border-t border-line bg-[#0d0c0a]">
@@ -138,29 +138,29 @@ export function SensorPanels({ p, gloves }: { p: EpisodePlayer; gloves: GloveSid
   if (!p.manifest) return null;
   const m = p.manifest;
   const anyGlove = (["left", "right"] as Side[]).some((s) => m.gloves[s].count);
+  const showGloves = ready || !anyGlove;
   return (
     <PanelGroup>
       <div className="grid gap-3 md:grid-cols-12">
-        {ready || !anyGlove ? (
+        {showGloves ? (
+          <HandTrackingPanel n={2} clock={p.clock} gloves={gloves} className="h-[380px] md:col-span-7" />
+        ) : (
+          <GloveLoading id="hands" n={2} title="Hand tracking" className="h-[380px] md:col-span-7" />
+        )}
+        <SensorTimelinePanel n={3} clock={p.clock} manifest={m} gloves={gloves} className="h-[380px] md:col-span-5" />
+        {showGloves ? (
           <>
-            <HandTrackingPanel n={2} clock={p.clock} gloves={gloves} className="h-[380px] md:col-span-7" />
-            <ImuPanel n={3} clock={p.clock} gloves={gloves} className="h-[380px] md:col-span-5" />
-            <TactilePanel n={5} clock={p.clock} gloves={gloves} className="h-[360px] md:col-span-6" />
+            <ImuPanel n={4} clock={p.clock} gloves={gloves} className="h-[380px] md:col-span-6" />
+            <TactilePanel n={5} clock={p.clock} gloves={gloves} className="h-[380px] md:col-span-6" />
           </>
         ) : (
           <>
-            <GloveLoading id="hands" n={2} title="Hand tracking" className="h-[380px] md:col-span-7" />
-            <GloveLoading id="imu" n={3} title="IMU" className="h-[380px] md:col-span-5" />
-            <GloveLoading id="tactile" n={5} title="Tactile pressure" className="h-[360px] md:col-span-6" />
+            <GloveLoading id="imu" n={4} title="IMU" className="h-[380px] md:col-span-6" />
+            <GloveLoading id="tactile" n={5} title="Tactile pressure" className="h-[380px] md:col-span-6" />
           </>
         )}
-        <SensorTimelinePanel n={4} clock={p.clock} manifest={m} gloves={gloves} className="h-[360px] md:col-span-6" />
-        <AudioPanel n={7} clock={p.clock} manifest={m} className="h-[420px] md:col-span-12" />
-        {ready || !anyGlove ? (
-          <ContrastivePanel n={6} clock={p.clock} gloves={gloves} className="h-[600px] md:col-span-12" />
-        ) : (
-          <GloveLoading id="contrastive" n={6} title="Contrastive similarity matrix" className="h-[560px] md:col-span-12" />
-        )}
+        <WorkflowPanel n={6} manifest={m} className="h-[420px] md:col-span-6" />
+        <AudioPanel n={7} clock={p.clock} manifest={m} className="h-[420px] md:col-span-6" />
       </div>
     </PanelGroup>
   );

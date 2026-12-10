@@ -8,7 +8,7 @@ export type { Side };
 export type EpisodeManifest = Omit<ArtifactManifest, "video" | "gloves"> & {
   id: string;
   collector: { id: string; name: string; email: string };
-  skill: { slug: string; name: string; category: string };
+  skill: EpisodeSkill;
   createdAt: string;
   sizeBytes: number | null;
   video: Record<Side, { count: number; width: number; height: number; timesMs: number[] }>;
@@ -29,10 +29,20 @@ export type EpisodeManifest = Omit<ArtifactManifest, "video" | "gloves"> & {
   audio?: Partial<Record<Side, { rate: number; startMs: number; durationMs: number }>>;
 };
 
+/** What the episode was recorded for: the app group (e.g. Hospital), the skill and its instructions. */
+export interface EpisodeSkill {
+  slug: string;
+  name: string;
+  category: string;
+  summary?: string;
+  instructions?: string;
+  group?: { key: string; title: string } | null;
+}
+
 interface Base {
   id: string;
   user: { id: string; name: string; email: string };
-  skill: { slug: string; name: string; category: string };
+  skill: EpisodeSkill;
   createdAt: Date;
   durationSec: number | null;
   sizeBytes: number | null;
