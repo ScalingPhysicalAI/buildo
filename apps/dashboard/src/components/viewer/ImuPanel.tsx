@@ -13,7 +13,7 @@ type Mode = "quat" | "euler";
 
 // The glove's 12 IMUs at the playhead: each one's orientation quaternion
 // exactly as recorded (w, x, y, z), or as roll / pitch / yaw, plus how far it
-// has turned from the start of the recording and how fast it's turning.
+// has turned since the start of the recording and how fast it's turning.
 export function ImuPanel({ n, clock, gloves, className }: { n?: number; clock: PlayerClock; gloves: GloveSides; className?: string }) {
   const first: Side = gloves.right ? "right" : "left";
   const [side, setSide] = useState<Side>(first);
@@ -64,7 +64,6 @@ function ImuTable({ g, clock, mode }: { g: GloveSide; clock: PlayerClock; mode: 
               <th>x</th>
               <th>y</th>
               <th>z</th>
-              <th title="Length of the quaternion; a valid orientation is 1.000">|q|</th>
             </>
           ) : (
             <>
@@ -73,16 +72,15 @@ function ImuTable({ g, clock, mode }: { g: GloveSide; clock: PlayerClock; mode: 
               <th>yaw</th>
             </>
           )}
-          <th title="Rotation since this sensor's first sample in the recording">Δ start</th>
-          <th title="How fast it is turning">°/s</th>
-          <th title="Share of this recording in which the sensor was sending">in rec.</th>
+          <th title="How far this sensor has turned since the start of the recording">Turned</th>
+          <th title="How fast it is turning right now, in degrees per second">Speed °/s</th>
         </tr>
       </thead>
       <tbody>
         {IMU_SLOTS.map((name, s) => {
           const q = i >= 0 ? rawQuat(g.track, i, s) : null;
-          const sp = q ? angularSpeed(g.track, i, s) : null;
           const e = q ? euler(q) : null;
+          const sp = q ? angularSpeed(g.track, i, s) : null;
           return (
             <tr key={name} className={`border-b border-line/60 text-right [&>td]:px-1.5 [&>td]:py-[3px] ${s === 10 ? "border-t border-line-strong" : ""}`}>
               <td className="text-left text-muted">{s}</td>
@@ -91,7 +89,7 @@ function ImuTable({ g, clock, mode }: { g: GloveSide; clock: PlayerClock; mode: 
                 {name}
               </td>
               {!q ? (
-                <td colSpan={mode === "quat" ? 7 : 5} className="text-center text-muted">
+                <td colSpan={mode === "quat" ? 6 : 5} className="text-center text-muted">
                   {cover[s] ? "not sending at this moment" : "never sent in this recording"}
                 </td>
               ) : (
@@ -102,7 +100,6 @@ function ImuTable({ g, clock, mode }: { g: GloveSide; clock: PlayerClock; mode: 
                       <td>{f3(q[1])}</td>
                       <td>{f3(q[2])}</td>
                       <td>{f3(q[3])}</td>
-                      <td className="text-muted">{Math.hypot(...q).toFixed(3)}</td>
                     </>
                   ) : (
                     <>
@@ -115,7 +112,6 @@ function ImuTable({ g, clock, mode }: { g: GloveSide; clock: PlayerClock; mode: 
                   <td className={sp !== null && sp > 180 ? "text-accent" : ""}>{sp === null ? "—" : sp.toFixed(0)}</td>
                 </>
               )}
-              <td className={cover[s] < 0.9 ? "text-warn" : "text-muted"}>{Math.round(cover[s] * 100)}%</td>
             </tr>
           );
         })}

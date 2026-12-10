@@ -189,7 +189,9 @@ export class Hand3D {
       let mat: T.MeshStandardMaterial = hardware;
       if (m.kind === "pad") {
         mat = new THREE.MeshStandardMaterial({ color: PAD_IDLE, roughness: 0.6 });
-        this.pads.push({ finger: m.finger!, channel: m.channel!, mat });
+        // FSRs are only on the fingertip for now: its pads share the 6 channels;
+        // pads further down the finger stay grey (sensors to come).
+        this.pads.push({ finger: m.finger!, channel: m.bone.endsWith("-distal") ? -1 : -2, mat });
       } else if (m.kind === "chip") {
         // One material per IMU slot, shared by its board and top plate.
         mat = this.imus[m.slot!] ??= new THREE.MeshStandardMaterial({ color: IMU_OFF, roughness: 0.4, emissive: 0x000000 });
@@ -197,6 +199,10 @@ export class Hand3D {
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.copy(world.get(m.bone)!).negate();
       this.bones.get(m.bone)!.add(mesh);
+    }
+    for (let f = 0; f < 5; f++) {
+      const tip = this.pads.filter((p) => p.finger === f && p.channel === -1);
+      tip.forEach((p, k) => (p.channel = Math.min(5, Math.floor((k * 6) / tip.length))));
     }
     return { root: shell, shell };
   }
@@ -297,7 +303,7 @@ export class Hand3D {
     // FSR pads: pressure colour (grey when off / that finger's board absent).
     for (const p of this.pads) {
       const lv = levels?.[p.finger];
-      if (!lv) p.mat.color.set(PAD_IDLE);
+      if (!lv || p.channel < 0) p.mat.color.set(PAD_IDLE);
       else p.mat.color.setStyle(heatColor(0.08 + 0.92 * lv[p.channel]).replace(/hsla\((.*),\s*[\d.]+\)$/, "hsl($1)"));
     }
     // IMU chips: cyan while sending.

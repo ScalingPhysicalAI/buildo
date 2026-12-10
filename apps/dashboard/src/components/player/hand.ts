@@ -202,11 +202,10 @@ type Prim =
   | { kind: "ball"; c: Vec3; r: number; finger: number }
   | { kind: "taxel"; c: Vec3; r: number; heat: number | null };
 
-// Each finger's FSR board has 6 channels. They're drawn as taxels on the
-// palm side of the finger, two side by side per phalanx, channel 0-1 on the
-// proximal phalanx, 2-3 middle, 4-5 distal (fingertip). This placement is a
-// drawing convention: the glove firmware only says "6 channels per finger".
-const TAXEL_PHALANX = [0, 0, 1, 1, 2, 2];
+// Each finger's FSR board has 6 channels, all on the fingertip (distal
+// phalanx). Drawn on its palm side as 3 rows of 2, channel 0-1 nearest the
+// joint, 4-5 at the tip.
+const TAXEL_ALONG = [0.25, 0.25, 0.55, 0.55, 0.85, 0.85];
 const TAXEL_SIDE = [-1, 1, -1, 1, -1, 1];
 
 function buildHand(R: (Quat | null)[], handedness: "left" | "right", taxels: (number[] | null)[] | null = null): Prim[] {
@@ -228,14 +227,13 @@ function buildHand(R: (Quat | null)[], handedness: "left" | "right", taxels: (nu
       const e = V.add(p, V.mul(Q.rot(q, dir), f.len[j]));
       const r = f.r * (1 - 0.1 * j);
       prims.push({ kind: "cap", a: p, b: e, r, tone: j ? 0 : 1 });
-      if (taxels) {
-        const m = V.mul(V.add(p, e), 0.5);
+      if (taxels && j === 2) {
         const palmar = Q.rot(q, [0, -1, 0]);
         const lateral = Q.rot(q, M([1, 0, 0]));
-        TAXEL_PHALANX.forEach((ph, c) => {
-          if (ph !== j) return;
+        TAXEL_ALONG.forEach((t, c) => {
           const heat = taxels[k] ? taxels[k]![c] : null;
-          prims.push({ kind: "taxel", c: V.add(V.add(m, V.mul(palmar, r * 0.92)), V.mul(lateral, TAXEL_SIDE[c] * r * 0.42)), r: r * 0.36, heat });
+          const m = V.add(p, V.mul(V.sub(e, p), t));
+          prims.push({ kind: "taxel", c: V.add(V.add(m, V.mul(palmar, r * 0.92)), V.mul(lateral, TAXEL_SIDE[c] * r * 0.4)), r: r * 0.3, heat });
         });
       }
       p = e;
