@@ -1,4 +1,3 @@
-import { requireCollectorAppOwner } from "@/server/access";
 import { audit } from "@/server/audit";
 import { requireStaffApi } from "@/server/auth";
 import { prisma } from "@/server/db";
@@ -8,7 +7,6 @@ import { skillCreateSchema, uniqueSkillSlug } from "@/server/skills";
 // Super admin or admin: add a skill to the app catalog under a group. It shows up in
 // the app the next time the Train tab loads.
 export const POST = handler(async (req: Request) => {
-  requireCollectorAppOwner();
   const { staff } = await requireStaffApi();
   const { groupId, ...data } = await body(req, skillCreateSchema);
   const group = await prisma.skillGroup.findUnique({ where: { id: groupId } });

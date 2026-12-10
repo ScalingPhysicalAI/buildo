@@ -1,11 +1,8 @@
 import { Layers, ListChecks } from "lucide-react";
 
-import { notFound } from "next/navigation";
-
 import { SkillsManager } from "@/components/admin/SkillsManager";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Stat } from "@/components/ui/Stat";
-import { BRAND } from "@/lib/brand";
 import { requireStaffPage } from "@/server/auth";
 import { prisma } from "@/server/db";
 
@@ -14,7 +11,6 @@ export const metadata = { title: "Skills" };
 export default async function SkillsPage() {
   await requireStaffPage();
   // The app's skills are managed from the Looni Dashboard only.
-  if (!BRAND.ownsCollectorApp) notFound();
   const [groups, recordings] = await Promise.all([
     prisma.skillGroup.findMany({
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
