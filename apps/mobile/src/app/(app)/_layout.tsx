@@ -1,7 +1,9 @@
 import { Glasses, GraduationCap, Settings as SettingsIcon } from "lucide-react-native";
 import { Redirect, Tabs } from "expo-router";
 import { ActivityIndicator, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { AppTour } from "../../components/AppTour";
 import { useAuth } from "../../lib/auth-context";
 import { useTheme } from "../../lib/theme-context";
 import { fonts } from "../../theme";
@@ -9,6 +11,7 @@ import { fonts } from "../../theme";
 export default function AppLayout() {
   const { user, isLoading } = useAuth();
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
 
   if (isLoading) {
     return (
@@ -21,39 +24,43 @@ export default function AppLayout() {
   if (!user) return <Redirect href="/login" />;
 
   return (
-    <Tabs
-      initialRouteName="train"
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: colors.accent,
-        tabBarInactiveTintColor: colors.textMuted,
-        tabBarStyle: {
-          backgroundColor: colors.surface,
-          borderTopColor: colors.border,
-          height: 84,
-          paddingTop: 8,
-        },
-        tabBarLabelStyle: {
-          fontFamily: fonts.bodyMedium,
-          fontSize: 11,
-        },
-      }}
-    >
-      <Tabs.Screen
-        name="train"
-        options={{ title: "Skills", tabBarIcon: ({ color, size }) => <GraduationCap color={color} size={size} /> }}
-      />
-      <Tabs.Screen
-        name="pair"
-        options={{ title: "Gadgets", tabBarIcon: ({ color, size }) => <Glasses color={color} size={size} /> }}
-      />
-      <Tabs.Screen
-        name="settings"
-        options={{ title: "Settings", tabBarIcon: ({ color, size }) => <SettingsIcon color={color} size={size} /> }}
-      />
-      <Tabs.Screen name="glasses-debug" options={{ href: null }} />
-      <Tabs.Screen name="glasses-stream" options={{ href: null }} />
-      <Tabs.Screen name="hotspot-settings" options={{ href: null }} />
-    </Tabs>
+    <View style={{ flex: 1 }}>
+      <Tabs
+        initialRouteName="train"
+        screenOptions={{
+          headerShown: false,
+          tabBarActiveTintColor: colors.accent,
+          tabBarInactiveTintColor: colors.textMuted,
+          tabBarStyle: {
+            backgroundColor: colors.surface,
+            borderTopColor: colors.border,
+            height: 60 + insets.bottom,
+            paddingTop: 8,
+            paddingBottom: insets.bottom + 6,
+          },
+          tabBarLabelStyle: {
+            fontFamily: fonts.bodyMedium,
+            fontSize: 11,
+          },
+        }}
+      >
+        <Tabs.Screen
+          name="train"
+          options={{ title: "Skills", tabBarIcon: ({ color, size }) => <GraduationCap color={color} size={size} /> }}
+        />
+        <Tabs.Screen
+          name="pair"
+          options={{ title: "Gadgets", tabBarIcon: ({ color, size }) => <Glasses color={color} size={size} /> }}
+        />
+        <Tabs.Screen
+          name="settings"
+          options={{ title: "Settings", tabBarIcon: ({ color, size }) => <SettingsIcon color={color} size={size} /> }}
+        />
+        <Tabs.Screen name="glasses-debug" options={{ href: null }} />
+        <Tabs.Screen name="glasses-stream" options={{ href: null }} />
+        <Tabs.Screen name="hotspot-settings" options={{ href: null }} />
+      </Tabs>
+      <AppTour />
+    </View>
   );
 }

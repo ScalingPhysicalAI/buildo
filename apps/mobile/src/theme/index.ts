@@ -35,6 +35,9 @@ export interface Colors {
   accent: string;
   accentSurface: string;
   white: string;
+  /** Dark backdrop for camera frames and the 3D glove, in both themes. */
+  stage: string;
+  stageText: string;
 }
 
 export const lightColors: Colors = {
@@ -65,6 +68,8 @@ export const lightColors: Colors = {
   accent: "#B4850F",
   accentSurface: "#F4E4B8",
   white: "#FFFFFF",
+  stage: "#171512",
+  stageText: "#A79A82",
 };
 
 export const darkColors: Colors = {
@@ -94,6 +99,8 @@ export const darkColors: Colors = {
   accent: "#E2C044",
   accentSurface: "#3A3014",
   white: "#FFFFFF",
+  stage: "#171512",
+  stageText: "#A79A82",
 };
 
 // Kept as a static default so any file not yet reading from useTheme()

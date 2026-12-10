@@ -1,10 +1,12 @@
 import { router } from "expo-router";
-import { ChevronRight, LogOut, Moon, User as UserIcon, Video, Wifi } from "lucide-react-native";
+import { ChevronRight, Compass, LogOut, Moon, User as UserIcon, Video, Wifi } from "lucide-react-native";
 import { useMemo } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Card } from "../../components/Card";
+import { Alert } from "../../lib/alert";
+import { restartTour, tourTarget } from "../../lib/app-tour";
 import { useAuth } from "../../lib/auth-context";
 import { useTheme, type ThemePreference } from "../../lib/theme-context";
 import { fonts, radii, spacing, type Colors } from "../../theme";
@@ -38,25 +40,31 @@ export default function SettingsScreen() {
         </View>
       </Card>
 
-      <Pressable onPress={() => router.push("/hotspot-settings")}>
-        <Card style={styles.row}>
+      <Card style={styles.group}>
+        <Pressable ref={tourTarget("hotspot")} collapsable={false} onPress={() => router.push("/hotspot-settings")} style={styles.groupRow} accessibilityRole="button">
           <View style={styles.rowIconWrap}>
             <Wifi size={18} color={colors.sandDark} />
           </View>
-          <Text style={styles.rowLabel}>Hotspot settings</Text>
+          <Text style={styles.rowLabel}>Hotspot</Text>
           <ChevronRight size={18} color={colors.textMuted} />
-        </Card>
-      </Pressable>
-
-      <Pressable onPress={() => router.push("/glasses-stream")}>
-        <Card style={styles.row}>
+        </Pressable>
+        <View style={styles.divider} />
+        <Pressable ref={tourTarget("preview")} collapsable={false} onPress={() => router.push("/glasses-stream")} style={styles.groupRow} accessibilityRole="button">
           <View style={styles.rowIconWrap}>
             <Video size={18} color={colors.sandDark} />
           </View>
           <Text style={styles.rowLabel}>Preview</Text>
           <ChevronRight size={18} color={colors.textMuted} />
-        </Card>
-      </Pressable>
+        </Pressable>
+        <View style={styles.divider} />
+        <Pressable onPress={restartTour} style={styles.groupRow} accessibilityRole="button">
+          <View style={styles.rowIconWrap}>
+            <Compass size={18} color={colors.sandDark} />
+          </View>
+          <Text style={styles.rowLabel}>App tour</Text>
+          <ChevronRight size={18} color={colors.textMuted} />
+        </Pressable>
+      </Card>
 
       <Card style={styles.themeCard}>
         <View style={styles.themeHeaderRow}>
@@ -69,7 +77,13 @@ export default function SettingsScreen() {
           {THEME_OPTIONS.map((opt) => {
             const active = preference === opt.pref;
             return (
-              <Pressable key={opt.pref} onPress={() => setPreference(opt.pref)} style={[styles.themeChip, active && styles.themeChipActive]}>
+              <Pressable
+                key={opt.pref}
+                onPress={() => setPreference(opt.pref)}
+                style={[styles.themeChip, active && styles.themeChipActive]}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: active }}
+              >
                 <Text style={[styles.themeChipText, active && styles.themeChipTextActive]}>{opt.label}</Text>
               </Pressable>
             );
@@ -77,7 +91,15 @@ export default function SettingsScreen() {
         </View>
       </Card>
 
-      <Pressable onPress={logout}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() =>
+          Alert.alert("Sign out?", undefined, [
+            { text: "Cancel", style: "cancel" },
+            { text: "Sign out", style: "destructive", onPress: logout },
+          ])
+        }
+      >
         <Card style={styles.row}>
           <View style={styles.rowIconWrap}>
             <LogOut size={18} color={colors.error} />
@@ -94,7 +116,7 @@ const makeStyles = (colors: Colors) =>
     scroll: {
       padding: spacing.lg,
       paddingBottom: spacing.xxl,
-      gap: spacing.sm,
+      gap: 12,
     },
     title: {
       fontFamily: fonts.display,
@@ -106,7 +128,6 @@ const makeStyles = (colors: Colors) =>
       flexDirection: "row",
       alignItems: "center",
       gap: spacing.sm,
-      marginBottom: spacing.sm,
     },
     accountIconWrap: {
       width: 46,
@@ -131,6 +152,22 @@ const makeStyles = (colors: Colors) =>
       flexDirection: "row",
       alignItems: "center",
       gap: spacing.sm,
+    },
+    group: {
+      padding: 0,
+      overflow: "hidden",
+    },
+    groupRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+      minHeight: 56,
+      paddingHorizontal: spacing.md,
+    },
+    divider: {
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: colors.borderStrong,
+      marginLeft: spacing.md + 36 + spacing.sm,
     },
     rowIconWrap: {
       width: 36,
@@ -161,7 +198,7 @@ const makeStyles = (colors: Colors) =>
     themeChip: {
       flex: 1,
       alignItems: "center",
-      paddingVertical: spacing.sm,
+      paddingVertical: 12,
       borderRadius: radii.md,
       backgroundColor: colors.backgroundAlt,
     },

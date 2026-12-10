@@ -1,10 +1,11 @@
 import { router, useFocusEffect } from "expo-router";
 import { Briefcase, ChevronRight, Hospital, House, Layers, Store, Upload, Warehouse } from "lucide-react-native";
 import { useCallback, useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Card } from "../../components/Card";
+import { tourTarget } from "../../lib/app-tour";
 import { useAuth } from "../../lib/auth-context";
 import { listSavedRecordings, type SavedRecording } from "../../lib/glasses/episode-storage";
 import { useSkills } from "../../lib/skills-context";
@@ -80,17 +81,33 @@ export default function TrainScreen() {
   const [greeting, setGreeting] = useState(pickGreeting);
   // Recordings still on the phone, i.e. not uploaded yet.
   const [waiting, setWaiting] = useState<SavedRecording[]>([]);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const reload = useCallback(
+    () =>
+      refreshCatalog().then(
+        () => setLoadFailed(false),
+        () => setLoadFailed(true)
+      ),
+    [refreshCatalog]
+  );
+  const onPullRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await reload();
+    setRefreshing(false);
+  }, [reload]);
 
   useFocusEffect(
     useCallback(() => {
       setGreeting(pickGreeting());
-      refreshCatalog().catch(() => {});
+      reload();
       try {
         setWaiting(listSavedRecordings());
       } catch (err) {
         console.warn("[train] couldn't list saved recordings:", err);
       }
-    }, [refreshCatalog])
+    }, [reload])
   );
 
   // Only real catalog skills (the debug screen's test recordings use made-up names).
@@ -100,6 +117,7 @@ export default function TrainScreen() {
     <ScrollView
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={[styles.scroll, { paddingTop: insets.top + spacing.sm }]}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onPullRefresh} tintColor={colors.sandDark} colors={[colors.accent]} />}
     >
       <Text style={styles.greeting}>Hi, {firstName}</Text>
       <Text style={styles.greetingSub}>{greeting}</Text>
@@ -119,15 +137,53 @@ export default function TrainScreen() {
         </Pressable>
       )}
 
-      {useCases.map((useCase) => (
-        <UseCaseCard key={useCase.key} useCase={useCase} catalog={catalog} />
-      ))}
+      <View ref={tourTarget("skills")} collapsable={false} style={styles.list}>
+        {catalog.length === 0 ? (
+          loadFailed ? (
+            <Card style={styles.emptyCard}>
+              <Text style={styles.emptyTitle}>Couldn&apos;t load skills</Text>
+              <Text style={styles.emptyText}>Check your internet, then pull down to refresh.</Text>
+            </Card>
+          ) : (
+            [0, 1, 2].map((i) => <View key={i} style={styles.skeleton} />)
+          )
+        ) : (
+          useCases.map((useCase) => <UseCaseCard key={useCase.key} useCase={useCase} catalog={catalog} />)
+        )}
+      </View>
     </ScrollView>
   );
 }
 
 const makeStyles = (colors: Colors) =>
   StyleSheet.create({
+    list: {
+      gap: 12,
+    },
+    skeleton: {
+      height: 112,
+      borderRadius: radii.lg,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      opacity: 0.6,
+    },
+    emptyCard: {
+      alignItems: "center",
+      paddingVertical: spacing.xl,
+    },
+    emptyTitle: {
+      fontFamily: fonts.bodySemiBold,
+      fontSize: 16,
+      color: colors.textPrimary,
+    },
+    emptyText: {
+      fontFamily: fonts.body,
+      fontSize: 13,
+      color: colors.textMuted,
+      marginTop: spacing.xs,
+      textAlign: "center",
+    },
     scroll: {
       padding: spacing.lg,
       paddingBottom: spacing.xxl,

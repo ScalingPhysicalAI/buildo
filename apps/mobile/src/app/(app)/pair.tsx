@@ -19,6 +19,8 @@ import {
   waitForBluetoothOn,
 } from "../../lib/ble/radio-status";
 import { useDevices, type ConnectionStatus } from "../../lib/device-context";
+import { friendlyError } from "../../lib/friendly-error";
+import { tourTarget } from "../../lib/app-tour";
 import { useTheme } from "../../lib/theme-context";
 import { fonts, radii, spacing, type Colors } from "../../theme";
 
@@ -47,7 +49,7 @@ function PulsingIcon({ active, children }: { active: boolean; children: React.Re
     );
     loop.start();
     return () => loop.stop();
-  }, [active]);
+  }, [active, pulse]);
 
   return <Animated.View style={{ transform: [{ scale: pulse }] }}>{children}</Animated.View>;
 }
@@ -71,56 +73,71 @@ function DeviceRow({
 }) {
   const { colors, mode } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const confirmDisconnect = () =>
+    Alert.alert(`Disconnect ${name}?`, undefined, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Disconnect", style: "destructive", onPress: onDisconnect },
+    ]);
   return (
-    <Card style={styles.deviceCard}>
-      <View style={styles.deviceTop}>
-        <View style={[styles.iconWrap, status === "connected" && styles.iconWrapConnected]}>
-          <PulsingIcon active={status === "connecting"}>{icon}</PulsingIcon>
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.deviceName} numberOfLines={2}>
-            {name}
-          </Text>
-          <View style={styles.statusRow}>
-            <StatusPill
-              label={STATUS_LABEL[status]}
-              tone={status === "connected" ? "success" : status === "connecting" ? "warning" : "neutral"}
-            />
-            {status === "connected" && battery != null ? (
-              <View style={styles.batteryInline}>
-                <Battery size={12} color={colors.textMuted} />
-                <Text style={styles.batteryText}>{battery}%</Text>
-              </View>
-            ) : null}
+    <Pressable
+      onPress={status === "disconnected" ? onConnect : undefined}
+      disabled={status !== "disconnected"}
+      accessibilityRole="button"
+      accessibilityLabel={status === "disconnected" ? `Connect ${name}` : name}
+      accessibilityState={{ busy: status === "connecting" }}
+    >
+      <Card style={styles.deviceCard}>
+        <View style={styles.deviceTop}>
+          <View style={[styles.iconWrap, status === "connected" && styles.iconWrapConnected]}>
+            <PulsingIcon active={status === "connecting"}>{icon}</PulsingIcon>
           </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.deviceName} numberOfLines={2}>
+              {name}
+            </Text>
+            <View style={styles.statusRow}>
+              <StatusPill
+                label={STATUS_LABEL[status]}
+                tone={status === "connected" ? "success" : status === "connecting" ? "warning" : "neutral"}
+              />
+              {status === "connected" && battery != null ? (
+                <View style={styles.batteryInline}>
+                  <Battery size={12} color={colors.textMuted} />
+                  <Text style={styles.batteryText}>{battery}%</Text>
+                </View>
+              ) : null}
+            </View>
+          </View>
+
+          {status === "connected" ? (
+            <Pressable onPress={confirmDisconnect} style={styles.disconnectBtn} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Disconnect ${name}`}>
+              <X size={16} color={colors.textMuted} />
+            </Pressable>
+          ) : (
+            <Pressable
+              onPress={onConnect}
+              disabled={status === "connecting"}
+              style={[
+                styles.connectBtn,
+                mode === "light" && styles.connectBtnLight,
+                status === "connecting" && styles.connectBtnBusy,
+              ]}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={`Connect ${name}`}
+            >
+              {status === "connecting" ? (
+                <ActivityIndicator size="small" color={colors.textMuted} />
+              ) : (
+                <Plug size={18} color={mode === "light" ? colors.sandDark : colors.black} />
+              )}
+            </Pressable>
+          )}
         </View>
 
-        {status === "connected" ? (
-          <Pressable onPress={onDisconnect} style={styles.disconnectBtn} hitSlop={8}>
-            <X size={16} color={colors.textMuted} />
-          </Pressable>
-        ) : (
-          <Pressable
-            onPress={onConnect}
-            disabled={status === "connecting"}
-            style={[
-              styles.connectBtn,
-              mode === "light" && styles.connectBtnLight,
-              status === "connecting" && styles.connectBtnBusy,
-            ]}
-            hitSlop={8}
-          >
-            {status === "connecting" ? (
-              <ActivityIndicator size="small" color={colors.textMuted} />
-            ) : (
-              <Plug size={18} color={mode === "light" ? colors.sandDark : colors.black} />
-            )}
-          </Pressable>
-        )}
-      </View>
-
-      {error ? <Text style={styles.connectErrorText}>{error}</Text> : null}
-    </Card>
+        {error ? <Text style={styles.connectErrorText}>{error}</Text> : null}
+      </Card>
+    </Pressable>
   );
 }
 
@@ -136,6 +153,7 @@ export default function PairScreen() {
   const [scannedDevices, setScannedDevices] = useState<Map<string, Device>>(new Map());
   const [bleConnecting, setBleConnecting] = useState<string | null>(null);
   const [bleScanError, setBleScanError] = useState<string | null>(null);
+  const [searched, setSearched] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -145,7 +163,7 @@ export default function PairScreen() {
         const bleState = await getBleState();
         if (cancelled) return;
         if (bleState !== BleState.PoweredOn) {
-          Alert.alert("Turn on Bluetooth", "Looni needs Bluetooth to connect to your glasses and gloves.", [
+          Alert.alert("Turn on Bluetooth", "Needed to connect your gadgets.", [
             { text: "Not now", style: "cancel" },
             {
               text: Platform.OS === "android" ? "Turn on" : "Open Settings",
@@ -181,7 +199,7 @@ export default function PairScreen() {
         if (cancelled || locationOn) return;
         Alert.alert(
           "Turn on Location",
-          "Android requires Location services to be on for Bluetooth scanning, even though Looni doesn't use your location.",
+          "Needed to find your gadgets.",
           [
             { text: "Not now", style: "cancel" },
             { text: "Open Settings", onPress: openLocationSettings },
@@ -208,6 +226,7 @@ export default function PairScreen() {
   }
 
   async function onStartScan() {
+    setSearched(true);
     setBleScanError(null);
     setScannedDevices(new Map());
     setScanning(true);
@@ -220,7 +239,7 @@ export default function PairScreen() {
         });
       });
     } catch (err) {
-      setBleScanError(err instanceof Error ? err.message : String(err));
+      setBleScanError(friendlyError(err));
       setScanning(false);
       return;
     }
@@ -244,12 +263,12 @@ export default function PairScreen() {
       } else {
         const side = gloveSideFromName(device);
         if (!side) {
-          throw new Error(`"${device.name ?? device.localName ?? device.id}" doesn't look like glasses or a glove -- not connecting.`);
+          throw new Error("not a gadget");
         }
         await (side === "left" ? devices.leftGloveSession : devices.rightGloveSession).connectBleToDeviceManually(device);
       }
     } catch (err) {
-      setBleScanError(err instanceof Error ? err.message : String(err));
+      setBleScanError(err instanceof Error && err.message === "not a gadget" ? "That's not a Looni gadget." : friendlyError(err));
     } finally {
       setBleConnecting(null);
     }
@@ -276,47 +295,48 @@ export default function PairScreen() {
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={[styles.scroll, { paddingTop: insets.top + spacing.md }]}
     >
-      <Text style={styles.title}>Pair your gear</Text>
-      <Text style={styles.subtitle}>Glasses and gloves connect over Bluetooth.</Text>
+      <Text style={styles.title}>Gadgets</Text>
+      <Text style={styles.subtitle}>Tap a gadget to connect.</Text>
 
-      <DeviceRow
-        icon={<Glasses size={22} color={devices.glasses === "connected" ? colors.success : colors.sandDark} />}
-        name="Stereo Vision Camera"
-        status={devices.glasses}
-        battery={devices.glasses_battery}
-        error={devices.glasses_error}
-        onConnect={devices.connectGlasses}
-        onDisconnect={() => devices.disconnect("glasses")}
-      />
+      <View ref={tourTarget("gadgets")} collapsable={false}>
+        <DeviceRow
+          icon={<Glasses size={22} color={devices.glasses === "connected" ? colors.success : colors.sandDark} />}
+          name="Stereo Vision Camera"
+          status={devices.glasses}
+          battery={devices.glasses_battery}
+          error={devices.glasses_error}
+          onConnect={devices.connectGlasses}
+          onDisconnect={() => devices.disconnect("glasses")}
+        />
 
-      <DeviceRow
-        icon={<Hand size={22} color={devices.leftGlove === "connected" ? colors.success : colors.sandDark} />}
-        name="Creators Glove (left)"
-        status={devices.leftGlove}
-        error={devices.leftGlove_error}
-        onConnect={() => devices.connectGlove("left")}
-        onDisconnect={() => devices.disconnect("left-glove")}
-      />
+        <DeviceRow
+          icon={<Hand size={22} color={devices.leftGlove === "connected" ? colors.success : colors.sandDark} />}
+          name="Creators Glove (left)"
+          status={devices.leftGlove}
+          error={devices.leftGlove_error}
+          onConnect={() => devices.connectGlove("left")}
+          onDisconnect={() => devices.disconnect("left-glove")}
+        />
 
-      <DeviceRow
-        icon={<Hand size={22} color={devices.rightGlove === "connected" ? colors.success : colors.sandDark} />}
-        name="Creators Glove (right)"
-        status={devices.rightGlove}
-        error={devices.rightGlove_error}
-        onConnect={() => devices.connectGlove("right")}
-        onDisconnect={() => devices.disconnect("right-glove")}
-      />
+        <DeviceRow
+          icon={<Hand size={22} color={devices.rightGlove === "connected" ? colors.success : colors.sandDark} />}
+          name="Creators Glove (right)"
+          status={devices.rightGlove}
+          error={devices.rightGlove_error}
+          onConnect={() => devices.connectGlove("right")}
+          onDisconnect={() => devices.disconnect("right-glove")}
+        />
+      </View>
 
-      <Card style={styles.scanBanner}>
-        <Pressable onPress={() => setScanOpen((v) => !v)} style={styles.scanBannerHeader}>
-          <View style={styles.debugIconWrap}>
-            <Bluetooth size={20} color={colors.sandDark} />
-          </View>
+      <View ref={tourTarget("scan")} collapsable={false}>
+        <Card style={styles.scanBanner}>
+          <Pressable onPress={() => setScanOpen((v) => !v)} style={styles.scanBannerHeader} accessibilityRole="button" accessibilityState={{ expanded: scanOpen }}>
+            <View style={styles.debugIconWrap}>
+              <Bluetooth size={20} color={colors.sandDark} />
+      </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.debugTitle}>Scan for nearby BLE devices</Text>
-            <Text style={styles.debugDetail}>
-              If &ldquo;Connect&rdquo; above can&apos;t find your glasses, scan and pick the device by hand.
-            </Text>
+            <Text style={styles.debugTitle}>Find nearby gadgets</Text>
+            <Text style={styles.debugDetail}>Can&apos;t connect? Search and pick yours.</Text>
           </View>
           {scanOpen ? <ChevronDown size={18} color={colors.textMuted} /> : <ChevronRight size={18} color={colors.textMuted} />}
         </Pressable>
@@ -324,9 +344,9 @@ export default function PairScreen() {
         {scanOpen ? (
           <View style={styles.scanPanel}>
             {!scanning ? (
-              <Button label="Scan nearby (15s)" variant="secondary" onPress={onStartScan} />
+              <Button label="Search" variant="secondary" onPress={onStartScan} />
             ) : (
-              <Button label="Stop scan" variant="secondary" onPress={onStopScan} />
+              <Button label="Stop" variant="secondary" onPress={onStopScan} />
             )}
             {bleScanError ? <Text style={styles.connectErrorText}>{bleScanError}</Text> : null}
             {namedScannedDevices.map((device) => (
@@ -337,23 +357,20 @@ export default function PairScreen() {
                 style={styles.scanDeviceRow}
               >
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.scanDeviceName}>
-                    {device.name ?? device.localName}
-                    {isLikelyGlasses(device) || isLikelyGlove(device) ? " ✓" : ""}
-                  </Text>
-                  <Text style={styles.scanDeviceDetail}>
-                    {device.id} · {device.rssi ?? "?"} dBm
-                  </Text>
+                  <Text style={styles.scanDeviceName}>{device.name ?? device.localName}</Text>
+                  {isLikelyGlasses(device) || isLikelyGlove(device) ? <Text style={styles.scanDeviceDetail}>Looks like yours</Text> : null}
                 </View>
                 <Text style={styles.scanConnectLabel}>{bleConnecting === device.id ? "Connecting…" : "Connect"}</Text>
               </Pressable>
             ))}
-            {scanning && namedScannedDevices.length === 0 ? (
-              <Text style={styles.debugDetail}>Scanning… named devices will appear here as they&apos;re found.</Text>
+            {scanning && namedScannedDevices.length === 0 ? <Text style={styles.debugDetail}>Searching…</Text> : null}
+            {!scanning && searched && namedScannedDevices.length === 0 ? (
+              <Text style={styles.debugDetail}>No gadgets found. Make sure they&apos;re switched on, then search again.</Text>
             ) : null}
           </View>
         ) : null}
       </Card>
+      </View>
 
       {/* Hidden from Gadgets for now, per explicit request -- not deleted,
           just unreachable from here. Route itself still works
@@ -414,7 +431,7 @@ const makeStyles = (colors: Colors) =>
     lineHeight: 20,
   },
   deviceCard: {
-    marginBottom: spacing.md,
+    marginBottom: 12,
   },
   deviceTop: {
     flexDirection: "row",

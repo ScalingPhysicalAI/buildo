@@ -14,11 +14,14 @@ export interface LiveAudioHandle {
 
 const HTML = `<!doctype html><html><head><meta charset="utf-8"></head><body><script>
 var ctx = null, next = 0, on = false;
+var played = 0;
+function report() { window.ReactNativeWebView.postMessage(JSON.stringify({ type: "state", state: ctx ? ctx.state : "none", played: played })); }
 function start() {
   if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
-  ctx.resume(); on = true; next = 0;
+  ctx.resume().then(report, report); on = true; next = 0; report();
 }
-function stop() { on = false; if (ctx) ctx.suspend(); }
+function stop() { on = false; if (ctx) ctx.suspend(); report(); }
+setInterval(function () { if (on) report(); }, 1000);
 function play(b64) {
   if (!on || !ctx) return;
   // not allowed to play yet: ask again, and drop this piece rather than queue it up
@@ -30,7 +33,7 @@ function play(b64) {
   var now = ctx.currentTime;
   // keep ~150 ms ahead; if we fell behind or drifted too far ahead, start again from now
   if (next < now + 0.05 || next > now + 1.0) next = now + 0.15;
-  var src = ctx.createBufferSource(); src.buffer = buf; src.connect(ctx.destination); src.start(next);
+  var src = ctx.createBufferSource(); src.buffer = buf; src.connect(ctx.destination); src.start(next); played++;
   next += buf.duration;
 }
 function onMessage(e) {
@@ -39,10 +42,13 @@ function onMessage(e) {
 }
 window.addEventListener("message", onMessage);
 document.addEventListener("message", onMessage);
-window.ReactNativeWebView.postMessage("ready");
+window.ReactNativeWebView.postMessage(JSON.stringify({ type: "ready" }));
 </script></body></html>`;
 
-export const LiveAudio = forwardRef<LiveAudioHandle, { muted: boolean }>(function LiveAudio({ muted }, ref) {
+/** What the speaker is doing, for the screen: "starting", "playing", "blocked" (the phone won't let it play) or "muted". */
+export type SpeakerState = "muted" | "starting" | "playing" | "blocked";
+
+export const LiveAudio = forwardRef<LiveAudioHandle, { muted: boolean; onState?: (s: SpeakerState) => void }>(function LiveAudio({ muted, onState }, ref) {
   const web = useRef<WebView>(null);
   const ready = useRef(false);
   const pending = useRef<Uint8Array[]>([]);
@@ -72,16 +78,26 @@ export const LiveAudio = forwardRef<LiveAudioHandle, { muted: boolean }>(functio
   useEffect(() => {
     pending.current = [];
     pendingBytes.current = 0;
+    onState?.(muted ? "muted" : "starting");
     if (ready.current) send({ type: muted ? "off" : "on" });
-  }, [muted, send]);
+  }, [muted, send, onState]);
 
   const onMessage = useCallback(
     (e: WebViewMessageEvent) => {
-      if (e.nativeEvent.data !== "ready") return;
-      ready.current = true;
-      send({ type: muted ? "off" : "on" });
+      let m: { type: string; state?: string; played?: number };
+      try {
+        m = JSON.parse(e.nativeEvent.data);
+      } catch {
+        return;
+      }
+      if (m.type === "ready") {
+        ready.current = true;
+        send({ type: muted ? "off" : "on" });
+      } else if (m.type === "state" && !muted) {
+        onState?.(m.state === "running" ? ((m.played ?? 0) > 0 ? "playing" : "starting") : m.state === "suspended" ? "blocked" : "starting");
+      }
     },
-    [muted, send]
+    [muted, send, onState]
   );
 
   return (

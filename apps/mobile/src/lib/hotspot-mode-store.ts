@@ -16,7 +16,8 @@ const PASSWORD_KEY = "buildo.hotspot.manual.password";
 
 export async function getHotspotMode(): Promise<HotspotMode> {
   const raw = await AsyncStorage.getItem(MODE_KEY);
-  return raw === "manual" ? "manual" : "local-only";
+  // The phone's own hotspot is the default; the app-made one is opt-in.
+  return raw === "local-only" ? "local-only" : "manual";
 }
 
 export async function setHotspotMode(mode: HotspotMode): Promise<void> {

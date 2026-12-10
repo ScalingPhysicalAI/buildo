@@ -9,7 +9,7 @@
 // or immediately on Cancel/leaving this screen.
 import { Buffer } from "buffer";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { ChevronDown, ChevronLeft, ChevronUp, Circle, Square, Trash2, Upload, Volume2, VolumeX } from "lucide-react-native";
+import { AlertTriangle, ChevronDown, ChevronLeft, ChevronUp, Circle, Square, Trash2, Upload, Volume2, VolumeX } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -28,9 +28,9 @@ import { formatBytes } from "../../lib/glasses/recording-upload";
 import { useNotifications } from "../../lib/notifications-context";
 import type { AudioRtpPacket, RtpJpegFrame } from "../../lib/glasses/rtsp-client";
 import { parseRtpHeader } from "../../lib/glasses/rtp-jpeg";
-import { LiveAudio, type LiveAudioHandle } from "../../components/LiveAudio";
+import { LiveAudio, type LiveAudioHandle, type SpeakerState } from "../../components/LiveAudio";
 import { useSkills } from "../../lib/skills-context";
-import { TestUnsupportedError } from "../../lib/glasses/glasses-session";
+import { friendlyError } from "../../lib/friendly-error";
 import type { GloveSession, GloveSessionState } from "../../lib/gloves/glove-session";
 import type { WireHandPacket } from "../../lib/gloves/protocol";
 import { useTheme } from "../../lib/theme-context";
@@ -78,9 +78,22 @@ function useElapsedWhileTesting(isTesting: boolean): number {
 // still left.
 const TEST_TARGET_SECONDS = 300;
 
+const STATE_LABEL: Record<string, string> = {
+  ble_ready: "Ready",
+  ble_connecting: "Connecting…",
+  ble_disconnected: "Not connected",
+  idle: "Not connected",
+  starting_wifi: "Starting…",
+  testing: "Live",
+  stopping: "Stopping…",
+  recording: "Recording",
+  streaming: "Recording",
+};
+
 function formatTestRow(state: string, elapsedSeconds: number): string {
-  if (elapsedSeconds <= 0) return state;
-  return `${state} -- ${elapsedSeconds}s / ${TEST_TARGET_SECONDS}s`;
+  const label = STATE_LABEL[state] ?? "Not connected";
+  if (state !== "testing" || elapsedSeconds <= 0) return label;
+  return `${label} · ${formatDuration(elapsedSeconds)} / ${formatDuration(TEST_TARGET_SECONDS)}`;
 }
 
 // One glove's own test-session state + live packet -- side-specific label
@@ -158,6 +171,7 @@ export default function TestConnectionScreen() {
   // push below the fold (up to 40 lines, easily the single tallest thing
   // on this screen). Expand on demand instead of always showing it.
   const [logExpanded, setLogExpanded] = useState(false);
+  const [hand, setHand] = useState<"left" | "right">("right");
 
   const pushLog = useCallback((line: string) => {
     setLog((prev) => [`${new Date().toLocaleTimeString()}  ${line}`, ...prev].slice(0, 40));
@@ -196,6 +210,7 @@ export default function TestConnectionScreen() {
   const micRef = useRef({ side: null as "left" | "right" | null, packets: 0, encrypted: 0, sumSq: 0, n: 0 });
   const [mic, setMic] = useState<{ side: "left" | "right" | null; packets: number; encrypted: number; level: number }>({ side: null, packets: 0, encrypted: 0, level: 0 });
   const [speakerOn, setSpeakerOn] = useState(false);
+  const [speakerState, setSpeakerState] = useState<SpeakerState>("muted");
   const onAudio = useCallback((side: "left" | "right", p: AudioRtpPacket) => {
     const m = micRef.current;
     if (!p.test) {
@@ -266,9 +281,9 @@ export default function TestConnectionScreen() {
       if (nothing) {
         rec.discard();
         reloadSaved();
-        Alert.alert("Nothing was recorded", "No video or glove data arrived while recording. Check the live feed is showing, then try again.");
+        Alert.alert("Nothing recorded", "No data arrived. Please try again.");
       } else if (reason) {
-        Alert.alert("Recording saved", `${reason} ${formatDuration(summary.durationSec)} saved -- upload it below.`);
+        Alert.alert("Recording saved", `${formatDuration(summary.durationSec)} saved. Upload it below.`);
       }
     },
     [reloadSaved]
@@ -304,7 +319,7 @@ export default function TestConnectionScreen() {
   }
 
   function onDelete(rec: SavedRecording) {
-    Alert.alert("Delete this recording?", `${formatDuration(rec.durationSec)} of ${rec.skillName}. It hasn't been uploaded, so it will be gone for good.`, [
+    Alert.alert("Delete recording?", "It hasn't been uploaded yet.", [
       { text: "Keep it", style: "cancel" },
       {
         text: "Delete",
@@ -381,7 +396,7 @@ export default function TestConnectionScreen() {
 
   // The test session ending (time limit, Cancel, a device dropping) ends the recording too.
   useEffect(() => {
-    if (recording && !isTesting) stopRecording("The test session ended, so recording stopped.");
+    if (recording && !isTesting) stopRecording("ended");
   }, [recording, isTesting, stopRecording]);
 
   // Glasses and both gloves each start their own Wi-Fi join independently
@@ -404,7 +419,7 @@ export default function TestConnectionScreen() {
     setRightGloveTestError(null);
     setWarnings([]);
     if (!anyReady) {
-      setGlassesTestError("Connect over Bluetooth first (glasses and/or a glove) from the Pair screen.");
+      setGlassesTestError("Please connect your gadgets first.");
       return;
     }
     setBusy(true);
@@ -418,7 +433,8 @@ export default function TestConnectionScreen() {
         const result = await session.startTest();
         setWarnings(result.warnings);
       } catch (err) {
-        setGlassesTestError(err instanceof TestUnsupportedError ? err.message : `Glasses: ${err instanceof Error ? err.message : String(err)}`);
+        pushLog(`glasses: test failed (${err instanceof Error ? err.message : String(err)})`);
+        setGlassesTestError(friendlyError(err, "glasses"));
       }
     }
 
@@ -431,7 +447,7 @@ export default function TestConnectionScreen() {
         await glove.startTest();
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
-        setError(`${label}: ${message}`);
+        setError(friendlyError(err, label.toLowerCase()));
         pushLog(`${label}: test failed (${message})`);
       }
     }
@@ -451,13 +467,15 @@ export default function TestConnectionScreen() {
     setBusy(false);
   }
 
+  const errors = [isBusyElsewhere ? "A recording is running. Stop it first." : null, glassesTestError, leftGloveTestError, rightGloveTestError].filter((e): e is string => !!e);
+  const live = isTesting || isStarting;
+
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={[styles.scroll, { paddingTop: insets.top + spacing.md }]}>
-      <Pressable onPress={() => router.back()} style={styles.backBtn} hitSlop={12}>
+      <Pressable onPress={() => router.back()} style={styles.backBtn} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back">
         <ChevronLeft size={22} color={colors.textPrimary} />
       </Pressable>
       <Text style={styles.title}>Preview</Text>
-      <Text style={styles.subtitle}>Live feed from the test mode. Pick a skill and press Record to save it and upload it to the dashboard.</Text>
 
       <Section title="Status">
         <Row label="Glasses" value={formatTestRow(glassesState, glassesElapsed)} />
@@ -465,40 +483,124 @@ export default function TestConnectionScreen() {
         <Row label="Right glove" value={formatTestRow(right.state, right.elapsed)} />
       </Section>
 
-      {isBusyElsewhere ? <Text style={styles.errorText}>A real recording is already running -- stop it first.</Text> : null}
-      {glassesTestError ? <Text style={styles.errorText}>{glassesTestError}</Text> : null}
-      {leftGloveTestError ? <Text style={styles.errorText}>{leftGloveTestError}</Text> : null}
-      {rightGloveTestError ? <Text style={styles.errorText}>{rightGloveTestError}</Text> : null}
-      {warnings.map((w, i) => (
-        <Text key={i} style={styles.warnText}>
-          ⚠ {w}
-        </Text>
-      ))}
+      {errors.length ? (
+        <View style={[styles.notice, styles.noticeError]}>
+          <AlertTriangle size={16} color={colors.error} />
+          <View style={styles.noticeBody}>
+            {errors.map((e) => (
+              <Text key={e} style={styles.noticeText}>
+                {e}
+              </Text>
+            ))}
+          </View>
+        </View>
+      ) : null}
+      {warnings.length ? (
+        <View style={[styles.notice, styles.noticeWarn]}>
+          <AlertTriangle size={16} color={colors.sandDark} />
+          <View style={styles.noticeBody}>
+            {warnings.map((w, i) => (
+              <Text key={i} style={styles.noticeText}>
+                {w}
+              </Text>
+            ))}
+          </View>
+        </View>
+      ) : null}
 
-      <View style={styles.commandRow}>
-        <Button
-          label={isTesting || isStarting ? "Testing…" : "Start test"}
-          loading={(busy && !isTesting) || isStarting}
-          disabled={busy || isTesting || isStarting || isBusyElsewhere || !anyReady}
-          onPress={onStartTest}
-          style={styles.commandBtn}
-        />
-        <Button
-          label={busy && (isTesting || isStarting) ? "Stopping…" : "Cancel"}
-          variant="secondary"
-          loading={busy && (isTesting || isStarting)}
-          disabled={busy || (!isTesting && !isStarting)}
-          onPress={onCancel}
-          style={styles.commandBtn}
-        />
-      </View>
-      {!anyReady ? <Text style={styles.sectionHint}>Connect over Bluetooth from the Pair screen first.</Text> : null}
+      {live ? (
+        <Button label={busy ? "Stopping…" : "Stop"} variant="danger" loading={busy} disabled={busy} onPress={onCancel} icon={<Square size={16} color={colors.white} />} style={styles.mainBtn} />
+      ) : (
+        <Button label="Start" loading={busy} disabled={busy || isBusyElsewhere || !anyReady} onPress={onStartTest} style={styles.mainBtn} />
+      )}
+      {!anyReady && !live ? (
+        <Pressable onPress={() => router.navigate("/(app)/pair")} hitSlop={8} accessibilityRole="link">
+          <Text style={styles.connectHint}>
+            Connect your gadgets first. <Text style={styles.connectLink}>Open Gadgets ›</Text>
+          </Text>
+        </Pressable>
+      ) : null}
 
-      <Section title="Record for upload">
-        <Pressable onPress={() => !recording && setPickingSkill(true)} style={styles.skillPicker} disabled={recording}>
+      <Section title="Stereo Vision">
+        <View style={styles.videoBox}>
+          <View>
+            <Text style={styles.camLabel}>Left</Text>
+            {leftRtsp ? (
+              <GlassesVideoPanel label="Left" url={leftRtsp} localPort={15000} localAddress={gatewayIp} onLog={pushLog} onFrame={onLeftFrame} onAudioPacket={onLeftAudio} hideLabel />
+            ) : (
+              <View style={styles.camEmpty}>
+                <Text style={styles.camEmptyText}>{glassesState === "starting_wifi" ? "Connecting…" : isTesting ? "Glasses not connected" : "Press Start to see video"}</Text>
+              </View>
+            )}
+          </View>
+          <View>
+            <Text style={styles.camLabel}>Right</Text>
+            {rightRtsp ? (
+              <GlassesVideoPanel label="Right" url={rightRtsp} localPort={15010} localAddress={gatewayIp} onLog={pushLog} onFrame={onRightFrame} onAudioPacket={onRightAudio} hideLabel />
+            ) : (
+              <View style={styles.camEmpty}>
+                <Text style={styles.camEmptyText}>{glassesState === "starting_wifi" ? "Connecting…" : isTesting ? "Glasses not connected" : "Press Start to see video"}</Text>
+              </View>
+            )}
+          </View>
+        </View>
+      </Section>
+
+      {live || mic.packets || mic.encrypted ? (
+        <Section title="Microphone">
+          {mic.packets ? (
+            <>
+              <View style={styles.micBar}>
+                <View style={[styles.micLevel, { width: `${Math.round(mic.level * 100)}%` }]} />
+              </View>
+              <Pressable
+                onPress={() => setSpeakerOn((v) => !v)}
+                style={[styles.speakerButton, speakerOn && styles.speakerButtonOn]}
+                accessibilityRole="button"
+                accessibilityLabel={speakerOn ? "Mute the glasses microphone" : "Listen to the glasses microphone"}
+              >
+                {speakerOn ? <VolumeX size={18} color={colors.accent} /> : <Volume2 size={18} color={colors.textPrimary} />}
+                <Text style={[styles.speakerLabel, speakerOn && { color: colors.accent }]}>{speakerOn ? "Mute" : "Listen"}</Text>
+              </Pressable>
+              {speakerOn && speakerState !== "playing" ? (
+                <Text style={styles.sectionHint}>{speakerState === "blocked" ? "No sound. Turn up the volume and tap again." : "Starting…"}</Text>
+              ) : null}
+              <LiveAudio ref={speakerRef} muted={!speakerOn} onState={setSpeakerState} />
+            </>
+          ) : mic.encrypted ? (
+            <Text style={styles.sectionHint}>Audio is encrypted. Listen to it on the dashboard.</Text>
+          ) : (
+            <Text style={styles.sectionHint}>Waiting for audio…</Text>
+          )}
+        </Section>
+      ) : null}
+
+      <Section title="Gloves">
+        <View style={styles.handTabs} accessibilityRole="tablist">
+          {(["left", "right"] as const).map((h) => (
+            <Pressable
+              key={h}
+              onPress={() => setHand(h)}
+              style={[styles.handTab, hand === h && styles.handTabActive]}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: hand === h }}
+            >
+              <Text style={[styles.handTabText, hand === h && styles.handTabTextActive]}>{h === "left" ? "Left" : "Right"}</Text>
+            </Pressable>
+          ))}
+        </View>
+        {hand === "left" ? (
+          <GloveHandView key="left" packet={left.packet} handedness="left" persistKey="left" />
+        ) : (
+          <GloveHandView key="right" packet={right.packet} handedness="right" persistKey="right" />
+        )}
+      </Section>
+
+      <Section title="Record">
+        <Pressable onPress={() => !recording && setPickingSkill(true)} style={styles.skillPicker} disabled={recording} accessibilityRole="button" accessibilityLabel="Choose a skill">
           <Text style={styles.skillPickerLabel}>Skill</Text>
           <Text style={[styles.skillPickerValue, !skill && styles.skillPickerEmpty]} numberOfLines={1}>
-            {skill ? `${skill.name} · ${skill.category}` : "Choose a skill…"}
+            {skill ? skill.name : "Choose a skill"}
           </Text>
           <ChevronDown size={16} color={colors.textMuted} />
         </Pressable>
@@ -506,36 +608,27 @@ export default function TestConnectionScreen() {
           <>
             <View style={styles.recRow}>
               <Circle size={12} color={colors.recording} fill={colors.recording} />
-              <Text style={styles.recText}>
-                Recording {formatDuration(recStats.elapsedSec)} · {recStats.frames} frames · {recStats.gloveFrames} glove packets
-              </Text>
+              <Text style={styles.recText}>Recording {formatDuration(recStats.elapsedSec)}</Text>
             </View>
-            <Button label="Stop & save" icon={<Square size={16} color={colors.white} />} onPress={() => stopRecording()} style={styles.recBtn} />
+            <Button label="Stop and save" variant="danger" icon={<Square size={16} color={colors.white} />} onPress={() => stopRecording()} style={styles.recBtn} />
           </>
         ) : (
-          <Button
-            label="Record"
-            icon={<Circle size={16} color={colors.white} />}
-            onPress={onRecord}
-            disabled={!isTesting || !!uploading}
-            style={styles.recBtn}
-          />
+          <Button label="Record" icon={<Circle size={16} color={colors.black} />} onPress={onRecord} disabled={!isTesting || !!uploading} style={styles.recBtn} />
         )}
-        {!isTesting && !recording ? <Text style={styles.sectionHint}>Start the test first; Record saves what the live feed shows.</Text> : null}
+        {!isTesting && !recording ? <Text style={styles.sectionHint}>Press Start to record.</Text> : null}
       </Section>
 
       {saved.length > 0 && (
-        <Section title="Saved preview recordings">
+        <Section title="Saved recordings">
           {saved.map((rec) => (
             <View key={rec.episodeName} style={styles.savedCard}>
               <Text style={styles.savedTitle}>
                 {rec.skillName} · {formatDuration(rec.durationSec)}
               </Text>
-              <Text style={styles.sectionHint}>{rec.recordedAt ? new Date(rec.recordedAt).toLocaleString() : ""} · not uploaded yet</Text>
+              <Text style={styles.sectionHint}>{rec.recordedAt ? new Date(rec.recordedAt).toLocaleString() : ""}</Text>
               {uploads[rec.episodeName] && uploads[rec.episodeName]!.totalBytes > 0 && (
                 <Text style={styles.sectionHint}>
-                  Uploading {Math.floor((uploads[rec.episodeName]!.sentBytes / uploads[rec.episodeName]!.totalBytes) * 100)}% ·{" "}
-                  {formatBytes(uploads[rec.episodeName]!.sentBytes)} of {formatBytes(uploads[rec.episodeName]!.totalBytes)}. Keep the app open.
+                  Uploading {Math.floor((uploads[rec.episodeName]!.sentBytes / uploads[rec.episodeName]!.totalBytes) * 100)}% · {formatBytes(uploads[rec.episodeName]!.totalBytes)}
                 </Text>
               )}
               <View style={styles.commandRow}>
@@ -549,7 +642,7 @@ export default function TestConnectionScreen() {
                 />
                 <Button
                   label="Upload"
-                  icon={<Upload size={16} color={colors.white} />}
+                  icon={<Upload size={16} color={colors.black} />}
                   onPress={() => onUpload(rec)}
                   loading={rec.episodeName in uploads}
                   disabled={!!uploading}
@@ -564,7 +657,7 @@ export default function TestConnectionScreen() {
       <Modal visible={pickingSkill} transparent animationType="fade" onRequestClose={() => setPickingSkill(false)}>
         <Pressable style={styles.modalBackdrop} onPress={() => setPickingSkill(false)}>
           <Pressable style={[styles.modalSheet, { paddingBottom: insets.bottom + spacing.md }]} onPress={() => undefined}>
-            <Text style={styles.sectionTitle}>Which skill is this recording for?</Text>
+            <Text style={styles.sectionTitle}>Choose a skill</Text>
             <ScrollView style={{ maxHeight: 420, marginTop: spacing.sm }}>
               {catalog.map((c) => (
                 <Pressable
@@ -579,85 +672,31 @@ export default function TestConnectionScreen() {
                   <Text style={styles.skillOptionCat}>{c.category}</Text>
                 </Pressable>
               ))}
-              {!catalog.length ? <Text style={styles.sectionHint}>No skills loaded. Check you&apos;re signed in and online.</Text> : null}
+              {!catalog.length ? <Text style={styles.sectionHint}>No skills yet. Check your internet.</Text> : null}
             </ScrollView>
           </Pressable>
         </Pressable>
       </Modal>
 
-      {leftRtsp || rightRtsp ? (
-        <Section title="Live video">
-          <View style={styles.videoBox}>
-            <GlassesVideoPanel label="Left (master)" url={leftRtsp} localPort={15000} localAddress={gatewayIp} onLog={pushLog} onFrame={onLeftFrame} onAudioPacket={onLeftAudio} />
-            <GlassesVideoPanel label="Right (slave)" url={rightRtsp} localPort={15010} localAddress={gatewayIp} onLog={pushLog} onFrame={onRightFrame} onAudioPacket={onRightAudio} />
-          </View>
-        </Section>
-      ) : null}
-
-      {mic.packets || mic.encrypted ? (
-        <Section title="Microphone">
-          {mic.packets ? (
-            <>
-              <Text style={styles.sectionHint}>
-                {mic.side === "left" ? "Left" : "Right"} glasses · {mic.packets} packets{recording ? " · recording" : ""}
-              </Text>
-              <View style={styles.micBar}>
-                <View style={[styles.micLevel, { width: `${Math.round(mic.level * 100)}%` }]} />
-              </View>
-              <View style={styles.micRow}>
-                <Pressable
-                  onPress={() => setSpeakerOn((v) => !v)}
-                  style={[styles.speakerButton, speakerOn && styles.speakerButtonOn]}
-                  accessibilityRole="button"
-                  accessibilityLabel={speakerOn ? "Mute the glasses microphone" : "Listen to the glasses microphone"}
-                >
-                  {speakerOn ? <Volume2 size={18} color={colors.accent} /> : <VolumeX size={18} color={colors.textMuted} />}
-                  <Text style={[styles.speakerLabel, speakerOn && { color: colors.accent }]}>{speakerOn ? "Listening" : "Muted"}</Text>
-                </Pressable>
-              </View>
-              <LiveAudio ref={speakerRef} muted={!speakerOn} />
-            </>
-          ) : (
-            <Text style={styles.sectionHint}>Audio is arriving encrypted ({mic.encrypted} packets): it&apos;s saved with recordings and readable on the dashboard, not here.</Text>
-          )}
-        </Section>
-      ) : null}
-
-      {/* Always shown, regardless of connection state -- the dummy-data
-          toggle has to be reachable even with nothing connected yet, not
-          hidden behind the very condition it exists to let you skip. */}
-      <Section title="Glove hand view">
-        <View style={styles.handsRow}>
-          <View style={styles.handsCol}>
-            <GloveHandView packet={left.packet} handedness="left" compact label="Left" persistKey="left" />
-          </View>
-          <View style={styles.handsCol}>
-            <GloveHandView packet={right.packet} handedness="right" compact label="Right" persistKey="right" />
-          </View>
-        </View>
-      </Section>
-
-      <Card style={styles.logCard}>
-        <Pressable onPress={() => setLogExpanded((v) => !v)} style={styles.logHeader}>
-          <Text style={styles.sectionTitle}>Log{log.length > 0 ? ` (${log.length})` : ""}</Text>
+      {__DEV__ ? (
+        <Card style={styles.logCard}>
+          <Pressable onPress={() => setLogExpanded((v) => !v)} style={styles.logHeader} accessibilityRole="button">
+            <Text style={styles.sectionTitle}>Log{log.length > 0 ? ` (${log.length})` : ""}</Text>
+            {logExpanded ? <ChevronUp size={18} color={colors.textMuted} /> : <ChevronDown size={18} color={colors.textMuted} />}
+          </Pressable>
           {logExpanded ? (
-            <ChevronUp size={18} color={colors.textMuted} />
-          ) : (
-            <ChevronDown size={18} color={colors.textMuted} />
-          )}
-        </Pressable>
-        {logExpanded ? (
-          <>
-            <LogActions lines={log} onClear={() => setLog([])} />
-            {log.length === 0 ? <Text style={styles.sectionHint}>Nothing yet.</Text> : null}
-            {log.map((line, i) => (
-              <Text key={i} style={styles.logLine}>
-                {line}
-              </Text>
-            ))}
-          </>
-        ) : null}
-      </Card>
+            <>
+              <LogActions lines={log} onClear={() => setLog([])} />
+              {log.length === 0 ? <Text style={styles.sectionHint}>Nothing yet.</Text> : null}
+              {log.map((line, i) => (
+                <Text key={i} style={styles.logLine}>
+                  {line}
+                </Text>
+              ))}
+            </>
+          ) : null}
+        </Card>
+      ) : null}
     </ScrollView>
   );
 }
@@ -682,13 +721,47 @@ const makeStyles = (colors: Colors) =>
     height: 8,
     backgroundColor: colors.accent,
   },
-  micRow: {
+  notice: {
     flexDirection: "row",
     gap: spacing.sm,
-    marginTop: spacing.sm,
-    flexWrap: "wrap",
+    borderRadius: radii.md,
+    padding: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  noticeError: {
+    backgroundColor: colors.errorSurface,
+  },
+  noticeWarn: {
+    backgroundColor: colors.sandSurface,
+  },
+  noticeBody: {
+    flex: 1,
+    gap: 2,
+  },
+  noticeText: {
+    fontFamily: fonts.body,
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.textPrimary,
+  },
+  mainBtn: {
+    marginBottom: spacing.sm,
+  },
+  connectHint: {
+    fontFamily: fonts.body,
+    fontSize: 13,
+    color: colors.textMuted,
+    textAlign: "center",
+    marginBottom: spacing.md,
+  },
+  connectLink: {
+    fontFamily: fonts.bodySemiBold,
+    color: colors.sandDark,
   },
   speakerButton: {
+    alignSelf: "flex-start",
+    minHeight: 44,
+    marginTop: spacing.md,
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.xs,
@@ -706,6 +779,7 @@ const makeStyles = (colors: Colors) =>
     color: colors.textMuted,
   },
   logHeader: {
+    minHeight: 44,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -784,8 +858,8 @@ const makeStyles = (colors: Colors) =>
   },
   recText: {
     fontFamily: fonts.technical,
-    fontSize: 12,
-    color: colors.textPrimary,
+    fontSize: 14,
+    color: colors.recording,
   },
   recBtn: {
     marginTop: spacing.md,
@@ -834,25 +908,51 @@ const makeStyles = (colors: Colors) =>
   commandBtn: {
     flex: 1,
   },
-  handsRow: {
+  handTabs: {
     flexDirection: "row",
-    gap: spacing.sm,
+    alignSelf: "stretch",
+    backgroundColor: colors.surface,
+    borderRadius: radii.pill,
+    padding: 3,
     marginTop: spacing.sm,
+    marginBottom: spacing.sm,
   },
-  handsCol: {
+  handTab: {
     flex: 1,
+    alignItems: "center",
+    paddingVertical: 10,
+    borderRadius: radii.pill,
   },
-  errorText: {
+  handTabActive: {
+    backgroundColor: colors.accent,
+  },
+  handTabText: {
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 13,
+    color: colors.textMuted,
+  },
+  handTabTextActive: {
+    color: colors.black,
+  },
+  camLabel: {
+    fontFamily: fonts.technical,
+    fontSize: 11,
+    color: colors.stageText,
+    textTransform: "uppercase",
+    marginBottom: 4,
+  },
+  camEmpty: {
+    width: "100%",
+    aspectRatio: 640 / 480,
+    borderRadius: radii.md,
+    backgroundColor: colors.stage,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  camEmptyText: {
     fontFamily: fonts.body,
     fontSize: 12,
-    color: colors.error,
-    marginTop: spacing.sm,
-  },
-  warnText: {
-    fontFamily: fonts.body,
-    fontSize: 12,
-    color: colors.sandDark,
-    marginTop: 4,
+    color: colors.stageText,
   },
   videoBox: {
     // Stacked, not side-by-side -- full width each, one above the other,

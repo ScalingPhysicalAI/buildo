@@ -28,6 +28,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "../../components/Button";
 import { GlassesVideoPanel } from "../../components/GlassesVideoPanel";
 import { Alert } from "../../lib/alert";
+import { friendlyError } from "../../lib/friendly-error";
 import { useDevices } from "../../lib/device-context";
 import { formatDuration } from "../../lib/format";
 import { deleteSavedRecording, EpisodeRecorder, freeDiskBytes, listSavedRecordings, type SavedRecording } from "../../lib/glasses/episode-storage";
@@ -298,12 +299,12 @@ export default function SkillDetailScreen() {
   const readyGloves = (["left", "right"] as Side[]).filter((s) => gloveStates[s] === "ble_ready");
   const blocker = !glassesReady
     ? glassesState === "testing" || glassesState === "starting_wifi" || glassesState === "stopping"
-      ? "The glasses are busy (a Preview test may still be running). Wait a moment, or end it on the Preview screen."
-      : "Connect your glasses first."
+      ? "The glasses are busy. Please stop Preview first."
+      : "Please connect your glasses."
     : readyGloves.length === 0
-      ? "Connect at least one glove first."
+      ? "Please connect a glove."
       : roomMinutes !== null && roomMinutes < MIN_START_MINUTES
-        ? `Your phone has room for only about ${roomMinutes} min of recording. Upload or delete old recordings to free space.`
+        ? "Phone storage is full. Upload or delete old recordings."
         : null;
 
   async function handleStartRecording() {
@@ -311,7 +312,7 @@ export default function SkillDetailScreen() {
     if (blocker) {
       Alert.alert("Can't start yet", blocker, [
         { text: "OK", style: "cancel" },
-        ...(!glassesReady || readyGloves.length === 0 ? [{ text: "Connect devices", onPress: () => router.push("/(app)/pair") }] : []),
+        ...(!glassesReady || readyGloves.length === 0 ? [{ text: "Connect", onPress: () => router.push("/(app)/pair") }] : []),
       ]);
       return;
     }
@@ -347,7 +348,7 @@ export default function SkillDetailScreen() {
       devices.glassesSession.startRecording(episodeName).then(
         () => setSteps((s) => ({ ...s, glasses: { state: "started" } })),
         (err) => {
-          setSteps((s) => ({ ...s, glasses: { state: "failed", detail: errorText(err) } }));
+          setSteps((s) => ({ ...s, glasses: { state: "failed", detail: friendlyError(err, "glasses") } }));
           throw err;
         }
       ),
@@ -357,7 +358,7 @@ export default function SkillDetailScreen() {
           .then(
             () => setSteps((s) => ({ ...s, [side]: { state: "started" } })),
             (err) => {
-              setSteps((s) => ({ ...s, [side]: { state: "failed", detail: errorText(err) } }));
+              setSteps((s) => ({ ...s, [side]: { state: "failed", detail: friendlyError(err, `${side} glove`) } }));
               throw err;
             }
           )
@@ -372,10 +373,10 @@ export default function SkillDetailScreen() {
     const glassesOk = glassesResult.status === "fulfilled" && devices.glassesSession.state === "recording";
     if (!glassesOk || startedGloves.length === 0) {
       const lines = [
-        !glassesOk ? `Glasses: ${glassesResult.status === "rejected" ? errorText(glassesResult.reason) : "didn't start"}` : null,
-        ...gloveResults.filter((g) => g.r.status === "rejected").map((g) => `${g.side === "left" ? "Left" : "Right"} glove: ${errorText((g.r as PromiseRejectedResult).reason)}`),
-      ].filter(Boolean);
-      await abortStart("Recording didn't start", `${lines.join("\n\n")}\n\nNothing was recorded. Check the devices are on and close to the phone, then try again.`);
+        !glassesOk ? (glassesResult.status === "rejected" ? friendlyError(glassesResult.reason, "glasses") : "The glasses didn't start.") : null,
+        ...gloveResults.filter((g) => g.r.status === "rejected").map((g) => friendlyError((g.r as PromiseRejectedResult).reason, `${g.side} glove`)),
+      ].filter((l): l is string => !!l);
+      await abortStart("Couldn't start", [...new Set(lines)].join("\n"));
       return;
     }
     glovesInUse.current = startedGloves;
@@ -576,7 +577,7 @@ export default function SkillDetailScreen() {
   }
 
   function handleDelete(rec: SavedRecording) {
-    Alert.alert("Delete this recording?", `${formatDuration(rec.durationSec)} of ${rec.skillName}. It hasn't been uploaded, so it will be gone for good.`, [
+    Alert.alert("Delete recording?", "It hasn't been uploaded yet.", [
       { text: "Keep it", style: "cancel" },
       {
         text: "Delete",
@@ -628,7 +629,7 @@ export default function SkillDetailScreen() {
         <View style={[styles.cameraOverlay, { paddingTop: insets.top + spacing.lg, minHeight: windowHeight }]}>
           <View style={[styles.liveBadge, recording && !anyStalled ? styles.liveBadgeOn : null, anyStalled && recording ? styles.liveBadgeBad : null]}>
             <View style={[styles.dot, { backgroundColor: recording ? (anyStalled ? colors.recording : colors.success) : colors.textMuted }]} />
-            <Text style={styles.liveBadgeText}>
+            <Text style={[styles.liveBadgeText, { color: !recording ? "rgba(255,255,255,0.7)" : anyStalled ? colors.recording : colors.success }]}>
               {phase === "starting" ? "Starting devices…" : phase === "saving" ? "Saving…" : anyStalled ? "Data interrupted" : "Recording · all data arriving"}
             </Text>
           </View>
@@ -677,22 +678,22 @@ export default function SkillDetailScreen() {
               <Text style={styles.cameraTimer}>{formatDuration(elapsed)}</Text>
               <Text style={styles.cameraHint}>{formatBytes(bytes)} saved on the phone</Text>
               <View style={styles.recordControlsRow}>
-                <Pressable onPress={handleStopRecording} disabled={!canStop} style={styles.recordButtonWrap}>
+                <Pressable onPress={handleStopRecording} disabled={!canStop} style={styles.recordButtonWrap} accessibilityRole="button" accessibilityLabel="Stop recording">
                   <Animated.View style={[styles.recordRing, { transform: [{ scale: ring }] }]} />
                   <View style={[styles.stopButton, !canStop && styles.stopButtonDisabled]}>
                     <Square size={26} color={colors.white} fill={colors.white} />
                   </View>
                 </Pressable>
               </View>
-              <Text style={styles.cameraHint}>{!canStop ? `Keep recording — ${MIN_RECORDING_SECONDS - elapsed}s more` : "Tap stop when you're done"}</Text>
+              <Text style={styles.cameraHint}>{!canStop ? `${MIN_RECORDING_SECONDS - elapsed}s more` : "Tap stop when you're done"}</Text>
             </>
           ) : phase === "starting" ? (
             <>
-              <Text style={styles.cameraHint}>The timer starts once video and glove data are actually arriving.</Text>
+              <Text style={styles.cameraHint}>Starting your gadgets…</Text>
               <Button label="Cancel" variant="secondary" onPress={handleCancelStart} style={{ alignSelf: "stretch" }} />
             </>
           ) : (
-            <Text style={styles.cameraHint}>Stopping the devices and saving the recording…</Text>
+            <Text style={styles.cameraHint}>Saving…</Text>
           )}
         </View>
       </ScrollView>
@@ -710,7 +711,7 @@ export default function SkillDetailScreen() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={[styles.container, { paddingTop: insets.top + spacing.md, paddingBottom: spacing.xl }]}>
-      <Pressable onPress={closeOrGoHome} style={styles.closeBtn} hitSlop={12}>
+      <Pressable onPress={closeOrGoHome} style={styles.closeBtn} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close">
         <X size={20} color={colors.textPrimary} />
       </Pressable>
 
@@ -738,7 +739,7 @@ export default function SkillDetailScreen() {
             </View>
           )}
           {current && uploadLabel(current) && <Text style={styles.progressText}>{uploadLabel(current)}</Text>}
-          {uploading && <Text style={styles.reviewMeta}>You can leave this screen; the upload continues (see the bell on the Skills tab). Keep the app open. If it stops, tap Upload again; it continues where it left off.</Text>}
+          {uploading && <Text style={styles.reviewMeta}>Uploading continues if you leave this screen. Keep the app open.</Text>}
           <View style={styles.reviewActions}>
             <Button
               label="Delete"
@@ -750,7 +751,7 @@ export default function SkillDetailScreen() {
             />
             <Button
               label="Upload"
-              icon={<Upload size={18} color={colors.white} />}
+              icon={<Upload size={18} color={colors.black} />}
               onPress={() => current && handleUpload(current)}
               loading={!!current && current.episodeName in uploads}
               disabled={!current || !!uploading}
@@ -797,7 +798,7 @@ export default function SkillDetailScreen() {
                 />
                 <Button
                   label="Upload"
-                  icon={<Upload size={18} color={colors.white} />}
+                  icon={<Upload size={18} color={colors.black} />}
                   onPress={() => handleUpload(rec)}
                   loading={rec.episodeName in uploads}
                   disabled={!!uploading}
@@ -825,7 +826,7 @@ export default function SkillDetailScreen() {
           )}
           {displayStatus === "available" || displayStatus === "rerecord" ? (
             <>
-              <Button label="Start recording" onPress={handleStartRecording} disabled={!!blocker} style={{ marginTop: spacing.lg }} />
+              <Button label="Start recording" onPress={handleStartRecording} style={{ marginTop: spacing.lg }} />
               <Button
                 label="Preview"
                 variant="secondary"
@@ -841,7 +842,7 @@ export default function SkillDetailScreen() {
           ) : (
             <View style={styles.statusCard}>
               <Text style={styles.statusText}>That recording didn&apos;t go through. You can record again.</Text>
-              <Button label="Record again" onPress={handleStartRecording} disabled={!!blocker} style={{ marginTop: spacing.md }} />
+              <Button label="Record again" onPress={handleStartRecording} style={{ marginTop: spacing.md }} />
             </View>
           )}
         </>
@@ -873,7 +874,7 @@ const makeStyles = (colors: Colors) =>
   },
   name: {
     fontFamily: fonts.display,
-    fontSize: 24,
+    fontSize: 28,
     color: colors.textPrimary,
   },
   categoryRow: {
@@ -1136,7 +1137,7 @@ const makeStyles = (colors: Colors) =>
     fontFamily: fonts.bodyMedium,
     fontSize: 14,
     color: colors.white,
-    width: 130,
+    width: 110,
   },
   healthDetail: {
     flex: 1,
@@ -1151,17 +1152,17 @@ const makeStyles = (colors: Colors) =>
     marginVertical: spacing.xs,
   },
   liveBadgeOn: {
-    backgroundColor: "rgba(46,160,67,0.25)",
+    backgroundColor: `${colors.success}40`,
   },
   liveBadgeBad: {
-    backgroundColor: "rgba(220,38,38,0.35)",
+    backgroundColor: `${colors.error}59`,
   },
   warning: {
     alignSelf: "stretch",
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
-    backgroundColor: "rgba(220,38,38,0.35)",
+    backgroundColor: `${colors.error}59`,
     borderRadius: radii.md,
     padding: spacing.sm,
   },

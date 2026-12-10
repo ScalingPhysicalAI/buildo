@@ -69,8 +69,8 @@ function useGloveConnection(side: GloveSide) {
     const unsubConnectError = session.on("bleConnectError", ({ notFound }) => {
       setError(
         notFound
-          ? "Scan if device is in range."
-          : `Couldn't connect to the ${label}. Try again.`
+          ? `Couldn't find the ${label}. Bring it closer.`
+          : `Couldn't connect. Please try again.`
       );
     });
 
@@ -143,8 +143,8 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
     const unsubConnectError = session.on("bleConnectError", ({ notFound }) => {
       setGlassesError(
         notFound
-          ? "Scan if device is in range."
-          : "Couldn't connect to the glasses. Try again."
+          ? "Couldn't find the glasses. Bring them closer."
+          : "Couldn't connect. Please try again."
       );
     });
 

@@ -7,7 +7,7 @@
 // screen is just where the user enters those by hand, once.
 import { useCallback, useMemo, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
-import { ChevronLeft, Eye, EyeOff } from "lucide-react-native";
+import { Check, ChevronLeft, Eye, EyeOff } from "lucide-react-native";
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -27,7 +27,7 @@ export default function HotspotSettingsScreen() {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const [mode, setMode] = useState<HotspotMode>("local-only");
+  const [mode, setMode] = useState<HotspotMode>("manual");
   const [ssid, setSsid] = useState("");
   const [password, setPassword] = useState("");
   const [passwordVisible, setPasswordVisible] = useState(false);
@@ -64,8 +64,8 @@ export default function HotspotSettingsScreen() {
       // this is the achievable half: get them straight to the one screen
       // they need, and remind them the fields below still need typing.
       Alert.alert(
-        "Turn on your phone's Hotspot",
-        "Go to Settings > Hotspot & tethering and turn it on, then come back here and enter its name and password below. The app can't read those for you -- Android doesn't allow that.",
+        "Turn on your hotspot",
+        "Then enter its name and password here.",
         [
           { text: "Not now", style: "cancel" },
           { text: "Open Settings", onPress: openHotspotSettings },
@@ -92,25 +92,17 @@ export default function HotspotSettingsScreen() {
 
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={[styles.scroll, { paddingTop: insets.top + spacing.md }]}>
-      <Pressable onPress={() => router.back()} style={styles.backBtn} hitSlop={12}>
+      <Pressable onPress={() => router.back()} style={styles.backBtn} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back">
         <ChevronLeft size={22} color={colors.textPrimary} />
       </Pressable>
-      <Text style={styles.title}>Hotspot settings</Text>
-      <Text style={styles.subtitle}>
-        Glasses and gloves both join Wi-Fi through a hotspot the app creates. If that keeps dropping mid-session,
-        try switching to your phone&apos;s own regular Hotspot instead -- you turn it on yourself in Settings, and tell
-        the app its name and password here.
-      </Text>
+      <Text style={styles.title}>Hotspot</Text>
+      <Text style={styles.subtitle}>Your gadgets connect to your phone through its hotspot.</Text>
 
       <Card style={styles.section}>
         <View style={styles.toggleRow}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.toggleLabel}>Use my phone&apos;s regular Hotspot</Text>
-            <Text style={styles.toggleDetail}>
-              {mode === "manual"
-                ? "On -- glasses/gloves will join the network below instead of an auto-generated one."
-                : "Off -- using the app's own auto-generated hotspot (default)."}
-            </Text>
+            <Text style={styles.toggleLabel}>Use phone&apos;s hotspot</Text>
+            <Text style={styles.toggleDetail}>{mode === "manual" ? "Recommended" : "Off: the app makes its own hotspot"}</Text>
           </View>
           <Switch
             value={mode === "manual"}
@@ -120,50 +112,51 @@ export default function HotspotSettingsScreen() {
         </View>
       </Card>
 
+      {mode === "manual" ? (
+        <Card style={styles.section}>
+          <Text style={styles.sectionTitle}>Hotspot details</Text>
+          <Text style={styles.helpText}>Same name and password as in your phone&apos;s settings.</Text>
+
+          <TextField label="Hotspot name" value={ssid} onChangeText={setSsid} autoCapitalize="none" autoCorrect={false} placeholder="e.g. Pixel_1234" />
+          <TextField
+            label="Password"
+            value={password}
+            onChangeText={setPassword}
+            autoCapitalize="none"
+            autoCorrect={false}
+            secureTextEntry={!passwordVisible}
+            placeholder="Hotspot password"
+            rightElement={
+              <Pressable onPress={() => setPasswordVisible((v) => !v)} hitSlop={8} accessibilityRole="button" accessibilityLabel={passwordVisible ? "Hide password" : "Show password"}>
+                {passwordVisible ? (
+                  <EyeOff size={18} color={colors.textMuted} />
+                ) : (
+                  <Eye size={18} color={colors.textMuted} />
+                )}
+              </Pressable>
+            }
+          />
+
+          <Button label={saved ? "Saved" : "Save"} onPress={onSave} disabled={ssid.trim().length === 0 || password.length === 0} />
+        </Card>
+      ) : null}
+
       <Card style={styles.section}>
-        <Text style={styles.sectionTitle}>Your phone&apos;s Hotspot</Text>
-        <Text style={styles.helpText}>
-          Turn this on yourself first, in Settings &gt; Hotspot &amp; tethering -- the app can&apos;t do that for you.
-          Then enter the same name and password you set there.
-        </Text>
-
-        <TextField label="Network name (SSID)" value={ssid} onChangeText={setSsid} autoCapitalize="none" autoCorrect={false} placeholder="e.g. Pixel_1234" />
-        <TextField
-          label="Password"
-          value={password}
-          onChangeText={setPassword}
-          autoCapitalize="none"
-          autoCorrect={false}
-          secureTextEntry={!passwordVisible}
-          placeholder="Hotspot password"
-          rightElement={
-            <Pressable onPress={() => setPasswordVisible((v) => !v)} hitSlop={8}>
-              {passwordVisible ? (
-                <EyeOff size={18} color={colors.textMuted} />
-              ) : (
-                <Eye size={18} color={colors.textMuted} />
-              )}
-            </Pressable>
-          }
-        />
-
-        <Button label={saved ? "Saved" : "Save"} onPress={onSave} disabled={ssid.trim().length === 0 || password.length === 0} />
-      </Card>
-
-      <Card style={styles.section}>
-        <Text style={styles.sectionTitle}>Check it&apos;s on</Text>
-        <Text style={styles.helpText}>Confirms the phone currently has a hotspot network up, before you start a session.</Text>
+        <Text style={styles.sectionTitle}>Is it on?</Text>
         <Button
-          label={detectState === "checking" ? "Checking…" : "Check now"}
+          label={detectState === "checking" ? "Checking…" : "Check"}
           variant="secondary"
           loading={detectState === "checking"}
           onPress={onCheckNow}
         />
-        {detectState === "found" ? <Text style={styles.detectFound}>Hotspot detected ✓</Text> : null}
+        {detectState === "found" ? <View style={styles.detectRow}>
+            <Check size={16} color={colors.success} />
+            <Text style={styles.detectFound}>Hotspot is on</Text>
+          </View> : null}
         {detectState === "not-found" ? (
           <>
-            <Text style={styles.detectNotFound}>Not detected -- turn it on in Settings first, then check again.</Text>
-            <Button label="Open Hotspot settings" variant="secondary" onPress={openHotspotSettings} style={styles.openSettingsBtn} />
+            <Text style={styles.detectNotFound}>Hotspot is off. Please turn it on.</Text>
+            <Button label="Open settings" variant="secondary" onPress={openHotspotSettings} style={styles.openSettingsBtn} />
           </>
         ) : null}
       </Card>
@@ -189,7 +182,7 @@ const makeStyles = (colors: Colors) =>
   },
   title: {
     fontFamily: fonts.display,
-    fontSize: 26,
+    fontSize: 28,
     color: colors.textPrimary,
   },
   subtitle: {
@@ -233,11 +226,16 @@ const makeStyles = (colors: Colors) =>
     marginTop: 2,
     lineHeight: 16,
   },
+  detectRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: spacing.sm,
+  },
   detectFound: {
     fontFamily: fonts.bodyMedium,
     fontSize: 13,
     color: colors.success,
-    marginTop: spacing.sm,
   },
   detectNotFound: {
     fontFamily: fonts.body,
