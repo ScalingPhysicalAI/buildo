@@ -28,6 +28,30 @@ const SHELL = 0x7d8691;
 const HARDWARE = 0x2c3036;
 const PAD_IDLE = 0x50555c;
 
+/**
+ * Where each of a fingertip's 6 FSR inputs sits, as traced from the glove PCB
+ * (glasses/tools/dashboard.html, "Force-sensor map"): seen from the palm with
+ * the finger pointing up, [along the finger, across (+ = right)] in cm from the
+ * centre of the fingertip pads. ch0 middle, ch1 lower left,
+ * ch2 upper left, ch3 top, ch4 lower right, ch5 upper right. The thumb board's
+ * two sides are swapped (ch1 <-> ch4, ch2 <-> ch5).
+ */
+const FSR_STAR: [number, number][] = [
+  [-0.22, 0],
+  [-0.46, -0.75],
+  [0.27, -0.8],
+  [0.6, 0],
+  [-0.46, 0.75],
+  [0.27, 0.8],
+];
+const THUMB_SWAP = [0, 4, 5, 3, 1, 2];
+
+/** Centre of a part (bounding sphere), in the model's rest space. */
+function centreOf(g: THREE.BufferGeometry): THREE.Vector3 | null {
+  g.computeBoundingSphere();
+  return g.boundingSphere ? g.boundingSphere.center.clone() : null;
+}
+
 interface GloveFile {
   side: "left" | "right";
   bones: { name: string; parent: string | null; pos: [number, number, number] }[];
@@ -61,7 +85,7 @@ function readGlove(): { meta: GloveFile; blob: ArrayBuffer; base: number } {
 class Glove {
   private bones = new Map<string, THREE.Bone>();
   private rest = new Map<string, THREE.Quaternion>();
-  private pads: { finger: number; channel: number; mat: THREE.MeshStandardMaterial }[] = [];
+  private pads: { finger: number; channels: number[]; mat: THREE.MeshStandardMaterial; bone: string; centre: THREE.Vector3 | null }[] = [];
   private imus: THREE.MeshStandardMaterial[] = [];
   private grid: THREE.GridHelper;
   private renderer: THREE.WebGLRenderer;
@@ -180,9 +204,8 @@ class Glove {
       let mat = hardware;
       if (m.kind === "pad") {
         mat = new THREE.MeshStandardMaterial({ color: PAD_IDLE, roughness: 0.6 });
-        // FSRs are only on the fingertip for now: its pads share the 6 channels;
-        // pads further down the finger stay grey (sensors to come).
-        this.pads.push({ finger: m.finger!, channel: m.bone.endsWith("-distal") ? -1 : -2, mat });
+        // Lit by the fingertip FSRs it stands for (see mapFsrPads); the rest stay grey.
+        this.pads.push({ finger: m.finger!, channels: [], mat, bone: m.bone, centre: centreOf(geo) });
       } else if (m.kind === "chip") {
         mat = this.imus[m.slot!] ??= new THREE.MeshStandardMaterial({ color: IMU_OFF, roughness: 0.4, emissive: 0x000000 });
       }
@@ -190,12 +213,74 @@ class Glove {
       mesh.position.copy(world.get(m.bone)!).negate();
       this.bones.get(m.bone)!.add(mesh);
     }
-    for (let f = 0; f < 5; f++) {
-      const tip = this.pads.filter((p) => p.finger === f && p.channel === -1);
-      tip.forEach((p, k) => (p.channel = Math.min(5, Math.floor((k * 6) / tip.length))));
-    }
+    this.mapFsrPads(world);
     return shell;
   }
+
+  /**
+   * Links each fingertip FSR channel to the model's own pad where the glove PCB
+   * puts that sensor (FSR_STAR): the fingertip pads are placed in a frame
+   * measured from the model (along = distal joint -> tip, n = towards the pads,
+   * right = screen-right looking at the palm), then channels and pads are
+   * matched one to one by the closest overall fit. A finger with fewer than 6
+   * pads lights its nearest pad for the spare channel too.
+   */
+  private mapFsrPads(world: Map<string, THREE.Vector3>) {
+    FINGERS.forEach((f, fi) => {
+      const D = world.get(SEGMENTS[fi][2]);
+      const E = world.get(`${f}-tip`);
+      const tip = this.pads.filter((p) => p.finger === fi && p.bone === SEGMENTS[fi][2] && p.centre);
+      if (!D || !E || !tip.length) return;
+      const a = E.clone().sub(D).normalize();
+      const C = tip.reduce((acc, p) => acc.add(p.centre!), E.clone().multiplyScalar(0)).divideScalar(tip.length);
+      const rel = C.clone().sub(D);
+      const nrm = rel.clone().sub(a.clone().multiplyScalar(rel.dot(a))).normalize();
+      const right = nrm.clone().negate().cross(a).normalize();
+      // Pads on the palm side, in cm in that frame.
+      const pads = tip
+        .filter((p) => p.centre!.clone().sub(D).dot(nrm) > 0.002)
+        .map((p) => {
+          const v = p.centre!.clone().sub(C);
+          return { p, x: v.dot(a) * 100, y: v.dot(right) * 100 };
+        });
+      const target = (ch: number) => FSR_STAR[fi === 0 ? THUMB_SWAP[ch] : ch];
+      const cost = (ch: number, k: number) => (target(ch)[0] - pads[k].x) ** 2 + (target(ch)[1] - pads[k].y) ** 2;
+      // Best one-to-one match (at most 7 pads x 6 channels: brute force is instant).
+      let best: number[] = [];
+      let bestCost = Infinity;
+      const pick: number[] = [];
+      const used = new Set<number>();
+      const go = (ch: number, sum: number) => {
+        if (sum >= bestCost) return;
+        if (ch === 6) {
+          [best, bestCost] = [[...pick], sum];
+          return;
+        }
+        let any = false;
+        for (let k = 0; k < pads.length; k++) {
+          if (used.has(k)) continue;
+          any = true;
+          used.add(k);
+          pick.push(k);
+          go(ch + 1, sum + cost(ch, k));
+          pick.pop();
+          used.delete(k);
+        }
+        if (!any || pads.length < 6) {
+          pick.push(-1); // this channel gets no pad of its own
+          go(ch + 1, sum + (any ? 4 : 0));
+          pick.pop();
+        }
+      };
+      go(0, 0);
+      best.forEach((k, ch) => {
+        if (k < 0) k = pads.reduce((b, _, j) => (cost(ch, j) < cost(ch, b) ? j : b), 0);
+        if (pads[k]) pads[k].p.channels.push(ch);
+      });
+    });
+  }
+
+
 
   resize() {
     const w = window.innerWidth;
@@ -233,8 +318,13 @@ class Glove {
     });
     for (const p of this.pads) {
       const lv = levels?.[p.finger];
-      if (!lv || p.channel < 0) p.mat.color.set(PAD_IDLE);
-      else p.mat.color.setStyle(heatColor(0.08 + 0.92 * (lv[p.channel] ?? 0)));
+      if (!lv || !p.channels.length) {
+        p.mat.color.set(PAD_IDLE);
+        p.mat.emissive.set(0x000000);
+        continue;
+      }
+      p.mat.color.setStyle(heatColor(0.08 + 0.92 * Math.max(...p.channels.map((c) => lv[c] ?? 0))));
+      p.mat.emissive.copy(p.mat.color).multiplyScalar(0.55); // glow: readable from any angle
     }
     this.imus.forEach((m, s) => {
       if (!m) return;

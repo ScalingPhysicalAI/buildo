@@ -17,7 +17,7 @@
 //   - Only when the server has checked that every file is really there
 //     (POST /collections/:id/finalize) is the recording deleted from the phone.
 import { deactivateKeepAwake, activateKeepAwakeAsync } from "expo-keep-awake";
-import { File, FileMode, Paths, UploadType } from "expo-file-system";
+import { Directory, File, FileMode, Paths, UploadType } from "expo-file-system";
 
 import { getToken, SERVER_URL } from "../api";
 import { EPISODE_UPLOAD_URL } from "../skills-api";
@@ -191,9 +191,13 @@ async function mpuRequest(pathname: string, collectionId: string, contentType: s
   });
 }
 
+/** Temp part files an upload is using right now (never swept). */
+const livePartNames = new Set<string>();
+
 /** Writes bytes [offset, offset+length) of `source` to a temp file, for the native uploader. */
 function slice(source: File, offset: number, length: number): File {
   const part = new File(Paths.cache, `upload-part-${Date.now()}-${Math.random().toString(36).slice(2)}.bin`);
+  livePartNames.add(part.name);
   part.create({ overwrite: true });
   const src = source.open(FileMode.ReadOnly);
   const out = part.open(FileMode.Truncate);
@@ -257,6 +261,7 @@ async function putInParts(
               if (!etag) throw new Error("storage didn't confirm the part");
               return etag;
             } finally {
+              livePartNames.delete(part.name);
               if (part.exists) part.delete();
             }
           })
@@ -306,9 +311,28 @@ async function finalize(collectionId: string, files: { pathname: string; size: n
   });
 }
 
+/**
+ * Deletes temporary upload pieces (and old zips) left in the app's cache by an
+ * upload that was cut off (app killed, phone restarted). Recording data must
+ * never linger on the phone once it isn't needed. Parts of an upload that is
+ * running right now are left alone.
+ */
+export function clearUploadLeftovers() {
+  try {
+    for (const item of Paths.cache.list()) {
+      if (item instanceof Directory) continue;
+      if (livePartNames.has(item.name)) continue;
+      if (/^upload-part-.*\.bin$/.test(item.name) || item.name.endsWith(".zip")) item.delete();
+    }
+  } catch (err) {
+    console.warn("[upload] couldn't clear leftovers:", err);
+  }
+}
+
 export async function uploadSavedRecording(rec: SavedRecording, recordUpload: RecordUpload, onProgress?: (p: UploadProgress) => void): Promise<void> {
   let step = "Preparing the recording";
   activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => undefined);
+  clearUploadLeftovers();
   try {
     // Empty files (e.g. the glove that wasn't used) carry nothing; the server treats them as absent.
     const files = recordingFiles(rec).filter((f) => f.size > 0);
@@ -363,7 +387,9 @@ export async function uploadSavedRecording(rec: SavedRecording, recordUpload: Re
         files.map((f) => ({ pathname: prefix + f.name, size: f.size }))
       );
       if (!missing) {
+        // On the server now: remove every trace of it from the phone.
         deleteSavedRecording(rec);
+        clearUploadLeftovers();
         return;
       }
       // The server doesn't have a file we thought was done: send it again.
