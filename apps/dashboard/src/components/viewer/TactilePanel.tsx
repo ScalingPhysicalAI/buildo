@@ -25,7 +25,9 @@ export function TactilePanel({ n, clock, gloves, className }: { n?: number; cloc
             <TactileTable key={s} g={gloves[s]!} clock={clock} />
           ))}
           <div className="text-[10px] text-muted">
-            Each finger has 6 pressure sensors (ch0 to ch5), all on the fingertip. Values 0 to 1024. Shade = pressure above the at-rest baseline (
+            Each finger has 6 pressure sensors (ch0 to ch5), all on the fingertip. Seen from the palm, finger up: ch3 tip, ch2 / ch5 upper
+            left / right, ch0 centre, ch1 / ch4 lower left / right (thumb: left and right swapped). Values 0 to 1024. Shade = pressure above
+            the at-rest baseline (
             {sides.some((s) => gloves[s]!.cal.fromApp) ? "app calibration" : "first 1.2 s"}).
           </div>
         </div>

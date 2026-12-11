@@ -205,8 +205,19 @@ type Prim =
 // Each finger's FSR board has 6 channels, all on the fingertip (distal
 // phalanx). Drawn on its palm side as 3 rows of 2, channel 0-1 nearest the
 // joint, 4-5 at the tip.
-const TAXEL_ALONG = [0.25, 0.25, 0.55, 0.55, 0.85, 0.85];
-const TAXEL_SIDE = [-1, 1, -1, 1, -1, 1];
+// The 6 fingertip FSRs in the glove PCB's layout (glasses/tools/dashboard.html):
+// seen from the palm, finger up: ch0 middle, ch1 lower left, ch2 upper left,
+// ch3 top, ch4 lower right, ch5 upper right. [fraction along the distal
+// segment, side (-1 left, +1 right)]. The thumb's sides are swapped.
+const TAXEL_STAR: [number, number][] = [
+  [0.5, 0],
+  [0.28, -1],
+  [0.68, -1],
+  [0.9, 0],
+  [0.28, 1],
+  [0.68, 1],
+];
+const THUMB_SWAP = [0, 4, 5, 3, 1, 2];
 
 function buildHand(R: (Quat | null)[], handedness: "left" | "right", taxels: (number[] | null)[] | null = null): Prim[] {
   const mx = handedness === "left" ? -1 : 1;
@@ -229,12 +240,14 @@ function buildHand(R: (Quat | null)[], handedness: "left" | "right", taxels: (nu
       prims.push({ kind: "cap", a: p, b: e, r, tone: j ? 0 : 1 });
       if (taxels && j === 2) {
         const palmar = Q.rot(q, [0, -1, 0]);
-        const lateral = Q.rot(q, M([1, 0, 0]));
-        TAXEL_ALONG.forEach((t, c) => {
+        // Screen-right when looking at the palm with the finger up (both hands).
+        const right = Q.rot(q, [-1, 0, 0]);
+        for (let c = 0; c < 6; c++) {
+          const [t, side] = TAXEL_STAR[k === 0 ? THUMB_SWAP[c] : c];
           const heat = taxels[k] ? taxels[k]![c] : null;
           const m = V.add(p, V.mul(V.sub(e, p), t));
-          prims.push({ kind: "taxel", c: V.add(V.add(m, V.mul(palmar, r * 0.92)), V.mul(lateral, TAXEL_SIDE[c] * r * 0.4)), r: r * 0.3, heat });
-        });
+          prims.push({ kind: "taxel", c: V.add(V.add(m, V.mul(palmar, r * 0.92)), V.mul(right, side * r * 0.42)), r: r * 0.28, heat });
+        }
       }
       p = e;
     });
