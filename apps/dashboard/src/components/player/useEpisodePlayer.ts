@@ -17,6 +17,8 @@ export interface Preparing {
 }
 
 export interface EpisodePlayer {
+  /** Where this episode's data comes from: /api/episodes/<id> (staff) or /api/samples/<id> (public samples). */
+  api: string;
   clock: PlayerClock;
   manifest: EpisodeManifest | null;
   stores: Partial<Record<Side, FrameStore>>;
@@ -36,9 +38,10 @@ export interface EpisodePlayer {
 /**
  * Loads one episode for playback: the pipeline's manifest, then both
  * cameras' frames (streamed around the playhead) and the glove tracks.
- * Shared by the episode page and the full-screen viewer.
+ * Shared by the episode page, the full-screen viewer and the public samples
+ * (which pass `api` = /api/samples/<id>).
  */
-export function useEpisodePlayer(episodeId: string, startAtMs?: number): EpisodePlayer {
+export function useEpisodePlayer(episodeId: string, startAtMs?: number, api = `/api/episodes/${episodeId}`): EpisodePlayer {
   const clock = useMemo(() => new PlayerClock(), []);
   const [manifest, setManifest] = useState<EpisodeManifest | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -65,7 +68,7 @@ export function useEpisodePlayer(episodeId: string, startAtMs?: number): Episode
     let made: FrameStore[] = [];
     (async () => {
       try {
-        const res = await fetch(withBase(`/api/episodes/${episodeId}/manifest`), { cache: "no-store", signal: ac.signal });
+        const res = await fetch(withBase(`${api}/manifest`), { cache: "no-store", signal: ac.signal });
         if (res.status === 409) {
           // The backend pipeline hasn't finished decrypting this one yet.
           const info = (await res.json()) as Preparing;
@@ -101,11 +104,11 @@ export function useEpisodePlayer(episodeId: string, startAtMs?: number): Episode
         };
         const prio = (st: FrameStore) => () => st.indexAt(clock.state.timeMs);
         await Promise.all([
-          ...Object.entries(s).map(([side, st]) => loadVideo(episodeId, side as Side, st, prio(st), progress, ac.signal)),
+          ...Object.entries(s).map(([side, st]) => loadVideo(api, side as Side, st, prio(st), progress, ac.signal)),
           (async () => {
             const [l, r] = await Promise.all([
-              m.gloves.left.count ? loadGloves(episodeId, "left", ac.signal, m.gloves.left.parts) : null,
-              m.gloves.right.count ? loadGloves(episodeId, "right", ac.signal, m.gloves.right.parts) : null,
+              m.gloves.left.count ? loadGloves(api, "left", ac.signal, m.gloves.left.parts) : null,
+              m.gloves.right.count ? loadGloves(api, "right", ac.signal, m.gloves.right.parts) : null,
             ]);
             if (!ac.signal.aborted) setGloves({ left: l, right: r });
           })(),
@@ -122,7 +125,7 @@ export function useEpisodePlayer(episodeId: string, startAtMs?: number): Episode
     };
     // startAtMs only applies to the first load.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [episodeId, clock, reloadKey]);
+  }, [episodeId, api, clock, reloadKey]);
 
   // Stop the clock's animation loop when the page goes away.
   useEffect(() => () => clock.destroy(), [clock]);
@@ -134,6 +137,7 @@ export function useEpisodePlayer(episodeId: string, startAtMs?: number): Episode
   }, [manifest]);
 
   return {
+    api,
     clock,
     manifest,
     stores,

@@ -122,7 +122,7 @@ export function DenseViewer({ p, v, gloves, header, barExtra }: { p: EpisodePlay
           {ready ? <ImuPanel n={4} clock={p.clock} gloves={gloves} className={clsx(cell, "lg:col-span-3")} /> : <GloveLoading id="imu" n={4} title="IMU" className={clsx(cell, "lg:col-span-3")} />}
           {ready ? <TactilePanel n={5} clock={p.clock} gloves={gloves} className={clsx(cell, "lg:col-span-3")} /> : <GloveLoading id="tactile" n={5} title="Tactile pressure" className={clsx(cell, "lg:col-span-3")} />}
           {p.manifest && <WorkflowPanel n={6} manifest={p.manifest} className={clsx(cell, "lg:col-span-3")} />}
-          {p.manifest && <AudioPanel n={7} clock={p.clock} manifest={p.manifest} className={clsx(cell, "lg:col-span-3")} />}
+          {p.manifest && <AudioPanel n={7} api={p.api} clock={p.clock} manifest={p.manifest} className={clsx(cell, "lg:col-span-3")} />}
         </div>
         <div className="shrink-0 border-t border-line bg-[#0d0c0a]">
           <PlayerBar p={p} v={v} extra={barExtra} />
@@ -160,7 +160,7 @@ export function SensorPanels({ p, gloves }: { p: EpisodePlayer; gloves: GloveSid
           </>
         )}
         <WorkflowPanel n={6} manifest={m} className="h-[420px] md:col-span-6" />
-        <AudioPanel n={7} clock={p.clock} manifest={m} className="h-[420px] md:col-span-6" />
+        <AudioPanel n={7} api={p.api} clock={p.clock} manifest={m} className="h-[420px] md:col-span-6" />
       </div>
     </PanelGroup>
   );

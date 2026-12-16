@@ -15,7 +15,7 @@ import { EmptyNote, Panel, Seg } from "./Panel";
 // (the format the glasses send on their RTSP audio track and the device
 // team's laptop client records). Audio follows the player clock: play,
 // pause, seek and speed all apply; it re-syncs if it drifts.
-export function AudioPanel({ n, clock, manifest, className }: { n?: number; clock: PlayerClock; manifest: EpisodeManifest; className?: string }) {
+export function AudioPanel({ n, api, clock, manifest, className }: { n?: number; api: string; clock: PlayerClock; manifest: EpisodeManifest; className?: string }) {
   const audio = manifest.audio ?? {};
   const avail = (["left", "right"] as Side[]).filter((s) => audio[s]);
   const [side, setSide] = useState<Side>(avail[0] ?? "left");
@@ -55,19 +55,22 @@ export function AudioPanel({ n, clock, manifest, className }: { n?: number; cloc
           </span>
         </EmptyNote>
       ) : (
-        <AudioTrack key={side} episodeId={manifest.id} side={side} info={info} clock={clock} on={on} />
+        <AudioTrack key={side} api={api} episodeId={manifest.id} side={side} info={info} clock={clock} on={on} />
       )}
     </Panel>
   );
 }
 
 function AudioTrack({
+  api,
   episodeId,
   side,
   info,
   clock,
   on,
 }: {
+  /** The episode's API base, e.g. /api/episodes/<id>. */
+  api: string;
   episodeId: string;
   side: Side;
   info: { rate: number; startMs: number; durationMs: number };
@@ -84,7 +87,7 @@ function AudioTrack({
     const ac = new AbortController();
     (async () => {
       try {
-        const res = await fetch(withBase(`/api/episodes/${episodeId}/audio/${side}`), { cache: "no-store", signal: ac.signal });
+        const res = await fetch(withBase(`${api}/audio/${side}`), { cache: "no-store", signal: ac.signal });
         if (!res.ok) throw new Error(`Couldn't load the audio (${res.status})`);
         const ctx = (ctxRef.current ??= new AudioContext());
         const decoded = await ctx.decodeAudioData(await res.arrayBuffer());
@@ -94,7 +97,7 @@ function AudioTrack({
       }
     })();
     return () => ac.abort();
-  }, [episodeId, side]);
+  }, [api, side]);
 
   useEffect(() => () => void ctxRef.current?.close(), []);
 

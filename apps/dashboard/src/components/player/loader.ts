@@ -52,7 +52,8 @@ const sleep = (ms: number, signal: AbortSignal) =>
  * recording; seeking loads the new window.
  */
 export async function loadVideo(
-  episodeId: string,
+  /** The episode's API base, e.g. /api/episodes/<id>. */
+  api: string,
   side: Side,
   store: FrameStore,
   priority: () => number,
@@ -85,7 +86,7 @@ export async function loadVideo(
     let res: Response | null = null;
     for (let attempt = 0; attempt < 3 && !signal.aborted; attempt++) {
       try {
-        res = await fetch(withBase(`/api/episodes/${episodeId}/video/${side}?from=${next * CHUNK}&count=${CHUNK}`), { cache: "no-store", signal });
+        res = await fetch(withBase(`${api}/video/${side}?from=${next * CHUNK}&count=${CHUNK}`), { cache: "no-store", signal });
         if (res.ok) break;
       } catch (err) {
         if (signal.aborted) return;
@@ -102,11 +103,11 @@ export async function loadVideo(
 }
 
 /** A side's glove track; long recordings come in several files (`parts`), joined here. */
-export async function loadGloves(episodeId: string, side: Side, signal: AbortSignal, parts = 1): Promise<GloveTrack | null> {
+export async function loadGloves(api: string, side: Side, signal: AbortSignal, parts = 1): Promise<GloveTrack | null> {
   const pieces: Float32Array[] = [];
   let count = 0;
   for (let part = 0; part < Math.max(1, parts); part++) {
-    const res = await fetch(withBase(`/api/episodes/${episodeId}/gloves/${side}?part=${part}`), { cache: "no-store", signal });
+    const res = await fetch(withBase(`${api}/gloves/${side}?part=${part}`), { cache: "no-store", signal });
     if (!res.ok) return part === 0 ? null : { count, data: join(pieces, count) };
     const buf = await res.arrayBuffer();
     const n = new DataView(buf).getUint32(4, true);
