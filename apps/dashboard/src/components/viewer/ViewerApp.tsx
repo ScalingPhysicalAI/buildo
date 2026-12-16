@@ -13,7 +13,11 @@ import { useGloveSides } from "./gloves";
 import { DenseViewer, type ViewState } from "./SensorViewer";
 import { ShareButton } from "./ShareButton";
 
-/** The full-viewport viewer behind a shared link (/view/<id>?t=...). */
+/**
+ * The full-viewport viewer behind a shared link: /view/<id>?t=... for signed-in
+ * staff, or /samples/<id>?t=... for a public sample (`viewer` null: no sign-in,
+ * data from /api/samples, nothing that leads into the staff pages).
+ */
 export function ViewerApp({
   episodeId,
   startAtMs,
@@ -23,11 +27,12 @@ export function ViewerApp({
 }: {
   episodeId: string;
   startAtMs: number;
-  viewer: { email: string };
+  viewer: { email: string } | null;
   title: string;
   subtitle: string;
 }) {
-  const player = useEpisodePlayer(episodeId, startAtMs);
+  const sample = !viewer;
+  const player = useEpisodePlayer(episodeId, startAtMs, sample ? `/api/samples/${episodeId}` : undefined);
   const gloves = useGloveSides(player);
   const { clock, stores } = player;
   const [layout, setLayout] = useState<Layout>("both");
@@ -60,21 +65,29 @@ export function ViewerApp({
   };
   usePlayerKeys(clock, { stepFrame, toggleOverlay: () => setOverlay((v) => !v), fullscreen });
 
-  const watermark = `${viewer.email} · ${new Date().toISOString().slice(0, 16).replace("T", " ")}`;
+  const watermark = viewer ? `${viewer.email} · ${new Date().toISOString().slice(0, 16).replace("T", " ")}` : `${BRAND.name} · sample`;
   const v: ViewState = { layout, setLayout, overlay, setOverlay, stepFrame, onFullscreen: fullscreen, watermark };
 
   const header = (
     <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line bg-surface-2 px-3 py-2">
-      <Link href={`/episodes/${episodeId}`} className="inline-flex items-center gap-1 text-xs text-muted hover:text-ink" title="Open the episode page (review, details)">
-        <ArrowLeft className="size-3.5" /> Episode
-      </Link>
-      <div className="font-display text-sm tracking-[0.18em] text-accent uppercase">{BRAND.name} · Viewer</div>
+      {sample ? (
+        <Link href="/samples" className="inline-flex items-center gap-1 text-xs text-muted hover:text-ink" title="Back to the sample recordings">
+          <ArrowLeft className="size-3.5" /> Samples
+        </Link>
+      ) : (
+        <Link href={`/episodes/${episodeId}`} className="inline-flex items-center gap-1 text-xs text-muted hover:text-ink" title="Open the episode page (review, details)">
+          <ArrowLeft className="size-3.5" /> Episode
+        </Link>
+      )}
+      <div className="font-display text-sm tracking-[0.18em] text-accent uppercase">
+        {BRAND.name} · {sample ? "Sample" : "Viewer"}
+      </div>
       <div className="min-w-0">
         <span className="font-display text-lg leading-none tracking-wide uppercase">{title}</span>
         <span className="ml-2 text-xs text-muted">{subtitle}</span>
       </div>
       <div className="ml-auto flex items-center gap-1.5">
-        <ShareButton episodeId={episodeId} clock={clock} />
+        <ShareButton episodeId={episodeId} clock={clock} sample={sample} />
         <button className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-xs font-semibold hover:bg-bg-alt" onClick={fullscreen} title="Full screen (F)">
           {isFull ? <Minimize className="size-3.5" /> : <Maximize className="size-3.5" />} {isFull ? "Exit full screen" : "Full screen"}
         </button>
@@ -102,7 +115,7 @@ export function ViewerApp({
         <div className="flex h-full flex-col">
           {header}
           <div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted">
-            <Loader2 className="size-5 animate-spin text-accent" /> Loading decrypted recording…
+            <Loader2 className="size-5 animate-spin text-accent" /> {sample ? "Loading recording…" : "Loading decrypted recording…"}
           </div>
         </div>
       ) : (

@@ -12,9 +12,10 @@ import type { PlayerClock } from "../player/clock";
  * Copies a link to this episode's full-screen viewer, optionally starting at
  * the current moment. The link opens only for signed-in staff who can
  * already see this episode (everyone else gets the sign-in page / 404),
- * and every open is in the audit log.
+ * and every open is in the audit log. A public sample (`sample`) links to
+ * /samples/<id> instead, which opens for anyone, no sign-in.
  */
-export function ShareButton({ episodeId, clock, dark = false }: { episodeId: string; clock: PlayerClock; dark?: boolean }) {
+export function ShareButton({ episodeId, clock, dark = false, sample = false }: { episodeId: string; clock: PlayerClock; dark?: boolean; sample?: boolean }) {
   const [open, setOpen] = useState(false);
   const [atTime, setAtTime] = useState(true);
   const [copied, setCopied] = useState(false);
@@ -33,7 +34,7 @@ export function ShareButton({ episodeId, clock, dark = false }: { episodeId: str
     };
   }, [open]);
   const link = () => {
-    const url = new URL(withBase(`/view/${episodeId}`), window.location.origin);
+    const url = new URL(withBase(`/${sample ? "samples" : "view"}/${episodeId}`), window.location.origin);
     if (atTime && t > 0) url.searchParams.set("t", (t / 1000).toFixed(1));
     return url.toString();
   };
@@ -57,7 +58,11 @@ export function ShareButton({ episodeId, clock, dark = false }: { episodeId: str
           className={`absolute right-0 z-50 w-80 rounded-xl border border-line bg-surface p-3 text-ink shadow-2xl ${dark ? "bottom-full mb-2" : "top-full mt-2"}`}
         >
           <div className="text-sm font-semibold">Link to the full-screen viewer</div>
-          <p className="mt-0.5 text-xs text-muted">Opens for signed-in staff who already have access to this episode. Every open is logged.</p>
+          <p className="mt-0.5 text-xs text-muted">
+            {sample
+              ? "A public sample: anyone with this link can watch it, no sign-in needed. It stays open while it is one of the latest samples."
+              : "Opens for signed-in staff who already have access to this episode. Every open is logged."}
+          </p>
           <label className="mt-2.5 flex items-center gap-2 text-xs">
             <input type="checkbox" checked={atTime} onChange={(e) => setAtTime(e.target.checked)} />
             Start at {fmtClock(t)}

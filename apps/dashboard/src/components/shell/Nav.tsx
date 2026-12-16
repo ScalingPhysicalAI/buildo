@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { ClipboardCheck, Film, LayoutDashboard, ListChecks, LogOut, ScrollText, Settings, Users, UserSquare2 } from "lucide-react";
+import { ClipboardCheck, Film, Globe, LayoutDashboard, ListChecks, LogOut, ScrollText, Settings, Users, UserSquare2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
@@ -17,6 +17,7 @@ const SUPER_ITEMS: Item[] = [
   { href: "/team", label: "Admins & teams", icon: Users },
   { href: "/skills", label: "Skills", icon: ListChecks },
   { href: "/audit", label: "Audit log", icon: ScrollText },
+  { href: "/samples", label: "Public samples", icon: Globe },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 const ADMIN_ITEMS: Item[] = [
@@ -24,6 +25,7 @@ const ADMIN_ITEMS: Item[] = [
   { href: "/collectors", label: "My team", icon: UserSquare2 },
   { href: "/episodes", label: "All team episodes", icon: Film },
   { href: "/skills", label: "Skills", icon: ListChecks },
+  { href: "/samples", label: "Public samples", icon: Globe },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
