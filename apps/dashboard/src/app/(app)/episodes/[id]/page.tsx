@@ -1,5 +1,6 @@
-import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
+
+import { BackLink } from "@/components/nav/BackLink";
 import { notFound } from "next/navigation";
 
 import { EpisodeWorkspace } from "@/components/episode/EpisodeWorkspace";
@@ -44,9 +45,7 @@ export default async function EpisodePage({ params }: { params: Promise<{ id: st
 
   return (
     <>
-      <Link href={superAdmin ? "/episodes" : "/queue"} className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-ink">
-        <ArrowLeft className="size-4" /> {superAdmin ? "Episodes" : "Review queue"}
-      </Link>
+      <BackLink href={superAdmin ? "/episodes" : "/queue"} label={superAdmin ? "Episodes" : "Review queue"} className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-ink" />
       <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="min-w-0">
           <h1 className="font-display text-[34px] leading-none tracking-wide">{c.skill.name}</h1>

@@ -1,10 +1,12 @@
 "use client";
 
-import { ArrowLeft, ClipboardCheck, Loader2, Maximize, Minimize, ShieldAlert } from "lucide-react";
+import { ClipboardCheck, Loader2, Maximize, Minimize, ShieldAlert } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { BRAND } from "@/lib/brand";
+
+import { BackLink } from "../nav/BackLink";
 
 import { useCaptureGuard } from "../player/capture-guard";
 import { usePlayerKeys } from "../player/keys";
@@ -77,13 +79,9 @@ export function ViewerApp({
   const header = (
     <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line bg-surface-2 px-3 py-2">
       {sample ? (
-        <Link href="/samples" className="inline-flex items-center gap-1 text-xs text-muted hover:text-ink" title="Back to the sample recordings">
-          <ArrowLeft className="size-3.5" /> Samples
-        </Link>
+        <BackLink href="/samples" label="Samples" iconClassName="size-3.5" className="inline-flex items-center gap-1 text-xs text-muted hover:text-ink" />
       ) : (
-        <Link href="/episodes" className="inline-flex items-center gap-1 text-xs text-muted hover:text-ink" title="Back to the episodes">
-          <ArrowLeft className="size-3.5" /> Episodes
-        </Link>
+        <BackLink href="/episodes" label="Episodes" iconClassName="size-3.5" className="inline-flex items-center gap-1 text-xs text-muted hover:text-ink" />
       )}
       <div className="font-display text-sm tracking-[0.18em] text-accent uppercase">
         {BRAND.name} · {sample ? "Sample" : "Viewer"}

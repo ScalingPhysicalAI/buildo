@@ -2,6 +2,9 @@ import { withBase } from "@/lib/base-path";
 import { BRAND } from "@/lib/brand";
 import type { Metadata } from "next";
 import { Barlow, Bebas_Neue, Space_Mono } from "next/font/google";
+import { Suspense } from "react";
+
+import { NavTracker } from "@/components/nav/NavTracker";
 
 import "./globals.css";
 
@@ -27,7 +30,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className="min-h-dvh">{children}</body>
+      <body className="min-h-dvh">
+        {children}
+        <Suspense>
+          <NavTracker />
+        </Suspense>
+      </body>
     </html>
   );
 }

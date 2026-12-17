@@ -145,7 +145,7 @@ export default async function OverviewPage() {
           <ul className="divide-y divide-line">
             {o.recent.map((e) => (
               <li key={e.id}>
-                <Link href={`/episodes/${e.id}`} className="flex items-center gap-3 px-5 py-3 transition hover:bg-bg-alt/60">
+                <Link href={`/view/${e.id}`} className="flex items-center gap-3 px-5 py-3 transition hover:bg-bg-alt/60" title="Open full screen">
                   <Avatar name={e.user.name} size={30} />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-semibold">{e.skill.name}</div>

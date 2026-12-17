@@ -1,5 +1,6 @@
-import { ArrowLeft, Film } from "lucide-react";
-import Link from "next/link";
+import { Film } from "lucide-react";
+
+import { BackLink } from "@/components/nav/BackLink";
 import { notFound } from "next/navigation";
 
 import { CollectorAdminPanel, RemoveFromTeam } from "@/components/admin/CollectorActions";
@@ -52,9 +53,7 @@ export default async function CollectorPage({ params, searchParams }: { params: 
 
   return (
     <>
-      <Link href="/collectors" className="mb-4 inline-flex items-center gap-1 text-sm text-muted hover:text-ink">
-        <ArrowLeft className="size-4" /> {superAdmin ? "Collectors" : "My team"}
-      </Link>
+      <BackLink href="/collectors" label={superAdmin ? "Collectors" : "My team"} className="mb-4 inline-flex items-center gap-1 text-sm text-muted hover:text-ink" />
       <div className="mb-6 flex flex-wrap items-center gap-4">
         <Avatar name={user.name} size={56} />
         <div>
