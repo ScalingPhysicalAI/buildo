@@ -126,11 +126,12 @@ export async function getUserFromRequest(request: Request): Promise<SafeUser | n
   return user ? toSafeUser(user) : null;
 }
 
-export type SafeUser = Omit<User, "passwordHash">;
+export type SafeUser = Omit<User, "passwordHash" | "emailVerifyToken" | "passwordResetToken" | "passwordResetExpiry">;
 
+/** Everything except secrets: the password hash and the one-time email-verify / password-reset tokens. */
 export function toSafeUser(user: User): SafeUser {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { passwordHash, ...safe } = user;
+  const { passwordHash, emailVerifyToken, passwordResetToken, passwordResetExpiry, ...safe } = user;
   return safe;
 }
 

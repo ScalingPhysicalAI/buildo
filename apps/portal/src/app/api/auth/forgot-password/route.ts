@@ -1,7 +1,8 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { randomBytes } from "crypto";
 
 import { prisma } from "@/lib/prisma";
+import { isThrottled, recordAttempt, TOO_MANY } from "@/lib/rate-limit";
 import { forgotPasswordSchema } from "@/lib/validations";
 import { sendPasswordResetEmail } from "@/lib/mailer";
 
@@ -19,6 +20,10 @@ export async function POST(request: Request) {
   }
 
   const { email } = parsed.data;
+  if (await isThrottled("forgot", request, email)) {
+    return NextResponse.json(TOO_MANY, { status: 429 });
+  }
+  await recordAttempt("forgot", request, email);
   const user = await prisma.user.findUnique({ where: { email } });
 
   // Always respond the same way whether or not the account exists, so this
@@ -33,9 +38,11 @@ export async function POST(request: Request) {
       data: { passwordResetToken, passwordResetExpiry },
     });
 
-    sendPasswordResetEmail(user.email, user.name, passwordResetToken).catch((err) => {
-      console.error("[forgot-password] Failed to send reset email:", err);
-    });
+    after(() =>
+      sendPasswordResetEmail(user.email, user.name, passwordResetToken).catch((err) => {
+        console.error("[forgot-password] Failed to send reset email:", err);
+      })
+    );
   }
 
   return NextResponse.json({ message: GENERIC_MESSAGE });

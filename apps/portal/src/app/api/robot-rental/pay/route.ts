@@ -40,15 +40,17 @@ export async function POST(request: Request) {
   const now = new Date();
   const base = user.rentPaidUntil && user.rentPaidUntil.getTime() > now.getTime() ? user.rentPaidUntil : now;
 
-  const [updatedUser] = await prisma.$transaction([
-    prisma.user.update({
-      where: { id: userId },
+  // Conditional debit: two requests at once can't both spend the same money.
+  const updatedUser = await prisma.$transaction(async (tx) => {
+    const { count } = await tx.user.updateMany({
+      where: { id: userId, ownerWalletBalance: { gte: totalCost } },
       data: {
-        rentPaidUntil: new Date(base.getTime() + user.rentTermMonths * MONTH_MS),
+        rentPaidUntil: new Date(base.getTime() + user.rentTermMonths! * MONTH_MS),
         ownerWalletBalance: { decrement: totalCost },
       },
-    }),
-    prisma.tokenTransaction.create({
+    });
+    if (count === 0) return null;
+    await tx.tokenTransaction.create({
       data: {
         userId,
         type: "ROBOT_RENT",
@@ -56,8 +58,12 @@ export async function POST(request: Request) {
         wallet: "OWNER",
         note: `Robot rental renewed -- ${user.rentTermMonths} month term, paid in full`,
       },
-    }),
-  ]);
+    });
+    return tx.user.findUniqueOrThrow({ where: { id: userId } });
+  });
+  if (!updatedUser) {
+    return NextResponse.json({ error: `Top up at least $${totalCost} to renew your ${user.rentTermMonths}-month term` }, { status: 400 });
+  }
 
   return NextResponse.json({ user: toSafeUser(updatedUser) });
 }

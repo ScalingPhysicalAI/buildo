@@ -34,14 +34,15 @@ export async function POST(request: Request) {
 
   try {
     const result = await prisma.$transaction(async (tx) => {
-      const user = await tx.user.findUnique({ where: { id: userId } });
-      if (!user) throw new Error("NOT_FOUND");
-      if (user.tokenBalance < skill.price) throw new Error("INSUFFICIENT_BALANCE");
-
-      const updatedUser = await tx.user.update({
-        where: { id: userId },
+      // Conditional debit: concurrent purchases can't take the balance below zero.
+      const { count } = await tx.user.updateMany({
+        where: { id: userId, tokenBalance: { gte: skill.price } },
         data: { tokenBalance: { decrement: skill.price } },
       });
+      if (count === 0) {
+        throw new Error((await tx.user.count({ where: { id: userId } })) ? "INSUFFICIENT_BALANCE" : "NOT_FOUND");
+      }
+      const updatedUser = await tx.user.findUniqueOrThrow({ where: { id: userId } });
 
       const order = await tx.skillOrder.create({
         data: {

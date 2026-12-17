@@ -1,8 +1,9 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { randomBytes } from "crypto";
 import { Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
+import { isThrottled, recordAttempt, TOO_MANY } from "@/lib/rate-limit";
 import { createSessionCookie, erasedEmailFor, hashPassword, toSafeUser } from "@/lib/auth";
 import { signupSchema } from "@/lib/validations";
 import { sendVerificationEmail } from "@/lib/mailer";
@@ -21,6 +22,10 @@ export async function POST(request: Request) {
   }
 
   const { name, email, password, role, referralCode } = parsed.data;
+  if (await isThrottled("signup", request)) {
+    return NextResponse.json(TOO_MANY, { status: 429 });
+  }
+  await recordAttempt("signup", request);
 
   // An account erased by a super admin is banned for good: its email can't sign up again.
   if (await prisma.user.findUnique({ where: { email: erasedEmailFor(email) }, select: { id: true } })) {
@@ -80,10 +85,13 @@ export async function POST(request: Request) {
 
   const token = await createSessionCookie(user.id);
 
-  // Fire-and-forget — a failed email should never block signup.
-  sendVerificationEmail(user.email, user.name, emailVerifyToken).catch((err) => {
-    console.error("[signup] Failed to send verification email:", err);
-  });
+  // After the response — a failed email should never block signup. after()
+  // keeps the function alive until it's sent (a bare promise can be frozen).
+  after(() =>
+    sendVerificationEmail(user.email, user.name, emailVerifyToken).catch((err) => {
+      console.error("[signup] Failed to send verification email:", err);
+    })
+  );
 
   return NextResponse.json({ user: toSafeUser(user), token }, { status: 201 });
 }

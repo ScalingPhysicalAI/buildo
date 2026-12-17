@@ -2,7 +2,7 @@ import "server-only";
 
 import { timingSafeEqual } from "node:crypto";
 
-function matches(expected: string | undefined, got: string): boolean {
+export function secretMatches(expected: string | undefined, got: string): boolean {
   if (!expected) return false;
   const a = Buffer.from(expected);
   const b = Buffer.from(got);
@@ -18,5 +18,5 @@ function matches(expected: string | undefined, got: string): boolean {
 export function pipelineAuthorized(request: Request, opts: { allowStarforge?: boolean } = {}): boolean {
   const got = request.headers.get("x-pipeline-secret");
   if (!got) return false;
-  return matches(process.env.PIPELINE_SECRET, got) || (!!opts.allowStarforge && matches(process.env.STARFORGE_PIPELINE_SECRET, got));
+  return secretMatches(process.env.PIPELINE_SECRET, got) || (!!opts.allowStarforge && secretMatches(process.env.STARFORGE_PIPELINE_SECRET, got));
 }

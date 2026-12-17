@@ -52,16 +52,16 @@ function verifyEmailHtml(name: string, verifyUrl: string) {
   return emailShell(`
     <tr>
       <td style="padding:36px 32px 8px 32px;">
-        <h1 style="margin:0 0 16px 0;font-size:22px;line-height:1.3;color:#111111;">Verify your email, ${name}.</h1>
+        <h1 style="margin:0 0 16px 0;font-size:22px;line-height:1.3;color:#111111;">Verify your email, ${escapeHtml(name)}.</h1>
         <p style="margin:0 0 16px 0;font-size:15px;line-height:1.6;color:#3f3a33;">
-          Click the button below to verify your email address and receive <strong>20$ credit</strong> as a bonus.
+          Click the button below to verify your email address and receive <strong>$20 credit</strong> as a bonus.
         </p>
         <p style="margin:0 0 28px 0;font-size:15px;line-height:1.6;color:#3f3a33;">
           This link expires in 24 hours.
         </p>
         <a href="${verifyUrl}"
            style="display:inline-block;background-color:#b89c72;color:#050505;text-decoration:none;font-size:14px;font-weight:600;padding:12px 22px;border-radius:4px;">
-          Verify email &amp; claim 20$ credit
+          Verify email &amp; claim $20 credit
         </a>
       </td>
     </tr>`);
@@ -71,7 +71,7 @@ function resetPasswordEmailHtml(name: string, resetUrl: string) {
   return emailShell(`
     <tr>
       <td style="padding:36px 32px 8px 32px;">
-        <h1 style="margin:0 0 16px 0;font-size:22px;line-height:1.3;color:#111111;">Reset your password, ${name}.</h1>
+        <h1 style="margin:0 0 16px 0;font-size:22px;line-height:1.3;color:#111111;">Reset your password, ${escapeHtml(name)}.</h1>
         <p style="margin:0 0 16px 0;font-size:15px;line-height:1.6;color:#3f3a33;">
           Click the button below to choose a new password for your Starforge account.
         </p>
@@ -145,12 +145,12 @@ function welcomeEmailHtml(name: string) {
   return emailShell(`
     <tr>
       <td style="padding:36px 32px 8px 32px;">
-        <h1 style="margin:0 0 16px 0;font-size:22px;line-height:1.3;color:#111111;">You're in, ${name}.</h1>
+        <h1 style="margin:0 0 16px 0;font-size:22px;line-height:1.3;color:#111111;">You're in, ${escapeHtml(name)}.</h1>
         <p style="margin:0 0 16px 0;font-size:15px;line-height:1.6;color:#3f3a33;">
           Your Starforge Developer Portal account is registered. From here you can connect a wallet, train your Buildo robot, test it in simulation, and pick up new skills.
         </p>
         <p style="margin:0 0 28px 0;font-size:15px;line-height:1.6;color:#3f3a33;">
-          Connect your wallet from the dashboard to claim your early-signup 20$ credit reward.
+          Connect your wallet from the dashboard to claim your early-signup $20 credit reward.
         </p>
         <a href="${APP_URL}/dashboard"
            style="display:inline-block;background-color:#b89c72;color:#050505;text-decoration:none;font-size:14px;font-weight:600;padding:12px 22px;border-radius:4px;">
@@ -198,9 +198,8 @@ async function send(to: string, subject: string, html: string, text: string) {
   if (process.env.RESEND_API_KEY) {
     return sendViaResend(to, subject, html, text);
   }
-  if (process.env.NODE_ENV === "production") {
-    console.error("[mailer] RESEND_API_KEY is not set — falling back to Ethereal test inbox.");
-  }
+  // A throwaway test inbox in production would swallow real users' emails.
+  if (process.env.NODE_ENV === "production") throw new Error("[mailer] RESEND_API_KEY is not set: can't send email");
   return sendViaEthereal(to, subject, html, text);
 }
 
@@ -212,9 +211,9 @@ export async function sendVerificationEmail(to: string, name: string, token: str
   const verifyUrl = `${APP_URL}/api/auth/verify-email?token=${token}`;
   await send(
     to,
-    "Verify your Starforge email — claim 20$ credit",
+    "Verify your Starforge email — claim $20 credit",
     verifyEmailHtml(name, verifyUrl),
-    `Verify your email and claim 20$ credit: ${verifyUrl}\n\nThis link expires in 24 hours.`,
+    `Verify your email and claim $20 credit: ${verifyUrl}\n\nThis link expires in 24 hours.`,
   );
 }
 

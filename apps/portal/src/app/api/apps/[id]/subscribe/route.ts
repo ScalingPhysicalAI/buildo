@@ -49,6 +49,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!app || app.status !== "LIVE") {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
+  if (app.userId === userId) {
+    return NextResponse.json({ error: "You can't subscribe to your own app" }, { status: 400 });
+  }
 
   const totalCost = app.monthlySubscriptionPriceUsd * months;
   if (owner.ownerWalletBalance < totalCost) {
@@ -65,12 +68,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const base = existing && existing.subscribedUntil.getTime() > now.getTime() ? existing.subscribedUntil : now;
   const subscribedUntil = new Date(base.getTime() + months * MONTH_MS);
 
-  const [updatedOwner] = await prisma.$transaction([
-    prisma.user.update({
-      where: { id: userId },
+  // Debit first and only if the balance still covers it, so two requests at
+  // once can't both spend the same money.
+  const updatedOwner = await prisma.$transaction(async (tx) => {
+    const { count } = await tx.user.updateMany({
+      where: { id: userId, ownerWalletBalance: { gte: totalCost } },
       data: { ownerWalletBalance: { decrement: totalCost } },
-    }),
-    prisma.tokenTransaction.create({
+    });
+    if (count === 0) return null;
+    await tx.tokenTransaction.create({
       data: {
         userId,
         type: "SKILL_SUBSCRIPTION",
@@ -78,37 +84,41 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         wallet: "OWNER",
         note: `Skill subscription: ${app.name} -- ${months} month${months === 1 ? "" : "s"}`,
       },
-    }),
-    prisma.skillSubscription.upsert({
+    });
+    await tx.skillSubscription.upsert({
       where: { userId_appId: { userId, appId } },
       create: { userId, appId, monthlyPriceUsd: app.monthlySubscriptionPriceUsd, subscribedUntil },
       update: { monthlyPriceUsd: app.monthlySubscriptionPriceUsd, subscribedUntil },
-    }),
+    });
     // Full passthrough to the creator -- same no-platform-cut model as
     // APP_EARNINGS on a free install, just funded by a real debit this time.
-    prisma.user.update({
+    await tx.user.update({
       where: { id: app.userId },
       data: { tokenBalance: { increment: totalCost } },
-    }),
-    prisma.tokenTransaction.create({
+    });
+    await tx.tokenTransaction.create({
       data: {
         userId: app.userId,
         type: "APP_EARNINGS",
         amount: totalCost,
         note: `Skill subscription: ${app.name}`,
       },
-    }),
-    prisma.appListing.update({
+    });
+    await tx.appListing.update({
       where: { id: appId },
       data: { earnings: { increment: totalCost } },
-    }),
+    });
     // Append-only log behind the earnings/subscriber trend on the creator's
     // build detail page (GET /api/apps/[id]/history) -- SkillSubscription
     // only holds current state, so this is the only per-payment record.
-    prisma.skillSubscriptionPayment.create({
+    await tx.skillSubscriptionPayment.create({
       data: { userId, appId, amountUsd: totalCost, months },
-    }),
-  ]);
+    });
+    return tx.user.findUniqueOrThrow({ where: { id: userId } });
+  });
+  if (!updatedOwner) {
+    return NextResponse.json({ error: "Your balance no longer covers this subscription" }, { status: 400 });
+  }
 
   return NextResponse.json({
     user: toSafeUser(updatedOwner),

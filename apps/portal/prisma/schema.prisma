@@ -306,10 +306,17 @@ model SkillCollectionSession {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  // Shown on the dashboards' public samples page when set. Only a Looni
+  // super admin sets it (never the uploading app), so nobody can publish
+  // their own upload.
+  publicSampleAt   DateTime?
+  publicSampleById String?
+
   appListingSkills AppListingSkill[]
 
   @@index([userId])
   @@index([skillId])
+  @@index([publicSampleAt])
 }
 
 enum AppCategory {
@@ -659,4 +666,18 @@ model EpisodeArtifact {
   updatedAt    DateTime       @updatedAt
 
   @@index([status])
+}
+
+// Sign-in, sign-up and password-reset attempts, for rate limiting across
+// serverless instances. Rows older than a day are pruned as new ones arrive.
+model AuthAttempt {
+  id        String   @id @default(cuid())
+  // "login_failed" | "signup" | "forgot"
+  kind      String
+  // A lower-cased email or a client IP.
+  key       String
+  createdAt DateTime @default(now())
+
+  @@index([kind, key, createdAt])
+  @@index([createdAt])
 }

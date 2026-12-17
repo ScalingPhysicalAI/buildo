@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { secretMatches } from "@/lib/pipeline-auth";
 import { prisma } from "@/lib/prisma";
 
 // Admin-only proxy for scripts/decrypt-episode.ts -- that script runs on a
@@ -12,7 +13,7 @@ import { prisma } from "@/lib/prisma";
 // has no browser session to present.
 export async function GET(request: Request) {
   const secret = request.headers.get("x-admin-secret");
-  if (!secret || !process.env.ADMIN_SECRET || secret !== process.env.ADMIN_SECRET) {
+  if (!secret || !secretMatches(process.env.ADMIN_SECRET, secret)) {
     return NextResponse.json({ error: "Not authorized" }, { status: 401 });
   }
 
@@ -20,6 +21,8 @@ export async function GET(request: Request) {
   if (!collectionId) {
     return NextResponse.json({ error: "Missing ?collection=" }, { status: 400 });
   }
+  // Raw recordings leave the platform here: leave a trace in the logs.
+  console.info("[admin/episode-blob] raw download", collectionId, request.headers.get("x-forwarded-for")?.split(",")[0] ?? "");
 
   const collection = await prisma.skillCollectionSession.findUnique({
     where: { id: collectionId },

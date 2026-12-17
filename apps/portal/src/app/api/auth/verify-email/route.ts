@@ -28,25 +28,27 @@ export async function GET(request: Request) {
   }
 
   // Mark verified, clear token, credit 20 tokens — all in one transaction.
-  await prisma.$transaction([
-    prisma.user.update({
-      where: { id: user.id },
+  // Conditional on "not verified yet", so two clicks at once credit only once.
+  await prisma.$transaction(async (tx) => {
+    const { count } = await tx.user.updateMany({
+      where: { id: user.id, emailVerified: false },
       data: {
         emailVerified: true,
         emailVerifyToken: null,
         emailVerifyExpiry: null,
         tokenBalance: { increment: EMAIL_VERIFY_CREDIT },
       },
-    }),
-    prisma.tokenTransaction.create({
+    });
+    if (count === 0) return;
+    await tx.tokenTransaction.create({
       data: {
         userId: user.id,
         type: "EMAIL_VERIFY_BONUS",
         amount: EMAIL_VERIFY_CREDIT,
         note: "Email verification reward",
       },
-    }),
-  ]);
+    });
+  });
 
   return NextResponse.redirect(`${APP_URL}/dashboard?verified=1`);
 }
