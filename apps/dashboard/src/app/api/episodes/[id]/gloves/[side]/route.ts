@@ -1,12 +1,13 @@
 import { streamArtifact } from "@/server/artifacts";
 import { requireStaffApi } from "@/server/auth";
 import { readyEpisode } from "@/server/episode-data";
-import { handler, HttpError, NO_STORE } from "@/server/http";
+import { assertPageFetch, handler, HttpError, NO_STORE } from "@/server/http";
 
 type Ctx = { params: Promise<{ id: string; side: string }> };
 
 // One of a side's glove files (?part=, default 0; long recordings have several).
 export const GET = handler(async (req: Request, { params }: Ctx) => {
+  assertPageFetch(req);
   const { staff } = await requireStaffApi();
   const { id, side } = await params;
   if (side !== "left" && side !== "right") throw new HttpError(400, "side must be left or right");

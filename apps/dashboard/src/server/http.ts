@@ -32,6 +32,23 @@ export function handler<A extends unknown[]>(fn: (...args: A) => Promise<Respons
   };
 }
 
+/**
+ * Recording data (frames, gloves, audio, manifests) is only handed to the
+ * dashboard's own pages fetching it in the background: not to someone
+ * opening the URL in the address bar (that would save the file), and not to
+ * other sites. Browsers send Sec-Fetch-* headers and pages can't forge them.
+ * Non-browser clients don't send them; those still need a session (staff
+ * data) or only reach the public samples.
+ */
+export function assertPageFetch(req: Request) {
+  const site = req.headers.get("sec-fetch-site");
+  const mode = req.headers.get("sec-fetch-mode");
+  const dest = req.headers.get("sec-fetch-dest");
+  if (mode === "navigate" || dest === "document" || dest === "iframe" || (site && site !== "same-origin")) {
+    throw new HttpError(403, "This data can only be viewed in the dashboard.");
+  }
+}
+
 export function clientIp(req: Request): string | null {
   const xff = req.headers.get("x-forwarded-for");
   if (xff) return xff.split(",")[0]!.trim();

@@ -6,7 +6,7 @@ import { requireStaffApi } from "@/server/auth";
 import { prisma } from "@/server/db";
 import { readyEpisode } from "@/server/episode-data";
 import { toEpisodeManifest } from "@/server/episode-views";
-import { clientIp, handler, HttpError, json } from "@/server/http";
+import { assertPageFetch, clientIp, handler, HttpError, json } from "@/server/http";
 import { triggerPipeline } from "@/server/pipeline";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -23,6 +23,7 @@ type Ctx = { params: Promise<{ id: string }> };
 const REDO_AFTER_MS = 10 * 60_000;
 
 export const GET = handler(async (req: Request, { params }: Ctx) => {
+  assertPageFetch(req);
   const { staff } = await requireStaffApi();
   const { id } = await params;
   try {

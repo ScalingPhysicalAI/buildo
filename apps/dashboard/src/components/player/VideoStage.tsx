@@ -154,7 +154,7 @@ function SideCanvas({
 
       // Viewer watermark: deters screen-recording leaks (traceable to a person).
       ctx.save();
-      ctx.globalAlpha = 0.1;
+      ctx.globalAlpha = 0.13;
       ctx.fillStyle = "#fff";
       ctx.font = `600 ${Math.round(H / 26)}px system-ui`;
       ctx.translate(W / 2, H / 2);

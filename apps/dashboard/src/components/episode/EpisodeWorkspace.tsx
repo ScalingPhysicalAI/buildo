@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { api } from "@/lib/api";
 
+import { useCaptureGuard } from "../player/capture-guard";
 import { SHORTCUTS, usePlayerKeys } from "../player/keys";
 import { type EpisodePlayer, useEpisodePlayer } from "../player/useEpisodePlayer";
 import { type Layout, VideoStage } from "../player/VideoStage";
@@ -81,6 +82,7 @@ export function EpisodeWorkspace(p: Props) {
   }, [layout, hasLeft, hasRight]);
 
   usePlayerKeys(clock, { stepFrame, toggleOverlay: () => setOverlay((v) => !v), fullscreen, toggleHelp: () => setShowKeys((v) => !v) });
+  useCaptureGuard(clock);
 
   if (error) {
     return (
@@ -105,7 +107,7 @@ export function EpisodeWorkspace(p: Props) {
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
       <div className="min-w-0 space-y-4">
         {/* Full screen: the dense viewer. Otherwise the player, then every sensor panel below it. */}
-        <div ref={focusRef} className={isFull ? "h-screen" : ""}>
+        <div ref={focusRef} data-protected className={isFull ? "h-screen" : "rounded-2xl"}>
           {isFull ? (
             <DenseViewer p={player} v={view} gloves={gloves} barExtra={share} />
           ) : (
@@ -148,7 +150,11 @@ export function EpisodeWorkspace(p: Props) {
             ))}
           </div>
         )}
-        {manifest && !isFull && <SensorPanels p={player} gloves={gloves} />}
+        {manifest && !isFull && (
+          <div data-protected>
+            <SensorPanels p={player} gloves={gloves} />
+          </div>
+        )}
       </div>
 
       <aside className="card flex max-h-[calc(100dvh-7rem)] min-h-[520px] flex-col overflow-hidden xl:sticky xl:top-6">

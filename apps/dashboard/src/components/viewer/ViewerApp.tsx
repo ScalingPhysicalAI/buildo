@@ -1,11 +1,12 @@
 "use client";
 
-import { ArrowLeft, Loader2, Maximize, Minimize, ShieldAlert } from "lucide-react";
+import { ArrowLeft, ClipboardCheck, Loader2, Maximize, Minimize, ShieldAlert } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { BRAND } from "@/lib/brand";
 
+import { useCaptureGuard } from "../player/capture-guard";
 import { usePlayerKeys } from "../player/keys";
 import { useEpisodePlayer } from "../player/useEpisodePlayer";
 import type { Layout } from "../player/VideoStage";
@@ -22,12 +23,15 @@ export function ViewerApp({
   episodeId,
   startAtMs,
   viewer,
+  visitCode,
   title,
   subtitle,
 }: {
   episodeId: string;
   startAtMs: number;
   viewer: { email: string } | null;
+  /** Public samples: this visit's code (also in the audit log), shown in the watermark so a leak can be traced. */
+  visitCode?: string;
   title: string;
   subtitle: string;
 }) {
@@ -64,8 +68,10 @@ export function ViewerApp({
     clock.seek(st.timesMs[i]);
   };
   usePlayerKeys(clock, { stepFrame, toggleOverlay: () => setOverlay((v) => !v), fullscreen });
+  useCaptureGuard(clock);
 
-  const watermark = viewer ? `${viewer.email} · ${new Date().toISOString().slice(0, 16).replace("T", " ")}` : `${BRAND.name} · sample`;
+  const stamp = new Date().toISOString().slice(0, 16).replace("T", " ");
+  const watermark = viewer ? `${viewer.email} · ${stamp}` : `${BRAND.name} · sample · ${visitCode ?? "—"} · ${stamp}`;
   const v: ViewState = { layout, setLayout, overlay, setOverlay, stepFrame, onFullscreen: fullscreen, watermark };
 
   const header = (
@@ -75,8 +81,8 @@ export function ViewerApp({
           <ArrowLeft className="size-3.5" /> Samples
         </Link>
       ) : (
-        <Link href={`/episodes/${episodeId}`} className="inline-flex items-center gap-1 text-xs text-muted hover:text-ink" title="Open the episode page (review, details)">
-          <ArrowLeft className="size-3.5" /> Episode
+        <Link href="/episodes" className="inline-flex items-center gap-1 text-xs text-muted hover:text-ink" title="Back to the episodes">
+          <ArrowLeft className="size-3.5" /> Episodes
         </Link>
       )}
       <div className="font-display text-sm tracking-[0.18em] text-accent uppercase">
@@ -87,6 +93,15 @@ export function ViewerApp({
         <span className="ml-2 text-xs text-muted">{subtitle}</span>
       </div>
       <div className="ml-auto flex items-center gap-1.5">
+        {!sample && (
+          <Link
+            href={`/episodes/${episodeId}`}
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-xs font-semibold hover:bg-bg-alt"
+            title="Review this episode and see its details"
+          >
+            <ClipboardCheck className="size-3.5" /> Review &amp; details
+          </Link>
+        )}
         <ShareButton episodeId={episodeId} clock={clock} sample={sample} />
         <button className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-xs font-semibold hover:bg-bg-alt" onClick={fullscreen} title="Full screen (F)">
           {isFull ? <Minimize className="size-3.5" /> : <Maximize className="size-3.5" />} {isFull ? "Exit full screen" : "Full screen"}
@@ -110,7 +125,7 @@ export function ViewerApp({
   }
 
   return (
-    <div ref={rootRef} className="h-dvh">
+    <div ref={rootRef} data-protected className="h-dvh">
       {!player.manifest ? (
         <div className="flex h-full flex-col">
           {header}
