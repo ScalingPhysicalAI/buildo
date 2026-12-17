@@ -8,33 +8,35 @@
 // mode automatically when the test ends (the unsolicited test_done push),
 // or immediately on Cancel/leaving this screen.
 import { Buffer } from "buffer";
-import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams, useNavigation } from "expo-router";
 import { AlertTriangle, ChevronDown, ChevronLeft, ChevronUp, Circle, Square, Trash2, Upload, Volume2, VolumeX } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Button } from "../../components/Button";
-import { Card } from "../../components/Card";
-import { LogActions, Row, Section } from "../../components/DebugPanels";
-import { GlassesVideoPanel } from "../../components/GlassesVideoPanel";
-import { GloveHandView } from "../../components/GloveHandView";
-import { Alert } from "../../lib/alert";
-import { useDevices } from "../../lib/device-context";
-import { formatDuration } from "../../lib/format";
-import { deleteSavedRecording, listSavedRecordings, type SavedRecording } from "../../lib/glasses/episode-storage";
-import { PreviewRecorder } from "../../lib/glasses/preview-recorder";
-import { formatBytes } from "../../lib/glasses/recording-upload";
-import { useNotifications } from "../../lib/notifications-context";
-import type { AudioRtpPacket, RtpJpegFrame } from "../../lib/glasses/rtsp-client";
-import { parseRtpHeader } from "../../lib/glasses/rtp-jpeg";
-import { LiveAudio, type LiveAudioHandle, type SpeakerState } from "../../components/LiveAudio";
-import { useSkills } from "../../lib/skills-context";
-import { friendlyError } from "../../lib/friendly-error";
-import type { GloveSession, GloveSessionState } from "../../lib/gloves/glove-session";
-import type { WireHandPacket } from "../../lib/gloves/protocol";
-import { useTheme } from "../../lib/theme-context";
-import { fonts, radii, spacing, type Colors } from "../../theme";
+import { Button } from "../components/Button";
+import { Card } from "../components/Card";
+import { LogActions, Row, Section } from "../components/DebugPanels";
+import { GlassesVideoPanel } from "../components/GlassesVideoPanel";
+import { GloveHandView } from "../components/GloveHandView";
+import { Alert } from "../lib/alert";
+import { useDevices } from "../lib/device-context";
+import { formatDuration } from "../lib/format";
+import { deleteSavedRecording, listSavedRecordings, type SavedRecording } from "../lib/glasses/episode-storage";
+import { PreviewRecorder } from "../lib/glasses/preview-recorder";
+import { formatBytes } from "../lib/glasses/recording-upload";
+import { useNotifications } from "../lib/notifications-context";
+import type { AudioRtpPacket, RtpJpegFrame } from "../lib/glasses/rtsp-client";
+import { parseRtpHeader } from "../lib/glasses/rtp-jpeg";
+import { LiveAudio, type LiveAudioHandle, type SpeakerState } from "../components/LiveAudio";
+import { useSkills } from "../lib/skills-context";
+import { friendlyError } from "../lib/friendly-error";
+import type { GloveSession, GloveSessionState } from "../lib/gloves/glove-session";
+import type { WireHandPacket } from "../lib/gloves/protocol";
+import { useTheme } from "../lib/theme-context";
+import { fonts, radii, spacing, type Colors } from "../theme";
+import { RequireAuth } from "../components/RequireAuth";
+import { goBack } from "../lib/navigation";
 
 // Counts seconds while `isTesting` is true, and FREEZES (doesn't reset or
 // keep ticking) the instant it goes false -- shows exactly how long a
@@ -142,7 +144,7 @@ function useGloveTestState(glove: GloveSession, label: string, pushLog: (line: s
   return { state, packet, elapsed };
 }
 
-export default function TestConnectionScreen() {
+function TestConnectionScreen() {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -287,6 +289,28 @@ export default function TestConnectionScreen() {
       }
     },
     [reloadSaved]
+  );
+
+  // Back (button, Android back or swipe) while recording asks first, like a skill's recording.
+  const navigation = useNavigation();
+  useEffect(
+    () =>
+      navigation.addListener("beforeRemove", (e) => {
+        if (!recording) return;
+        e.preventDefault();
+        Alert.alert("Stop recording?", "Leaving Preview stops the recording. What you recorded so far is saved, and you can upload it later.", [
+          { text: "Keep recording", style: "cancel" },
+          {
+            text: "Stop and leave",
+            style: "destructive",
+            onPress: () => {
+              stopRecording();
+              navigation.dispatch(e.data.action);
+            },
+          },
+        ]);
+      }),
+    [navigation, recording, stopRecording]
   );
 
   // Leaving the screen saves whatever was recorded (it can be uploaded later).
@@ -472,7 +496,7 @@ export default function TestConnectionScreen() {
 
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={[styles.scroll, { paddingTop: insets.top + spacing.md }]}>
-      <Pressable onPress={() => router.back()} style={styles.backBtn} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back">
+      <Pressable onPress={() => goBack("/settings")} style={styles.backBtn} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back">
         <ChevronLeft size={22} color={colors.textPrimary} />
       </Pressable>
       <Text style={styles.title}>Preview</Text>
@@ -514,7 +538,7 @@ export default function TestConnectionScreen() {
         <Button label="Start" loading={busy} disabled={busy || isBusyElsewhere || !anyReady} onPress={onStartTest} style={styles.mainBtn} />
       )}
       {!anyReady && !live ? (
-        <Pressable onPress={() => router.navigate("/(app)/pair")} hitSlop={8} accessibilityRole="link">
+        <Pressable onPress={() => router.push("/gadgets")} hitSlop={8} accessibilityRole="link">
           <Text style={styles.connectHint}>
             Connect your gadgets first. <Text style={styles.connectLink}>Open Gadgets ›</Text>
           </Text>
@@ -978,3 +1002,13 @@ const makeStyles = (colors: Colors) =>
     marginTop: 4,
   },
 });
+
+// Opens on top of whatever screen opened it (root stack, not a tab), so back
+// returns there: Settings, a skill, ...
+export default function TestConnectionScreenRoute() {
+  return (
+    <RequireAuth>
+      <TestConnectionScreen />
+    </RequireAuth>
+  );
+}

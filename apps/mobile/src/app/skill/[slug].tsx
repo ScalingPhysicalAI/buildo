@@ -312,7 +312,7 @@ export default function SkillDetailScreen() {
     if (blocker) {
       Alert.alert("Can't start yet", blocker, [
         { text: "OK", style: "cancel" },
-        ...(!glassesReady || readyGloves.length === 0 ? [{ text: "Connect", onPress: () => router.push("/(app)/pair") }] : []),
+        ...(!glassesReady || readyGloves.length === 0 ? [{ text: "Connect", onPress: () => router.push("/gadgets") }] : []),
       ]);
       return;
     }
@@ -765,14 +765,14 @@ export default function SkillDetailScreen() {
           <Text style={styles.instructions}>{entry.instructions}</Text>
 
           {/* Device status: one small line, not the main thing on the screen. */}
-          <Pressable style={styles.statusStrip} onPress={() => router.push("/(app)/pair")} hitSlop={6}>
+          <Pressable style={styles.statusStrip} onPress={() => router.push("/gadgets")} hitSlop={6}>
             {chip("Glasses", glassesReady)}
             {chip("L glove", gloveStates.left === "ble_ready")}
             {chip("R glove", gloveStates.right === "ble_ready")}
             <Text style={styles.chipText}>· {roomMinutes === null ? "storage ?" : roomMinutes >= 600 ? "10+ h free" : `${roomMinutes} min free`}</Text>
           </Pressable>
           {blocker && (
-            <Pressable onPress={() => router.push("/(app)/pair")} hitSlop={6}>
+            <Pressable onPress={() => router.push("/gadgets")} hitSlop={6}>
               <Text style={styles.statusHint}>
                 {blocker}
                 {!glassesReady || readyGloves.length === 0 ? <Text style={styles.statusLink}> Connect ›</Text> : null}

@@ -6,24 +6,26 @@
 // can turn the regular Hotspot on or read its SSID/password, so this
 // screen is just where the user enters those by hand, once.
 import { useCallback, useMemo, useState } from "react";
-import { router, useFocusEffect } from "expo-router";
+import { useFocusEffect } from "expo-router";
 import { Check, ChevronLeft, Eye, EyeOff } from "lucide-react-native";
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Button } from "../../components/Button";
-import { Card } from "../../components/Card";
-import { TextField } from "../../components/TextField";
-import LocalHotspot from "../../../modules/local-hotspot/src/LocalHotspotModule";
-import { Alert } from "../../lib/alert";
-import { getHotspotMode, getSavedManualHotspot, saveManualHotspot, setHotspotMode, type HotspotMode } from "../../lib/hotspot-mode-store";
-import { openHotspotSettings } from "../../lib/manual-hotspot";
-import { useTheme } from "../../lib/theme-context";
-import { fonts, radii, spacing, type Colors } from "../../theme";
+import { Button } from "../components/Button";
+import { Card } from "../components/Card";
+import { TextField } from "../components/TextField";
+import LocalHotspot from "../../modules/local-hotspot/src/LocalHotspotModule";
+import { Alert } from "../lib/alert";
+import { getHotspotMode, getSavedManualHotspot, saveManualHotspot, setHotspotMode, type HotspotMode } from "../lib/hotspot-mode-store";
+import { openHotspotSettings } from "../lib/manual-hotspot";
+import { useTheme } from "../lib/theme-context";
+import { fonts, radii, spacing, type Colors } from "../theme";
+import { RequireAuth } from "../components/RequireAuth";
+import { goBack } from "../lib/navigation";
 
 type DetectState = "idle" | "checking" | "found" | "not-found";
 
-export default function HotspotSettingsScreen() {
+function HotspotSettingsScreen() {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -92,7 +94,7 @@ export default function HotspotSettingsScreen() {
 
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={[styles.scroll, { paddingTop: insets.top + spacing.md }]}>
-      <Pressable onPress={() => router.back()} style={styles.backBtn} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back">
+      <Pressable onPress={() => goBack("/settings")} style={styles.backBtn} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back">
         <ChevronLeft size={22} color={colors.textPrimary} />
       </Pressable>
       <Text style={styles.title}>Hotspot</Text>
@@ -247,3 +249,13 @@ const makeStyles = (colors: Colors) =>
     marginTop: spacing.sm,
   },
 });
+
+// Opens on top of whatever screen opened it (root stack, not a tab), so back
+// returns there: Settings, a skill, ...
+export default function HotspotSettingsScreenRoute() {
+  return (
+    <RequireAuth>
+      <HotspotSettingsScreen />
+    </RequireAuth>
+  );
+}

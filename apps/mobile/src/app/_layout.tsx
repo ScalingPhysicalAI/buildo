@@ -40,6 +40,11 @@ function AppStack() {
         <Stack.Screen name="skill/new" options={{ presentation: "modal" }} />
         <Stack.Screen name="skill/[slug]" options={{ presentation: "modal" }} />
         <Stack.Screen name="use-case/[key]" options={{ presentation: "modal" }} />
+        {/* Open on top of whatever opened them (a tab or a skill); back returns there. */}
+        <Stack.Screen name="glasses-stream" />
+        <Stack.Screen name="hotspot-settings" />
+        <Stack.Screen name="gadgets" />
+        <Stack.Screen name="glasses-debug" />
       </Stack>
       <NotificationHost />
       <AlertHost />

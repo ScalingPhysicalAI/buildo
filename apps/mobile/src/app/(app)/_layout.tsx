@@ -25,8 +25,11 @@ export default function AppLayout() {
 
   return (
     <View style={{ flex: 1 }}>
+      {/* Back (Android button or swipe) goes to the tab you were on before, not always to Skills.
+          Screens opened from a tab (Preview, Hotspot, ...) live in the root stack, not here. */}
       <Tabs
         initialRouteName="train"
+        backBehavior="history"
         screenOptions={{
           headerShown: false,
           tabBarActiveTintColor: colors.accent,
@@ -56,9 +59,6 @@ export default function AppLayout() {
           name="settings"
           options={{ title: "Settings", tabBarIcon: ({ color, size }) => <SettingsIcon color={color} size={size} /> }}
         />
-        <Tabs.Screen name="glasses-debug" options={{ href: null }} />
-        <Tabs.Screen name="glasses-stream" options={{ href: null }} />
-        <Tabs.Screen name="hotspot-settings" options={{ href: null }} />
       </Tabs>
       <AppTour />
     </View>

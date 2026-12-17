@@ -4,29 +4,30 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Button } from "../../components/Button";
-import { LogActions, Row, Section, STATE_LABEL } from "../../components/DebugPanels";
-import { GlassesVideoPanel } from "../../components/GlassesVideoPanel";
-import { GloveHandView } from "../../components/GloveHandView";
-import { isLikelyGlasses, type Device } from "../../lib/ble/nordic-uart-link";
-import { useDevices } from "../../lib/device-context";
-import { deleteLocalFile, EpisodeRecorder } from "../../lib/glasses/episode-storage";
-import { uploadEpisodeZip } from "../../lib/glasses/episode-upload";
-import type { SessionState } from "../../lib/glasses/glasses-session";
-import type { EpisodeEventMessage, HelloMessage, PeerMessage, StatusMessage } from "../../lib/glasses/protocol";
-import type { RawRtpPacket } from "../../lib/glasses/rtsp-client";
-import type { GloveSession, GloveSessionState } from "../../lib/gloves/glove-session";
-import { GLOVE_STATE_LABEL } from "../../lib/gloves/glove-session";
+import { Button } from "../components/Button";
+import { LogActions, Row, Section, STATE_LABEL } from "../components/DebugPanels";
+import { GlassesVideoPanel } from "../components/GlassesVideoPanel";
+import { GloveHandView } from "../components/GloveHandView";
+import { isLikelyGlasses, type Device } from "../lib/ble/nordic-uart-link";
+import { useDevices } from "../lib/device-context";
+import { deleteLocalFile, EpisodeRecorder } from "../lib/glasses/episode-storage";
+import { uploadEpisodeZip } from "../lib/glasses/episode-upload";
+import type { SessionState } from "../lib/glasses/glasses-session";
+import type { EpisodeEventMessage, HelloMessage, PeerMessage, StatusMessage } from "../lib/glasses/protocol";
+import type { RawRtpPacket } from "../lib/glasses/rtsp-client";
+import type { GloveSession, GloveSessionState } from "../lib/gloves/glove-session";
+import { GLOVE_STATE_LABEL } from "../lib/gloves/glove-session";
 import type {
   HelloMessage as GloveHelloMessage,
   StatusMessage as GloveStatusMessage,
   WireHandPacket,
-} from "../../lib/gloves/protocol";
-import { generateDummyHandPacket } from "../../lib/gloves/dummy-hand-data";
-import { useSkills } from "../../lib/skills-context";
-import type { SkillCatalogEntry } from "../../lib/skills-api";
-import { useTheme } from "../../lib/theme-context";
-import { fonts, radii, spacing, type Colors } from "../../theme";
+} from "../lib/gloves/protocol";
+import { generateDummyHandPacket } from "../lib/gloves/dummy-hand-data";
+import { useSkills } from "../lib/skills-context";
+import type { SkillCatalogEntry } from "../lib/skills-api";
+import { useTheme } from "../lib/theme-context";
+import { fonts, radii, spacing, type Colors } from "../theme";
+import { RequireAuth } from "../components/RequireAuth";
 
 const SCAN_DURATION_MS = 15000;
 
@@ -101,7 +102,7 @@ function GloveLiveStateRows({
   );
 }
 
-export default function GlassesDebugScreen() {
+function GlassesDebugScreen() {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -1093,3 +1094,13 @@ const makeStyles = (colors: Colors) =>
     textAlign: "center",
   },
 });
+
+// Opens on top of whatever screen opened it (root stack, not a tab), so back
+// returns there: Settings, a skill, ...
+export default function GlassesDebugScreenRoute() {
+  return (
+    <RequireAuth>
+      <GlassesDebugScreen />
+    </RequireAuth>
+  );
+}
