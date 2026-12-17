@@ -38,14 +38,18 @@ export function EpisodesTable({ rows, hideCollector, hideReviewer }: { rows: Epi
           {rows.map((r) => (
             <tr key={r.id} className="group transition hover:bg-bg-alt/50">
               <td className="py-3 pl-4">
-                <Link href={`/episodes/${r.id}`} className="block">
-                  <div className="font-semibold group-hover:text-accent">{r.skill.name}</div>
-                  <div className="flex items-center gap-2 text-xs text-muted">
-                    <span className="font-mono">{r.id.slice(-8)}</span>
-                    <span>{r.skill.category}</span>
-                    {r.preview && <span className="rounded bg-info-soft px-1 text-[10px] font-semibold text-info">PREVIEW</span>}
-                  </div>
+                {/* The name opens the full-screen viewer; review and details are one click away. */}
+                <Link href={`/view/${r.id}`} className="font-semibold group-hover:text-accent hover:underline" title="Open full screen">
+                  {r.skill.name}
                 </Link>
+                <div className="flex items-center gap-2 text-xs text-muted">
+                  <span className="font-mono">{r.id.slice(-8)}</span>
+                  <span>{r.skill.category}</span>
+                  {r.preview && <span className="rounded bg-info-soft px-1 text-[10px] font-semibold text-info">PREVIEW</span>}
+                  <Link href={`/episodes/${r.id}`} className="font-semibold text-accent hover:underline">
+                    Review &amp; details
+                  </Link>
+                </div>
               </td>
               {!hideCollector && (
                 <td className="py-3">
