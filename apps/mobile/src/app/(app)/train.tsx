@@ -15,14 +15,6 @@ import type { SkillCatalogEntry } from "../../lib/skills-api";
 import { fonts, radii, spacing, type Colors } from "../../theme";
 import { isSkillDone } from "../../lib/skill-status";
 
-const GREETINGS = [
-  "Let's make today count.",
-  "Ready to collect data?",
-  "One skill at a time.",
-  "Keep building.",
-  "Small steps, steady progress.",
-];
-
 // Built-in groups keep their icons; groups added from the dashboard use Layers.
 const USE_CASE_ICON: Record<string, typeof House> = {
   HOME: House,
@@ -32,8 +24,12 @@ const USE_CASE_ICON: Record<string, typeof House> = {
   HOSPITAL: Hospital,
 };
 
-function pickGreeting() {
-  return GREETINGS[Math.floor(Math.random() * GREETINGS.length)];
+/** "4 of 12 skills recorded": something useful under the greeting. */
+function progressLine(catalog: SkillCatalogEntry[]): string {
+  const live = catalog.filter((s) => !s.isCustom);
+  if (!live.length) return "Pick a skill below to record it.";
+  const done = live.filter((s) => isSkillDone(s.collection)).length;
+  return `${done} of ${live.length} skills recorded`;
 }
 
 function useCaseProgress(useCase: UseCase, catalog: SkillCatalogEntry[]) {
@@ -77,8 +73,7 @@ export default function TrainScreen() {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { user } = useAuth();
   const { catalog, useCases, refreshCatalog } = useSkills();
-  const firstName = user?.name?.split(" ")[0] ?? "there";
-  const [greeting, setGreeting] = useState(pickGreeting);
+  const firstName = user?.name?.trim().split(" ")[0] || "there";
   // Recordings still on the phone, i.e. not uploaded yet.
   const [waiting, setWaiting] = useState<SavedRecording[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -100,7 +95,6 @@ export default function TrainScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      setGreeting(pickGreeting());
       reload();
       try {
         setWaiting(listSavedRecordings());
@@ -110,8 +104,10 @@ export default function TrainScreen() {
     }, [reload])
   );
 
-  // Only real catalog skills (the debug screen's test recordings use made-up names).
-  const pending = waiting.filter((w) => catalog.some((c) => c.slug === w.skillSlug));
+  // Only real catalog skills (the debug screen's test recordings use made-up
+  // names). If the catalog couldn't load (offline), show them all: that's
+  // exactly when the collector needs to know recordings are still waiting.
+  const pending = catalog.length ? waiting.filter((w) => catalog.some((c) => c.slug === w.skillSlug)) : waiting;
 
   return (
     <ScrollView
@@ -120,7 +116,7 @@ export default function TrainScreen() {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onPullRefresh} tintColor={colors.sandDark} colors={[colors.accent]} />}
     >
       <Text style={styles.greeting}>Hi, {firstName}</Text>
-      <Text style={styles.greetingSub}>{greeting}</Text>
+      <Text style={styles.greetingSub}>{progressLine(catalog)}</Text>
 
       {pending.length > 0 && (
         <Pressable onPress={() => router.push(`/skill/${pending[0].skillSlug}`)} style={styles.waitingBanner}>

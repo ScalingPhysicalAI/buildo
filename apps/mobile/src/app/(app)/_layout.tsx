@@ -43,7 +43,7 @@ export default function AppLayout() {
           },
           tabBarLabelStyle: {
             fontFamily: fonts.bodyMedium,
-            fontSize: 11,
+            fontSize: 12,
           },
         }}
       >

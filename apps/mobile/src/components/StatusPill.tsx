@@ -8,7 +8,7 @@ type Tone = "neutral" | "success" | "warning" | "error" | "recording";
 const makeToneStyles = (colors: Colors): Record<Tone, { bg: string; dot: string; text: string }> => ({
   neutral: { bg: colors.backgroundAlt, dot: colors.textMuted, text: colors.textMuted },
   success: { bg: colors.successSurface, dot: colors.success, text: colors.success },
-  warning: { bg: colors.sandSurface, dot: colors.sandDark, text: colors.sandDark },
+  warning: { bg: colors.warningSurface, dot: colors.warning, text: colors.warning },
   error: { bg: colors.errorSurface, dot: colors.error, text: colors.error },
   recording: { bg: colors.errorSurface, dot: colors.recording, text: colors.recording },
 });
@@ -40,9 +40,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   label: {
-    fontFamily: fonts.technical,
-    fontSize: 11,
-    letterSpacing: 0.4,
-    textTransform: "uppercase",
+    fontFamily: fonts.bodyMedium,
+    fontSize: 13,
   },
 });

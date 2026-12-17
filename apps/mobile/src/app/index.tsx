@@ -19,7 +19,7 @@ export default function Index() {
     );
   }
 
-  return <Redirect href={user ? "/train" : "/signup"} />;
+  return <Redirect href={user ? "/train" : "/login"} />;
 }
 
 const makeStyles = (colors: Colors) =>

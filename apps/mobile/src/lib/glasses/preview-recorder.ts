@@ -15,7 +15,7 @@
 import { Directory, File, FileMode, Paths, type FileHandle } from "expo-file-system";
 
 import { getSavedGloveCalibration, type StoredGloveCalibration } from "../gloves/glove-calibration-store";
-import { CHECKPOINT_INTERVAL_MS, EPISODES_ROOT, IN_PROGRESS_FILE, markRecordingActive } from "./episode-storage";
+import { CHECKPOINT_INTERVAL_MS, claimRecording, EPISODES_ROOT, IN_PROGRESS_FILE, markRecordingActive } from "./episode-storage";
 
 export const PREVIEW_FORMAT = "looni-preview-v1";
 
@@ -60,6 +60,7 @@ export class PreviewRecorder {
     this.episodeName = `preview_${meta.skillSlug}_${this.startedAtMs}`;
     this.directory = new Directory(Paths.document, EPISODES_ROOT, this.episodeName);
     this.directory.create({ intermediates: true, idempotent: true });
+    claimRecording(this.directory);
     for (const side of SIDES) {
       this.video[side] = this.open(`preview-video-${side}.bin`);
       this.gloves[side] = this.open(`preview-glove-${side}.bin`);

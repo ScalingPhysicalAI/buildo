@@ -1,4 +1,4 @@
-import { Eye, EyeOff, Sparkles } from "lucide-react-native";
+import { Eye, EyeOff } from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
@@ -29,8 +29,8 @@ export default function LoginScreen() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const fade = useRef(new Animated.Value(0)).current;
-  const slide = useRef(new Animated.Value(16)).current;
+  const [fade] = useState(() => new Animated.Value(0));
+  const [slide] = useState(() => new Animated.Value(16));
   const scrollRef = useRef<ScrollView>(null);
   const scrollToEnd = () => scrollRef.current?.scrollToEnd({ animated: true });
 
@@ -39,7 +39,7 @@ export default function LoginScreen() {
       Animated.timing(fade, { toValue: 1, duration: 420, useNativeDriver: true }),
       Animated.timing(slide, { toValue: 0, duration: 420, useNativeDriver: true }),
     ]).start();
-  }, []);
+  }, [fade, slide]);
 
   async function handleLogin() {
     setError(null);
@@ -70,17 +70,12 @@ export default function LoginScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <Animated.View style={[styles.hero, { opacity: fade }]}>
-          <View style={styles.heroIcon}>
-            <Sparkles size={32} color={colors.sandDark} strokeWidth={1.5} />
-          </View>
-          <Text style={styles.title}>LOONI</Text>
+          <Logo tag="mobile" size={30} />
           <Text style={styles.subtitle}>Sign in to collect data for Looni</Text>
         </Animated.View>
 
         <Animated.View style={{ opacity: fade, transform: [{ translateY: slide }] }}>
           <View style={styles.card}>
-            <Logo tag="mobile" size={18} />
-            <Text style={styles.cardHint}>Sign in to your Looni account</Text>
 
             <TextField
               label="Email"
@@ -101,7 +96,12 @@ export default function LoginScreen() {
               onFocus={scrollToEnd}
               placeholder="••••••••"
               rightElement={
-                <Pressable onPress={() => setPasswordVisible((v) => !v)} hitSlop={8}>
+                <Pressable
+                  onPress={() => setPasswordVisible((v) => !v)}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={passwordVisible ? "Hide password" : "Show password"}
+                >
                   {passwordVisible ? (
                     <EyeOff size={18} color={colors.textMuted} />
                   ) : (
@@ -143,21 +143,6 @@ const makeStyles = (colors: Colors) =>
     alignItems: "center",
     marginBottom: spacing.xl,
   },
-  heroIcon: {
-    width: 64,
-    height: 64,
-    borderRadius: radii.lg,
-    backgroundColor: colors.sandSurface,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: spacing.md,
-  },
-  title: {
-    fontFamily: fonts.display,
-    fontSize: 34,
-    color: colors.textPrimary,
-    letterSpacing: 1,
-  },
   subtitle: {
     fontFamily: fonts.body,
     fontSize: 15,
@@ -174,12 +159,6 @@ const makeStyles = (colors: Colors) =>
     borderWidth: 1,
     borderColor: colors.border,
     gap: spacing.xs,
-  },
-  cardHint: {
-    fontFamily: fonts.body,
-    fontSize: 13,
-    color: colors.textMuted,
-    marginBottom: spacing.md,
   },
   forgotLink: {
     alignSelf: "flex-end",

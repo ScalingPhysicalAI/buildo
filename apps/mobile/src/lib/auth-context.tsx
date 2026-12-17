@@ -1,6 +1,11 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
+import { setRecordingOwner } from "./glasses/episode-storage";
+
 import {
+  ApiError,
+  cachedUser,
+  cacheUser,
   fetchMe,
   getToken,
   login as apiLogin,
@@ -24,6 +29,8 @@ const AuthContext = createContext<AuthState | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<SafeUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  // Saved recordings are listed per account (see episode-storage).
+  setRecordingOwner(user?.id ?? null);
 
   async function refresh() {
     const token = await getToken();
@@ -34,23 +41,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const me = await fetchMe();
       setUser(me);
-    } catch {
-      setUser(null);
+      await cacheUser(me);
+    } catch (e) {
+      // Only a rejected token signs the collector out. Offline or a server
+      // hiccup keeps them in with the last known account.
+      if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
+        setUser(null);
+        await cacheUser(null);
+      } else {
+        setUser(await cachedUser());
+      }
     }
   }
 
   useEffect(() => {
-    refresh().finally(() => setIsLoading(false));
+    // Deferred a tick so no state is set synchronously inside the effect.
+    Promise.resolve()
+      .then(refresh)
+      .finally(() => setIsLoading(false));
   }, []);
 
   async function login(email: string, password: string) {
     const loggedInUser = await apiLogin(email, password);
     setUser(loggedInUser);
+    await cacheUser(loggedInUser);
   }
 
   async function signup(name: string, email: string, password: string, role: Role) {
     const newUser = await apiSignup(name, email, password, role);
     setUser(newUser);
+    await cacheUser(newUser);
   }
 
   async function logout() {

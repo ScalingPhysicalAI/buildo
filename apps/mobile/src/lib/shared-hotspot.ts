@@ -44,8 +44,12 @@ export async function acquireHotspot(): Promise<LocalHotspotReservation> {
       return reservation;
     })
     .catch((err) => {
+      // Every caller waiting on this start gets the same rejection and none
+      // of them will release, so reset fully (not just one decrement) or the
+      // hotspot would never be torn down again.
       starting = null;
-      refCount = Math.max(0, refCount - 1);
+      refCount = 0;
+      activeMode = null;
       throw err;
     });
   return starting;

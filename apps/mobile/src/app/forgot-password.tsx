@@ -46,7 +46,7 @@ export default function ForgotPasswordScreen() {
           </View>
           <Text style={styles.title}>Reset your password</Text>
           <Text style={styles.subtitle}>
-            Enter your account email and we'll send a reset link to your inbox.
+            Enter your account email and we&apos;ll send a reset link to your inbox.
           </Text>
         </View>
 
@@ -82,11 +82,13 @@ export default function ForgotPasswordScreen() {
           )}
         </View>
 
-        <View style={styles.footerRow}>
-          <Link href="/login" replace style={styles.footerLink}>
-            Back to sign in
-          </Link>
-        </View>
+        {!sent && (
+          <View style={styles.footerRow}>
+            <Link href="/login" replace style={styles.footerLink}>
+              Back to sign in
+            </Link>
+          </View>
+        )}
       </ScrollView>
     </KeyboardAvoidingView>
   );

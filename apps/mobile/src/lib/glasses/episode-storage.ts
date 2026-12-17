@@ -96,6 +96,23 @@ interface VideoSessionBoundary {
 
 export const EPISODES_ROOT = "episodes";
 
+// Recordings belong to the account that made them: a phone can be shared,
+// and the next person to sign in must not see (or upload as their own) the
+// previous person's recordings. owner.json is the app's own bookkeeping and
+// is never uploaded.
+const OWNER_FILE = "owner.json";
+let currentOwner: string | null = null;
+
+/** Called by the auth provider whenever the signed-in account changes. */
+export function setRecordingOwner(userId: string | null) {
+  currentOwner = userId;
+}
+
+/** Marks a new recording folder as the signed-in account's. */
+export function claimRecording(dir: Directory) {
+  if (currentOwner) new File(dir, OWNER_FILE).write(JSON.stringify({ userId: currentOwner }));
+}
+
 function bigEndianUint32(n: number): Uint8Array {
   const buf = new Uint8Array(4);
   new DataView(buf.buffer).setUint32(0, n, false);
@@ -148,6 +165,7 @@ export class EpisodeRecorder {
   constructor(private readonly meta: EpisodeMeta) {
     this.directory = new Directory(Paths.document, EPISODES_ROOT, meta.episodeName);
     this.directory.create({ intermediates: true, idempotent: true });
+    claimRecording(this.directory);
     this.stopCalibrationWatch = onGloveCalibrationChange((side, c) => this.setGloveCalibration(side, c));
     for (const side of ["left", "right"] as const) {
       getSavedGloveCalibration(side)
@@ -546,7 +564,7 @@ export function zipEpisodeDirectory(directory: Directory, episodeName: string): 
           continue;
         }
         // Our own upload bookkeeping, not part of the recording.
-        if (entry.name === UPLOAD_STATE_FILE || entry.name === IN_PROGRESS_FILE) continue;
+        if (entry.name === UPLOAD_STATE_FILE || entry.name === IN_PROGRESS_FILE || entry.name === OWNER_FILE) continue;
         const stream = new ZipPassThrough(Paths.relative(directory, entry));
         zip.add(stream);
         const handle = entry.open(FileMode.ReadOnly);
@@ -615,6 +633,12 @@ export function listSavedRecordings(skillSlug?: string): SavedRecording[] {
     if (!new File(entry, "episode.json").exists) recoverInterrupted(entry);
     const ep = readJson(new File(entry, "episode.json"));
     if (!ep || typeof ep.skillSlug !== "string") continue;
+    // Only the signed-in account's recordings. One made before recordings had
+    // owners goes to whoever is signed in when it is first listed.
+    const owner = readJson(new File(entry, OWNER_FILE));
+    if (!owner) claimRecording(entry);
+    else if (owner.userId !== currentOwner) continue;
+    if (!currentOwner) continue;
     if (skillSlug && ep.skillSlug !== skillSlug) continue;
     const state = readJson(new File(entry, UPLOAD_STATE_FILE));
     out.push({
@@ -679,6 +703,12 @@ export function readUploadState(rec: SavedRecording): Record<string, unknown> | 
 
 export function writeUploadState(rec: SavedRecording, state: Record<string, unknown>) {
   new File(rec.directory, UPLOAD_STATE_FILE).write(JSON.stringify(state));
+}
+
+/** Forgets the server record (it no longer exists), so the next upload creates a new one and sends every file again. */
+export function forgetUploadRecord(rec: SavedRecording) {
+  const f = new File(rec.directory, UPLOAD_STATE_FILE);
+  if (f.exists) f.delete();
 }
 
 /** Remembers the server record for a recording, so a retry reuses it. */

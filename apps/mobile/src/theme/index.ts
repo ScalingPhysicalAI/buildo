@@ -31,6 +31,9 @@ export interface Colors {
   successSurface: string;
   error: string;
   errorSurface: string;
+  /** Transient "heads up" states (connecting, waiting). Not the brand gold. */
+  warning: string;
+  warningSurface: string;
   recording: string;
   accent: string;
   accentSurface: string;
@@ -47,7 +50,7 @@ export const lightColors: Colors = {
   surfaceRaised: "#FFFDF8",
   black: "#1A1712",
   textPrimary: "#1A1712",
-  textMuted: "#7A6F5E",
+  textMuted: "#6B655B",
   textOnSand: "#1A1712",
   sand: "#B89C72",
   sandDark: "#7A4E14",
@@ -57,10 +60,12 @@ export const lightColors: Colors = {
   skinBorder: "#9C7850",
   border: "rgba(138, 111, 74, 0.16)",
   borderStrong: "rgba(138, 111, 74, 0.32)",
-  success: "#16A34A",
-  successSurface: "#E7F6EC",
-  error: "#DC2626",
-  errorSurface: "#FBEAEA",
+  success: "#1E7A3C",
+  successSurface: "#E8F4EC",
+  error: "#B42318",
+  errorSurface: "#FDECEA",
+  warning: "#A15C07",
+  warningSurface: "#FCF0DC",
   recording: "#DC2626",
   // The brand gold (sampled from the real Looni mark), darkened here for
   // contrast against a light background -- see sandDark/sandSurface for
@@ -93,6 +98,8 @@ export const darkColors: Colors = {
   successSurface: "#16301F",
   error: "#F2605B",
   errorSurface: "#3A1A1A",
+  warning: "#E5A54B",
+  warningSurface: "#3A2414",
   recording: "#F2605B",
   // The real logo gold, at full strength -- this is the hero color dark
   // mode is built around.

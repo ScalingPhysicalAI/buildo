@@ -46,7 +46,7 @@ export default function UseCaseScreen() {
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={[styles.scroll, { paddingTop: insets.top + spacing.md }]}
     >
-      <Pressable onPress={closeOrGoTrain} style={styles.closeBtn} hitSlop={12}>
+      <Pressable onPress={closeOrGoTrain} style={styles.closeBtn} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close">
         <X size={20} color={colors.textPrimary} />
       </Pressable>
 

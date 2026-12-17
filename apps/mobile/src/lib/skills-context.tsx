@@ -39,7 +39,8 @@ export function SkillsProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const [catalog, setCatalog] = useState<SkillCatalogEntry[]>([]);
   const [serverGroups, setServerGroups] = useState<UseCase[] | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
+  // Which account the catalog in state belongs to; loading until it's this one.
+  const [loadedFor, setLoadedFor] = useState<string | null>(null);
 
   const refreshCatalog = useCallback(async () => {
     const { skills, groups } = await apiFetchSkillCatalog();
@@ -48,15 +49,13 @@ export function SkillsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!user) {
-      setCatalog([]);
-      return;
-    }
-    setIsLoading(true);
-    refreshCatalog()
+    if (!user) return;
+    Promise.resolve()
+      .then(refreshCatalog)
       .catch((err) => console.warn("[skills] initial fetch failed:", err))
-      .finally(() => setIsLoading(false));
+      .finally(() => setLoadedFor(user.id));
   }, [user, refreshCatalog]);
+  const isLoading = !!user && loadedFor !== user.id;
 
   async function recordUpload(
     skillSlug: string,
@@ -66,7 +65,10 @@ export function SkillsProvider({ children }: { children: ReactNode }) {
     debug?: boolean
   ) {
     const collection = await apiCreateSkillCollection(skillSlug, fileName, durationSec, sizeBytes, debug);
-    await refreshCatalog();
+    // Not awaited: a failed refresh must not fail the upload (each retry
+    // would then create another empty server record). Upload completion
+    // refreshes the catalog again anyway.
+    refreshCatalog().catch(() => undefined);
     return collection;
   }
 
@@ -84,7 +86,7 @@ export function SkillsProvider({ children }: { children: ReactNode }) {
   return (
     <SkillsContext.Provider
       value={{
-        catalog,
+        catalog: user ? catalog : [],
         useCases: resolveUseCases(user ? serverGroups : null),
         isLoading,
         refreshCatalog,

@@ -152,7 +152,9 @@ function TestConnectionScreen() {
   const session = devices.glassesSession;
   const leftGlove = devices.leftGloveSession;
   const rightGlove = devices.rightGloveSession;
-  const { catalog } = useSkills();
+  const { catalog, useCases } = useSkills();
+  // A skill's group title ("Factory"), not its raw key ("FACTORY").
+  const groupTitle = (slug: string, category: string) => useCases.find((u) => u.skillSlugs.includes(slug))?.title ?? category;
   const params = useLocalSearchParams<{ skill?: string }>();
 
   const [glassesState, setGlassesState] = useState(() => session.state);
@@ -693,7 +695,7 @@ function TestConnectionScreen() {
                   style={[styles.skillOption, c.slug === skillSlug && styles.skillOptionActive]}
                 >
                   <Text style={styles.skillOptionName}>{c.name}</Text>
-                  <Text style={styles.skillOptionCat}>{c.category}</Text>
+                  <Text style={styles.skillOptionCat}>{groupTitle(c.slug, c.category)}</Text>
                 </Pressable>
               ))}
               {!catalog.length ? <Text style={styles.sectionHint}>No skills yet. Check your internet.</Text> : null}

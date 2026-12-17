@@ -29,16 +29,14 @@ export async function clearToken(): Promise<void> {
 
 export type Role = "DEVELOPER" | "RESEARCHER";
 
+// The fields this app uses. (The portal sends more; collectors have no money,
+// wallet or referral features here.)
 export interface SafeUser {
   id: string;
   name: string;
   email: string;
   role: string;
-  walletAddress: string | null;
-  tokenBalance: number;
   emailVerified: boolean;
-  referralCode: string | null;
-  kycIdImageUrl: string | null;
 }
 
 export class ApiError extends Error {
@@ -94,46 +92,31 @@ export async function fetchMe(): Promise<SafeUser | null> {
 
 export async function logout(): Promise<void> {
   await clearToken();
+  await AsyncStorage.removeItem(USER_KEY);
 }
 
-export async function fetchReferralCode(): Promise<string> {
-  const data = await request<{ code: string }>("/api/referral");
-  return data.code;
-}
+// The last signed-in user, so the app still opens (and recordings can still
+// be made and kept) when the phone is offline at launch.
+const USER_KEY = "buildo.user";
 
-// Uses fetch directly (not the request<T> helper above) because this is a
-// multipart upload, not JSON -- fetch sets its own Content-Type boundary for
-// FormData, which request<T> would stomp on by always sending
-// application/json. Caller should follow up with useAuth().refresh() so the
-// user object reflects the new kycIdImageUrl.
-export async function uploadKycId(localUri: string, mimeType: string): Promise<void> {
-  const token = await getToken();
-  const extension = mimeType.split("/")[1] ?? "jpg";
-
-  // RN's New Architecture networking stack rejects the old
-  // FormData.append("file", { uri, name, type }) shortcut ("unsupported
-  // FormDataPart implementation") -- fetch()-ing the local file into a real
-  // Blob first and appending that instead is the reliable path now.
-  const fileResponse = await fetch(localUri);
-  const rawBlob = await fileResponse.blob();
-  // Re-wrap with the mimeType the picker already told us -- a local file://
-  // fetch doesn't reliably sniff the right content type on its own, and the
-  // server's ALLOWED_TYPES check needs an exact match.
-  const fileBlob = new Blob([rawBlob], { type: mimeType });
-
-  const formData = new FormData();
-  formData.append("file", fileBlob, `id.${extension}`);
-
-  const res = await fetch(`${SERVER_URL}/api/kyc/upload`, {
-    method: "POST",
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-    body: formData,
-  });
-
-  const body = await res.json().catch(() => null);
-  if (!res.ok) {
-    throw new ApiError(body?.error ?? `Request failed (${res.status})`, res.status);
+export async function cachedUser(): Promise<SafeUser | null> {
+  const raw = await AsyncStorage.getItem(USER_KEY);
+  try {
+    return raw ? (JSON.parse(raw) as SafeUser) : null;
+  } catch {
+    return null;
   }
+}
+
+export async function cacheUser(user: SafeUser | null): Promise<void> {
+  if (user) await AsyncStorage.setItem(USER_KEY, JSON.stringify(user));
+  else await AsyncStorage.removeItem(USER_KEY);
+}
+
+/** Deletes the signed-in account for good (the password confirms it's really them). */
+export async function deleteAccount(password: string): Promise<void> {
+  await request<{ ok: true }>("/api/auth/delete-account", { method: "POST", body: JSON.stringify({ password }) });
+  await logout();
 }
 
 // Same endpoint the portal's own "forgot password" web page uses. The reset

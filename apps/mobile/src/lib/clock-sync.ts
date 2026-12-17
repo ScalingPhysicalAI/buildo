@@ -20,6 +20,12 @@ export interface ClockSyncRecord {
   boot: number | null;
 }
 
+// Ping ids keep counting across bursts (and devices), so a pong that arrives
+// after its ping timed out can't be taken for a newer ping with the same id
+// (that would give a falsely short round trip and a wrong clock offset).
+// Wraps below 2^16 in case firmware stores the id in 16 bits.
+let nextPingId = 0;
+
 /**
  * Ping burst: keeps the fastest round trip (`sendPing` resolves with the
  * device's pong, or null if none came). Returns null if no pong arrived.
@@ -31,7 +37,9 @@ export async function pingBurst(
   let best: { offsetUs: number; rttUs: number; atMs: number } | null = null;
   for (let i = 0; i < count; i++) {
     const t0 = Date.now() * 1000;
-    const pong = await sendPing(i);
+    const id = nextPingId;
+    nextPingId = (nextPingId + 1) % 60_000;
+    const pong = await sendPing(id);
     const t1 = Date.now() * 1000;
     if (!pong || typeof pong.t_us !== "number") continue;
     const rtt = t1 - t0;

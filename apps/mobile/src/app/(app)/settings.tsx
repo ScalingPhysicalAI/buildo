@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { ChevronRight, Compass, LogOut, Moon, User as UserIcon, Video, Wifi } from "lucide-react-native";
+import { ChevronRight, Compass, LogOut, Moon, Trash2, User as UserIcon, Video, Wifi } from "lucide-react-native";
 import { useMemo } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -8,6 +8,7 @@ import { Card } from "../../components/Card";
 import { Alert } from "../../lib/alert";
 import { restartTour, tourTarget } from "../../lib/app-tour";
 import { useAuth } from "../../lib/auth-context";
+import { listSavedRecordings } from "../../lib/glasses/episode-storage";
 import { useTheme, type ThemePreference } from "../../lib/theme-context";
 import { fonts, radii, spacing, type Colors } from "../../theme";
 
@@ -16,6 +17,18 @@ const THEME_OPTIONS: { pref: ThemePreference; label: string }[] = [
   { pref: "light", label: "Light" },
   { pref: "dark", label: "Dark" },
 ];
+
+/** Recordings not uploaded yet stay on the phone, but only this account will see them. */
+function notUploadedWarning(): string | undefined {
+  let n = 0;
+  try {
+    n = listSavedRecordings().length;
+  } catch {
+    return undefined;
+  }
+  if (!n) return undefined;
+  return `${n} recording${n === 1 ? " hasn't" : "s haven't"} been uploaded yet. ${n === 1 ? "It stays" : "They stay"} on this phone, but only you can see and upload ${n === 1 ? "it" : "them"}, after you sign in again.`;
+}
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
@@ -94,7 +107,7 @@ export default function SettingsScreen() {
       <Pressable
         accessibilityRole="button"
         onPress={() =>
-          Alert.alert("Sign out?", undefined, [
+          Alert.alert("Sign out?", notUploadedWarning(), [
             { text: "Cancel", style: "cancel" },
             { text: "Sign out", style: "destructive", onPress: logout },
           ])
@@ -105,6 +118,15 @@ export default function SettingsScreen() {
             <LogOut size={18} color={colors.error} />
           </View>
           <Text style={[styles.rowLabel, { color: colors.error }]}>Sign out</Text>
+        </Card>
+      </Pressable>
+
+      <Pressable accessibilityRole="button" onPress={() => router.push("/delete-account")}>
+        <Card style={styles.row}>
+          <View style={styles.rowIconWrap}>
+            <Trash2 size={18} color={colors.error} />
+          </View>
+          <Text style={[styles.rowLabel, { color: colors.error }]}>Delete account</Text>
         </Card>
       </Pressable>
     </ScrollView>

@@ -704,7 +704,8 @@ export default function SkillDetailScreen() {
 
   const chip = (label: string, ok: boolean) => (
     <View key={label} style={styles.chip}>
-      <View style={[styles.dotSmall, { backgroundColor: ok ? colors.success : colors.border }]} />
+      {/* Not ready: an outlined dot, visible in both themes (not a near-transparent fill). */}
+      <View style={[styles.dotSmall, ok ? { backgroundColor: colors.success } : { borderWidth: 1.5, borderColor: colors.textMuted }]} />
       <Text style={[styles.chipText, ok && { color: colors.textPrimary }]}>{label}</Text>
     </View>
   );

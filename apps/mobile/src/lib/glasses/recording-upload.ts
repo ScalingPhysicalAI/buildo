@@ -21,7 +21,7 @@ import { Directory, File, FileMode, Paths, UploadType } from "expo-file-system";
 
 import { getToken, SERVER_URL } from "../api";
 import { EPISODE_UPLOAD_URL } from "../skills-api";
-import { deleteSavedRecording, readUploadState, recordingFiles, rememberUploadRecord, type SavedRecording, writeUploadState } from "./episode-storage";
+import { deleteSavedRecording, forgetUploadRecord, readUploadState, recordingFiles, rememberUploadRecord, type SavedRecording, writeUploadState } from "./episode-storage";
 
 type RecordUpload = (skillSlug: string, fileName?: string, durationSec?: number, sizeBytes?: number) => Promise<{ id: string }>;
 
@@ -329,7 +329,12 @@ export function clearUploadLeftovers() {
   }
 }
 
-export async function uploadSavedRecording(rec: SavedRecording, recordUpload: RecordUpload, onProgress?: (p: UploadProgress) => void): Promise<void> {
+export async function uploadSavedRecording(
+  rec: SavedRecording,
+  recordUpload: RecordUpload,
+  onProgress?: (p: UploadProgress) => void,
+  retried = false
+): Promise<void> {
   let step = "Preparing the recording";
   activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => undefined);
   clearUploadLeftovers();
@@ -398,6 +403,14 @@ export async function uploadSavedRecording(rec: SavedRecording, recordUpload: Re
     }
     throw new Error("The server still reports a missing file after re-sending it");
   } catch (err) {
+    // The server record this recording remembered is gone (removed on the
+    // server): start over once with a new record instead of failing forever.
+    if (!retried && /not your recording/i.test(describe(err))) {
+      console.warn("[upload] server record gone; starting a new upload");
+      forgetUploadRecord(rec);
+      deactivateKeepAwake(KEEP_AWAKE_TAG);
+      return uploadSavedRecording({ ...rec, collectionId: null }, recordUpload, onProgress, true);
+    }
     console.warn(`[upload] ${step} failed:`, err);
     throw new UploadStepError(`${step} failed: ${describe(err) || "unknown error"}. Your progress is saved; tap Upload to continue.`);
   } finally {

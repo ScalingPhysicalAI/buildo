@@ -45,6 +45,7 @@ function AppStack() {
         <Stack.Screen name="hotspot-settings" />
         <Stack.Screen name="gadgets" />
         <Stack.Screen name="glasses-debug" />
+        <Stack.Screen name="delete-account" />
       </Stack>
       <NotificationHost />
       <AlertHost />
