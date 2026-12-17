@@ -4,7 +4,6 @@ import Link from "next/link";
 import { PublicShell, StaffButton } from "@/components/public/PublicShell";
 import { BRAND } from "@/lib/brand";
 import { gateFor, readSession } from "@/server/auth";
-import { SAMPLE_COUNT } from "@/server/samples";
 
 export const metadata = { title: "Welcome" };
 
@@ -26,7 +25,7 @@ const PURPOSE = [
   {
     icon: ShieldCheck,
     title: "Protect",
-    body: "Recordings are encrypted on the device and only decrypted on our backend. The data is visible to signed-in staff only, and every view is logged.",
+    body: "Recordings are encrypted on the device and only decrypted on our backend. Apart from the few Preview samples staff choose to show here, the data is visible to signed-in staff only, and every view is logged.",
   },
 ];
 
@@ -44,7 +43,7 @@ export default async function WelcomePage() {
   return (
     <PublicShell signedIn={signedIn}>
       <section className="pt-10 pb-14 sm:pt-16">
-        <div className="font-mono text-[11px] tracking-[0.2em] text-accent uppercase">Robot training data</div>
+        <div className="font-mono text-[11px] tracking-[0.2em] text-accent-text uppercase">Robot training data</div>
         <h1 className="mt-3 max-w-3xl font-display text-5xl leading-[0.95] tracking-wide uppercase sm:text-6xl">Real hands, real skills, recorded for robots</h1>
         <p className="mt-5 max-w-2xl text-base text-muted sm:text-lg">
           The {BRAND.name} is where our team reviews the recordings that teach robots to use their hands. Each recording pairs first-person video with
@@ -67,7 +66,7 @@ export default async function WelcomePage() {
         <div className="mt-4 grid gap-3 md:grid-cols-3">
           {PURPOSE.map(({ icon: Icon, title, body }) => (
             <div key={title} className="card p-5">
-              <Icon className="size-5 text-accent" />
+              <Icon className="size-5 text-accent-text" />
               <div className="mt-3 font-semibold">{title}</div>
               <p className="mt-1 text-sm text-muted">{body}</p>
             </div>
@@ -81,7 +80,7 @@ export default async function WelcomePage() {
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {STREAMS.map(({ icon: Icon, title, body }) => (
             <div key={title} className="flex gap-3 rounded-xl border border-line bg-surface/60 p-4">
-              <Icon className="mt-0.5 size-4 shrink-0 text-accent" />
+              <Icon className="mt-0.5 size-4 shrink-0 text-accent-text" />
               <div>
                 <div className="text-sm font-semibold">{title}</div>
                 <p className="mt-0.5 text-sm text-muted">{body}</p>
@@ -95,7 +94,7 @@ export default async function WelcomePage() {
         <div className="flex-1">
           <div className="font-semibold">Watch it for yourself</div>
           <p className="mt-1 text-sm text-muted">
-            The {SAMPLE_COUNT} latest sample recordings, made in the app&apos;s Preview mode, open full screen in the same viewer our reviewers use.
+            A few sample recordings, made in the app&apos;s Preview mode and picked by our team, open full screen in the same viewer our reviewers use.
           </p>
         </div>
         <Link href="/samples" className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-accent px-4 text-sm font-semibold text-accent-ink transition hover:brightness-105">

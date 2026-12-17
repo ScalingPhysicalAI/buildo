@@ -9,7 +9,8 @@ import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/Badge";
 import { EpisodeStatus } from "@/components/ui/EpisodeStatus";
 import { BRAND } from "@/lib/brand";
-import { fmtDate, fmtDuration } from "@/lib/format";
+import { fmtDuration } from "@/lib/format";
+import { When } from "@/components/ui/When";
 import { getAccessibleCollection, isSuper } from "@/server/access";
 import { audit } from "@/server/audit";
 import { requireStaffPage } from "@/server/auth";
@@ -17,6 +18,7 @@ import { DASHBOARD, prisma } from "@/server/db";
 import { HttpError } from "@/server/http";
 import { listEpisodes } from "@/server/queries";
 import { DeleteEpisode } from "@/components/episode/DeleteEpisode";
+import { PublicSampleToggle } from "@/components/episode/PublicSampleToggle";
 
 export const metadata = { title: "Episode" };
 
@@ -54,7 +56,7 @@ export default async function EpisodePage({ params }: { params: Promise<{ id: st
               <Avatar name={c.user.name} size={20} /> {c.user.name}
             </Link>
             <span>·</span>
-            <span>{fmtDate(c.createdAt)}</span>
+            <When at={c.createdAt} />
             <span>·</span>
             <span>{fmtDuration(c.durationSec)}</span>
             <Badge>{c.skill.category}</Badge>
@@ -64,6 +66,10 @@ export default async function EpisodePage({ params }: { params: Promise<{ id: st
         </div>
         <div className="ml-auto flex flex-col items-end gap-2">
           <EpisodeStatus pipeline={pipeline} review={review?.status} />
+          {c.publicSampleAt && <Badge tone="info">On public samples</Badge>}
+          {BRAND.ownsCollectorApp && superAdmin && isPreviewFile(c.fileName) && pipeline === "READY" && (
+            <PublicSampleToggle episodeId={id} isPublic={!!c.publicSampleAt} />
+          )}
           {BRAND.ownsCollectorApp && <DeleteEpisode episodeId={id} backHref={superAdmin ? "/episodes" : "/queue"} />}
         </div>
       </div>

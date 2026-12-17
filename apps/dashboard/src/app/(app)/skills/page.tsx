@@ -3,6 +3,9 @@ import { Layers, ListChecks } from "lucide-react";
 import { SkillsManager } from "@/components/admin/SkillsManager";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Stat } from "@/components/ui/Stat";
+import { notFound } from "next/navigation";
+
+import { BRAND } from "@/lib/brand";
 import { requireStaffPage } from "@/server/auth";
 import { prisma } from "@/server/db";
 
@@ -11,6 +14,7 @@ export const metadata = { title: "Skills" };
 export default async function SkillsPage() {
   await requireStaffPage();
   // The app's skills are managed from the Looni Dashboard only.
+  if (!BRAND.ownsCollectorApp) notFound();
   const [groups, recordings] = await Promise.all([
     prisma.skillGroup.findMany({
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
@@ -25,7 +29,7 @@ export default async function SkillsPage() {
     <>
       <PageHeader
         title="Skills"
-        subtitle="What collectors see on the app's Train tab. Changes show up in the app the next time it opens the Train tab."
+        subtitle="What collectors see on the app's Skills tab. Changes show up in the app the next time it opens the Skills tab."
       />
       <div className="mb-4 grid grid-cols-2 gap-3">
         <Stat label="Groups" value={groups.filter((g) => g.active).length} icon={Layers} />

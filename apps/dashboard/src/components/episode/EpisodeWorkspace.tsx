@@ -114,7 +114,7 @@ export function EpisodeWorkspace(p: Props) {
             <div className="overflow-hidden rounded-2xl bg-[#0d0c0a] shadow-card">
               {!manifest ? (
                 <div className="flex aspect-[4/3] max-h-[62vh] w-full flex-col items-center justify-center gap-3 text-white/70">
-                  <Loader2 className="size-7 animate-spin text-accent" />
+                  <Loader2 className="size-7 animate-spin text-accent-text" />
                   <div className="text-sm">Loading decrypted recording…</div>
                   <div className="flex items-center gap-1.5 text-xs text-white/40">
                     <Lock className="size-3" /> decrypted by the backend pipeline · no keys in this app
@@ -210,7 +210,7 @@ function GloveSync({ player }: { player: EpisodePlayer }) {
         {offsetMs} ms
       </span>
       {offsetMs !== 0 && (
-        <button className="text-accent hover:underline" onClick={() => setOffsetMs(0)}>
+        <button className="text-accent-text hover:underline" onClick={() => setOffsetMs(0)}>
           reset
         </button>
       )}
@@ -239,7 +239,7 @@ function PreparingState({
   const working = status === "PENDING" || status === "PROCESSING";
   return (
     <div className="card flex flex-col items-center px-6 py-16 text-center">
-      {working ? <Loader2 className="mb-3 size-8 animate-spin text-accent" /> : <ShieldAlert className="mb-3 size-8 text-warn" />}
+      {working ? <Loader2 className="mb-3 size-8 animate-spin text-accent-text" /> : <ShieldAlert className="mb-3 size-8 text-warn" />}
       <div className="font-semibold">
         {working
           ? `The backend is preparing this recording${progress && progress > 0 && progress < 1 ? ` (${Math.round(progress * 100)}%)` : ""}`

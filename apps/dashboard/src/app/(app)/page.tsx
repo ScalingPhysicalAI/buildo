@@ -8,7 +8,8 @@ import { Badge } from "@/components/ui/Badge";
 import { EpisodeStatus } from "@/components/ui/EpisodeStatus";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Stat } from "@/components/ui/Stat";
-import { fmtDuration, fmtRelative } from "@/lib/format";
+import { fmtDuration } from "@/lib/format";
+import { When } from "@/components/ui/When";
 import { isSuper } from "@/server/access";
 import { requireStaffPage } from "@/server/auth";
 import { superOverview } from "@/server/queries";
@@ -59,13 +60,14 @@ export default async function OverviewPage() {
       <section className="card mt-4 overflow-hidden">
         <div className="flex items-center justify-between border-b border-line px-5 py-3">
           <h2 className="font-semibold">Teams</h2>
-          <Link href="/team" className="text-sm font-medium text-accent hover:underline">
+          <Link href="/team" className="text-sm font-medium text-accent-text hover:underline">
             Manage admins →
           </Link>
         </div>
-        <table className="w-full text-sm">
+        <div className="overflow-x-auto">
+        <table className="w-full min-w-[560px] text-sm">
           <thead>
-            <tr className="border-b border-line text-left text-[11px] tracking-wider text-muted uppercase">
+            <tr className="border-b border-line text-left text-xs text-muted">
               <th className="py-2.5 pl-5 font-semibold">Admin</th>
               <th className="py-2.5 font-semibold">Collectors</th>
               <th className="py-2.5 font-semibold">To review</th>
@@ -86,12 +88,12 @@ export default async function OverviewPage() {
                   </div>
                 </td>
                 <td className="py-3">
-                  <Link className="hover:text-accent" href={`/collectors?team=${t.id}`}>
+                  <Link className="hover:text-accent-text" href={`/collectors?team=${t.id}`}>
                     {t.collectors}
                   </Link>
                 </td>
                 <td className="py-3">
-                  <Link className={t.toReview ? "font-semibold hover:text-accent" : "text-muted"} href={`/episodes?team=${t.id}&status=PENDING`}>
+                  <Link className={t.toReview ? "font-semibold hover:text-accent-text" : "text-muted"} href={`/episodes?team=${t.id}&status=PENDING`}>
                     {t.toReview}
                   </Link>
                 </td>
@@ -103,12 +105,12 @@ export default async function OverviewPage() {
               <tr className="shadow-[inset_3px_0_0_var(--warn)]">
                 <td className="py-3 pl-5 font-semibold text-warn">No team</td>
                 <td className="py-3">
-                  <Link className="hover:text-accent" href="/collectors?view=unassigned">
+                  <Link className="hover:text-accent-text" href="/collectors?view=unassigned">
                     {o.unassignedCollectors}
                   </Link>
                 </td>
                 <td className="py-3">
-                  <Link className="font-semibold hover:text-accent" href="/episodes?team=none&status=PENDING">
+                  <Link className="font-semibold hover:text-accent-text" href="/episodes?team=none&status=PENDING">
                     {o.unassignedBacklog.count}
                   </Link>
                 </td>
@@ -125,6 +127,7 @@ export default async function OverviewPage() {
             )}
           </tbody>
         </table>
+        </div>
       </section>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
@@ -138,7 +141,7 @@ export default async function OverviewPage() {
         <section className="card overflow-hidden lg:col-span-2">
           <div className="flex items-center justify-between border-b border-line px-5 py-3">
             <h2 className="font-semibold">Latest uploads</h2>
-            <Link href="/episodes" className="text-sm font-medium text-accent hover:underline">
+            <Link href="/episodes" className="text-sm font-medium text-accent-text hover:underline">
               All episodes →
             </Link>
           </div>
@@ -150,7 +153,7 @@ export default async function OverviewPage() {
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-semibold">{e.skill.name}</div>
                     <div className="truncate text-xs text-muted">
-                      {e.user.name} · {fmtDuration(e.durationSec)} · {fmtRelative(e.createdAt)}
+                      {e.user.name} · {fmtDuration(e.durationSec)} · <When at={e.createdAt} relative />
                     </div>
                   </div>
                   <EpisodeStatus pipeline={e.pipeline} review={e.review?.status} />
@@ -176,7 +179,7 @@ function Alert({ href, icon: Icon, action, tone = "warn", children }: { href: st
     <div className={`card flex flex-wrap items-center gap-3 px-4 py-3 text-sm ${tone === "bad" ? "border-bad" : "border-warn"}`}>
       <Icon className={`size-4 ${tone === "bad" ? "text-bad" : "text-warn"}`} />
       <span className="flex-1">{children}</span>
-      <Link href={href} className="font-semibold text-accent hover:underline">
+      <Link href={href} className="font-semibold text-accent-text hover:underline">
         {action} →
       </Link>
     </div>

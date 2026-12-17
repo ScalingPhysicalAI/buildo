@@ -42,7 +42,7 @@ function TactileTable({ g, clock }: { g: GloveSide; clock: PlayerClock }) {
   const lv = i >= 0 ? fsrLevels(g.track, i, g.scale) : null;
   return (
     <div>
-      <div className="mb-1 text-[11px] font-semibold tracking-wider text-muted uppercase">{g.side === "left" ? "Left glove" : "Right glove"}</div>
+      <div className="mb-1 text-xs font-semibold text-muted">{g.side === "left" ? "Left glove" : "Right glove"}</div>
       <table className="w-full table-fixed border-separate border-spacing-0.5 font-mono text-[10px]">
         <thead>
           <tr className="text-muted">

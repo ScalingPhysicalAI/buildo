@@ -8,7 +8,8 @@ export function fmtDuration(totalSec: number | null | undefined): string {
 }
 
 export function fmtClock(ms: number): string {
-  const t = Math.max(0, ms) / 1000;
+  // Round to tenths first so 59.97 s shows as 1:00.0, not 0:60.0.
+  const t = Math.round(Math.max(0, ms) / 100) / 10;
   const m = Math.floor(t / 60);
   const s = t - m * 60;
   return `${m}:${s.toFixed(1).padStart(4, "0")}`;
@@ -26,8 +27,9 @@ export function fmtBytes(n: number | null | undefined): string {
   return `${v.toFixed(v >= 10 || i === 0 ? 0 : 1)} ${u[i]}`;
 }
 
-export function fmtDate(d: Date | string): string {
-  return new Date(d).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+export function fmtDate(d: Date | string, timeZone?: string): string {
+  // With a fixed zone (the server-rendered fallback) the locale is fixed too, so server and browser print the same text.
+  return new Date(d).toLocaleString(timeZone ? "en-US" : undefined, { dateStyle: "medium", timeStyle: "short", timeZone });
 }
 
 export function fmtRelative(d: Date | string): string {

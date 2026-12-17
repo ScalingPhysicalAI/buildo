@@ -11,7 +11,8 @@ import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/Badge";
 import { Empty } from "@/components/ui/Empty";
 import { Stat } from "@/components/ui/Stat";
-import { fmtDate, fmtDuration } from "@/lib/format";
+import { fmtDuration } from "@/lib/format";
+import { When } from "@/components/ui/When";
 import { assertCollectorAccess, isSuper } from "@/server/access";
 import { requireStaffPage } from "@/server/auth";
 import { DASHBOARD, prisma } from "@/server/db";
@@ -62,7 +63,7 @@ export default async function CollectorPage({ params, searchParams }: { params: 
             {c.deleted ? <Badge>Deleted</Badge> : c.banned ? <Badge tone="bad">Banned</Badge> : null}
           </h1>
           <p className="text-sm text-muted">
-            {c.deleted ? "account deleted" : user.email} · joined {fmtDate(user.createdAt)}
+            {c.deleted ? "account deleted" : user.email} · joined <When at={user.createdAt} />
             {superAdmin && <> · {team ? `${team.staff.name}'s team` : <span className="text-warn">no team</span>}</>}
           </p>
         </div>

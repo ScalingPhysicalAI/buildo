@@ -15,7 +15,7 @@ function useGo() {
   return (gate: string) => {
     const next = params.get("next");
     // Only same-site relative paths (no open redirect).
-    const safeNext = next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
+    const safeNext = next && /^\/(?![/\\])/.test(next) && !next.includes("\\") ? next : "/";
     router.replace(gate === "ok" ? safeNext : (GATE_PATH[gate] ?? "/login"));
     router.refresh();
   };

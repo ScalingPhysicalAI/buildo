@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
 import { api } from "@/lib/api";
+import { BRAND } from "@/lib/brand";
 
 type Item = { href: string; label: string; icon: typeof Film };
 
@@ -33,7 +34,7 @@ export function Nav({ superAdmin, queueCount, row = false }: { superAdmin: boole
   const path = usePathname();
   return (
     <nav className={row ? "flex gap-1 overflow-x-auto" : "flex flex-col gap-0.5"}>
-      {(superAdmin ? SUPER_ITEMS : ADMIN_ITEMS).map(({ href, label, icon: Icon }) => {
+      {(superAdmin ? SUPER_ITEMS : ADMIN_ITEMS).filter((i) => i.href !== "/skills" || BRAND.ownsCollectorApp).map(({ href, label, icon: Icon }) => {
         const active = href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`);
         return (
           <Link
@@ -44,7 +45,7 @@ export function Nav({ superAdmin, queueCount, row = false }: { superAdmin: boole
               active ? "bg-accent-soft text-ink" : "text-muted hover:bg-bg-alt hover:text-ink"
             )}
           >
-            <Icon className={clsx("size-4", active && "text-accent")} />
+            <Icon className={clsx("size-4", active && "text-accent-text")} />
             <span className="flex-1">{label}</span>
             {href === "/queue" && queueCount > 0 && <span className="rounded-full bg-accent px-1.5 text-[11px] font-bold text-accent-ink">{queueCount}</span>}
           </Link>

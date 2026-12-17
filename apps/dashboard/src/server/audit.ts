@@ -11,6 +11,8 @@ export type AuditAction =
   | "auth.password_changed"
   | "episode.view"
   | "sample.view"
+  | "sample.publish"
+  | "sample.unpublish"
   | "episode.delete"
   | "episode.data"
   | "episode.review"

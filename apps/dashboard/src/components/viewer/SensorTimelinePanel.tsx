@@ -159,8 +159,6 @@ export function SensorTimelinePanel({ n, clock, manifest, gloves, className }: {
         }
       });
       // Time axis grid.
-      c.fillStyle = C.muted;
-      c.font = "9px ui-monospace, monospace";
       const step = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1200].map((s) => s * 1000).find((s) => (dur / s) * 70 < plotW) ?? 1_800_000;
       for (let ms = 0; ms <= dur; ms += step) {
         c.fillStyle = "rgba(127,127,127,.15)";

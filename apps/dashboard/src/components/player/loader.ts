@@ -1,6 +1,6 @@
 "use client";
 
-import { withBase } from "@/lib/base-path";
+import { BASE_PATH, withBase } from "@/lib/base-path";
 import type { EpisodeManifest, Side } from "@/server/episode-views";
 
 import { FrameStore } from "./frames";
@@ -14,6 +14,13 @@ export interface GloveTrack {
 }
 
 const CHUNK = 120;
+
+/** A staff session that ran out mid-viewing: sign in again, then come back here. */
+export function signInAgainIf401(res: Response) {
+  if (res.status !== 401) return;
+  const here = window.location.pathname.slice(BASE_PATH.length) + window.location.search;
+  window.location.assign(withBase(`/login?next=${encodeURIComponent(here)}`));
+}
 
 function parseVideoChunk(buf: ArrayBuffer): { index: number; tMs: number; blob: Blob }[] {
   const dv = new DataView(buf);
@@ -86,8 +93,9 @@ export async function loadVideo(
     let res: Response | null = null;
     for (let attempt = 0; attempt < 3 && !signal.aborted; attempt++) {
       try {
-        res = await fetch(withBase(`${api}/video/${side}?from=${next * CHUNK}&count=${CHUNK}`), { cache: "no-store", signal });
+        res = await fetch(withBase(`${api}/video/${side}?from=${next * CHUNK}`), { cache: "no-store", signal });
         if (res.ok) break;
+        if (res.status < 500) break; // 4xx won't change on retry
       } catch (err) {
         if (signal.aborted) return;
         if (attempt === 2) throw err;
@@ -95,6 +103,7 @@ export async function loadVideo(
       await sleep(1000 * (attempt + 1), signal);
     }
     if (signal.aborted) return;
+    if (res) signInAgainIf401(res);
     if (!res?.ok) throw new Error(`Couldn't load ${side} video (${res?.status ?? "network error"})`);
     for (const f of parseVideoChunk(await res.arrayBuffer())) store.put(f.index, f.blob);
     done.add(next);
@@ -108,7 +117,10 @@ export async function loadGloves(api: string, side: Side, signal: AbortSignal, p
   let count = 0;
   for (let part = 0; part < Math.max(1, parts); part++) {
     const res = await fetch(withBase(`${api}/gloves/${side}?part=${part}`), { cache: "no-store", signal });
-    if (!res.ok) return part === 0 ? null : { count, data: join(pieces, count) };
+    // 404: this side (or part) doesn't exist. Anything else is a real failure, not "no gloves".
+    if (res.status === 404) return part === 0 ? null : { count, data: join(pieces, count) };
+    signInAgainIf401(res);
+    if (!res.ok) throw new Error(`Couldn't load ${side} glove data (${res.status})`);
     const buf = await res.arrayBuffer();
     const n = new DataView(buf).getUint32(4, true);
     pieces.push(new Float32Array(buf, 8, n * GLOVE_STRIDE));

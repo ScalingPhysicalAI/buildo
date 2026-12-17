@@ -1,4 +1,5 @@
 import { audit } from "@/server/audit";
+import { requireCollectorAppOwner } from "@/server/access";
 import { requireStaffApi } from "@/server/auth";
 import { prisma } from "@/server/db";
 import { body, clientIp, handler, HttpError, json } from "@/server/http";
@@ -6,6 +7,7 @@ import { groupUpdateSchema } from "@/server/skills";
 
 // Super admin or admin: rename, reorder, or hide/show a group in the app.
 export const PATCH = handler(async (req: Request, ctx: { params: Promise<{ id: string }> }) => {
+  requireCollectorAppOwner();
   const { staff } = await requireStaffApi();
   const { id } = await ctx.params;
   const data = await body(req, groupUpdateSchema);

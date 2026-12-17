@@ -45,12 +45,14 @@ async function fetchArtifact(manifestUrl: string, name: string): Promise<Respons
 const g = globalThis as unknown as { __looniManifests?: Map<string, { m: ArtifactManifest; at: number }> };
 const manifests = (g.__looniManifests ??= new Map());
 
-export async function readManifest(manifestUrl: string): Promise<ArtifactManifest> {
-  const hit = manifests.get(manifestUrl);
+/** `processedAt` keys the cache, so a reprocessed episode (same URL) isn't served stale. */
+export async function readManifest(manifestUrl: string, processedAt?: Date | null): Promise<ArtifactManifest> {
+  const key = `${manifestUrl}@${processedAt?.getTime() ?? 0}`;
+  const hit = manifests.get(key);
   if (hit && Date.now() - hit.at < 10 * 60_000) return hit.m;
   const m = (await (await fetchArtifact(manifestUrl, "manifest.json")).json()) as ArtifactManifest;
   // An outdated one is about to be redone (see the manifest route): don't keep it.
-  if ((m.version ?? 1) >= ARTIFACT_VERSION) manifests.set(manifestUrl, { m, at: Date.now() });
+  if ((m.version ?? 1) >= ARTIFACT_VERSION) manifests.set(key, { m, at: Date.now() });
   if (manifests.size > 300) manifests.delete(manifests.keys().next().value!);
   return m;
 }

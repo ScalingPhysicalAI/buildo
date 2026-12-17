@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { PageHeader } from "@/components/ui/PageHeader";
-import { fmtDate } from "@/lib/format";
+import { When } from "@/components/ui/When";
 import { requireStaffPage } from "@/server/auth";
 import { prisma } from "@/server/db";
 
@@ -39,6 +39,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
           <option value="collector.">Collector bans & deletions</option>
           <option value="skill">Skills</option>
           <option value="pipeline.">Pipeline</option>
+          <option value="sample.">Public samples</option>
           <option value="assignment.">Access grants (before teams)</option>
         </select>
         <select name="staff" defaultValue={sp.staff ?? ""} className="input w-auto">
@@ -54,7 +55,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-line text-left text-[11px] tracking-wider text-muted uppercase">
+            <tr className="border-b border-line text-left text-xs text-muted">
               <th className="py-2.5 pl-4 font-semibold">When</th>
               <th className="py-2.5 font-semibold">Who</th>
               <th className="py-2.5 font-semibold">Action</th>
@@ -65,12 +66,12 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
           <tbody className="divide-y divide-line font-mono text-xs">
             {rows.slice(0, PAGE).map((r) => (
               <tr key={r.id} className="align-top">
-                <td className="py-2 pl-4 whitespace-nowrap text-muted">{fmtDate(r.createdAt)}</td>
-                <td className="py-2 font-sans">{r.staff?.name ?? <span className="text-muted">{r.targetType === "email" ? r.targetId : "system"}</span>}</td>
+                <td className="py-2 pl-4 whitespace-nowrap text-muted"><When at={r.createdAt} /></td>
+                <td className="py-2 font-sans">{r.staff?.name ?? <span className="text-muted">{r.targetType === "email" ? r.targetId : r.action === "sample.view" ? "Public visitor" : "system"}</span>}</td>
                 <td className={`py-2 ${TONE[r.action] ?? ""}`}>{r.action}</td>
                 <td className="py-2">
                   {r.targetType === "collection" ? (
-                    <Link href={`/episodes/${r.targetId}`} className="text-accent hover:underline">
+                    <Link href={`/episodes/${r.targetId}`} className="text-accent-text hover:underline">
                       {r.targetId?.slice(-10)}
                     </Link>
                   ) : r.targetId && r.targetType !== "email" ? (

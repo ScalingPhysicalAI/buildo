@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 
 import { ViewerApp } from "@/components/viewer/ViewerApp";
-import { fmtDate, fmtDuration } from "@/lib/format";
+import { fmtDuration } from "@/lib/format";
+import { When } from "@/components/ui/When";
 import { getAccessibleCollection } from "@/server/access";
 import { audit } from "@/server/audit";
 import { requireStaffPage } from "@/server/auth";
@@ -33,7 +34,7 @@ export default async function ViewerPage({ params, searchParams }: { params: Pro
       startAtMs={Number.isFinite(startSec) && startSec > 0 ? startSec * 1000 : 0}
       viewer={{ email: staff.email }}
       title={c.skill.name}
-      subtitle={`${c.user.name} · ${fmtDate(c.createdAt)} · ${fmtDuration(c.durationSec)}`}
+      subtitle={<>{c.user.name} · <When at={c.createdAt} /> · {fmtDuration(c.durationSec)}</>}
     />
   );
 }

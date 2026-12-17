@@ -109,7 +109,7 @@ function ImuTable({ g, clock, mode }: { g: GloveSide; clock: PlayerClock; mode: 
                     </>
                   )}
                   <td>{rest[s] ? `${angleBetween(rest[s]!, q).toFixed(1)}°` : "—"}</td>
-                  <td className={sp !== null && sp > 180 ? "text-accent" : ""}>{sp === null ? "—" : sp.toFixed(0)}</td>
+                  <td className={sp !== null && sp > 180 ? "text-accent-text" : ""}>{sp === null ? "—" : sp.toFixed(0)}</td>
                 </>
               )}
             </tr>

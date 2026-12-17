@@ -68,7 +68,7 @@ export function ShareButton({ episodeId, clock, dark = false, sample = false }: 
             Start at {fmtClock(t)}
           </label>
           <div className="mt-2 flex gap-1.5">
-            <input readOnly className="input min-w-0 flex-1 py-1.5 font-mono text-[11px]" value={typeof window === "undefined" ? "" : link()} onFocus={(e) => e.target.select()} />
+            <input readOnly className="input min-w-0 flex-1 py-1.5 font-mono text-[11px]" value={link()} onFocus={(e) => e.target.select()} />
             <button
               className="inline-flex items-center gap-1 rounded-lg bg-accent px-2.5 text-xs font-semibold text-accent-ink"
               onClick={async () => {

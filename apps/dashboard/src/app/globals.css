@@ -9,21 +9,24 @@
   --surface: #ffffff;
   --surface-2: #fffdf8;
   --text: #1a1712;
-  --muted: #7a6f5e;
+  --muted: #6b655b;
   --line: rgba(138, 111, 74, 0.16);
   --line-strong: rgba(138, 111, 74, 0.32);
   --accent: #b4850f;
   --accent-ink: #1a1712;
   --accent-soft: #f4e4b8;
+  /* Gold as text (links, active labels): --accent is too light to read on white. */
+  --accent-text: #7d6008;
   --sand: #b89c72;
-  --ok: #16a34a;
-  --ok-soft: #e7f6ec;
-  --bad: #dc2626;
-  --bad-soft: #fbeaea;
-  --warn: #c2410c;
-  --warn-soft: #fdecdc;
-  --info: #2563eb;
-  --info-soft: #e5edfd;
+  /* Status colours: every text/soft-background pair meets WCAG AA (4.5:1). */
+  --ok: #1e7a3c;
+  --ok-soft: #e8f4ec;
+  --bad: #b42318;
+  --bad-soft: #fdecea;
+  --warn: #a15c07;
+  --warn-soft: #fcf0dc;
+  --info: #1d5fb8;
+  --info-soft: #e8f0fb;
   --stage: #f1f0ec;
   --stage-grid: #e1e0d9;
   --chart-bar: #b4850f;
@@ -43,6 +46,7 @@
   --accent: #e2c044;
   --accent-ink: #1a1712;
   --accent-soft: #2a2416;
+  --accent-text: #e2c044;
   --sand: #c9a227;
   --ok: #3ddc73;
   --ok-soft: #16301f;
@@ -75,6 +79,7 @@
   --accent: #d4b98a;
   --accent-ink: #050505;
   --accent-soft: #1e170e;
+  --accent-text: #d4b98a;
   --sand: #b89c72;
   --stage: #0a0805;
   --stage-grid: #1c160e;
@@ -87,15 +92,6 @@
   --info-soft: rgba(122, 162, 255, 0.1);
   --shadow: 0 0 0 1px rgba(184, 156, 114, 0.06), 0 12px 40px -16px rgba(0, 0, 0, 0.9);
   color-scheme: dark;
-}
-[data-brand="starforge"] body {
-  background-image:
-    linear-gradient(rgba(184, 156, 114, 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(184, 156, 114, 0.045) 1px, transparent 1px);
-  background-size: 48px 48px;
-}
-[data-brand="starforge"] .card {
-  border-radius: 6px;
 }
 
 @theme inline {
@@ -110,6 +106,7 @@
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
   --color-accent-soft: var(--accent-soft);
+  --color-accent-text: var(--accent-text);
   --color-sand: var(--sand);
   --color-ok: var(--ok);
   --color-ok-soft: var(--ok-soft);
@@ -143,11 +140,11 @@ body {
 /* Shared primitives. In the components layer so Tailwind utilities on the
    same element (pl-9, py-0, border-accent, ...) override them. */
 @layer components {
+  /* Flat: a border separates cards; shadows are for things that float (menus, dialogs). */
   .card {
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 14px;
-    box-shadow: var(--shadow);
+    border-radius: 8px;
   }
   .input {
     width: 100%;
@@ -166,10 +163,8 @@ body {
   }
   .label {
     display: block;
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
     color: var(--muted);
     margin-bottom: 0.35rem;
   }

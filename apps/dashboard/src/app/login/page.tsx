@@ -17,7 +17,7 @@ export default async function LoginPage() {
       </Suspense>
       <p className="mt-5 border-t border-line pt-4 text-center text-xs text-muted">
         Not staff?{" "}
-        <Link href="/samples" className="font-semibold text-accent hover:underline">
+        <Link href="/samples" className="font-semibold text-accent-text hover:underline">
           See the data we collect
         </Link>{" "}
         · no sign-in needed

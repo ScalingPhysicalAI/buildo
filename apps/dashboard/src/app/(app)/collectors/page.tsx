@@ -7,7 +7,8 @@ import { Badge } from "@/components/ui/Badge";
 import { Empty } from "@/components/ui/Empty";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { BRAND } from "@/lib/brand";
-import { fmtDuration, fmtRelative } from "@/lib/format";
+import { fmtDuration } from "@/lib/format";
+import { When } from "@/components/ui/When";
 import { isSuper } from "@/server/access";
 import { requireStaffPage } from "@/server/auth";
 import { prisma } from "@/server/db";
@@ -55,7 +56,7 @@ export default async function CollectorsPage({ searchParams }: { searchParams: P
           </div>
         )}
         {team && (
-          <Link href="/collectors" className="text-sm text-accent hover:underline">
+          <Link href="/collectors" className="text-sm text-accent-text hover:underline">
             ← All collectors
           </Link>
         )}
@@ -75,7 +76,7 @@ export default async function CollectorsPage({ searchParams }: { searchParams: P
               <div className="flex items-center gap-3">
                 <Avatar name={c.name} size={40} />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate font-semibold group-hover:text-accent">{c.name}</div>
+                  <div className="truncate font-semibold group-hover:text-accent-text">{c.name}</div>
                   <div className="truncate text-xs text-muted">{c.deletedAt ? "account deleted" : c.email}</div>
                 </div>
                 {c.deletedAt ? <Badge>Deleted</Badge> : c.bannedAt ? <Badge tone="bad">Banned</Badge> : null}
@@ -89,7 +90,7 @@ export default async function CollectorsPage({ searchParams }: { searchParams: P
                 <span>
                   {c.approved} approved · {c.rerecord} re-record · {c.rejected} rejected
                 </span>
-                <span>{c.lastUpload ? `last upload ${fmtRelative(c.lastUpload)}` : "no uploads yet"}</span>
+                <span>{c.lastUpload ? <>last upload <When at={c.lastUpload} relative /></> : "no uploads yet"}</span>
               </div>
               {superAdmin && (
                 <div className="mt-2 border-t border-line pt-2 text-xs">
@@ -119,7 +120,7 @@ export default async function CollectorsPage({ searchParams }: { searchParams: P
 function Cell({ label, value, strong }: { label: string; value: React.ReactNode; strong?: boolean }) {
   return (
     <div className={clsx("rounded-lg py-2", strong ? "bg-accent-soft" : "bg-bg-alt/70")}>
-      <dt className="text-[10px] tracking-wider text-muted uppercase">{label}</dt>
+      <dt className="text-xs text-muted">{label}</dt>
       <dd className="font-display text-2xl leading-tight">{value}</dd>
     </div>
   );

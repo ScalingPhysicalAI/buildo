@@ -9,19 +9,21 @@ import { HttpError } from "./http";
 
 // Public samples: the only recordings anyone can watch without signing in.
 //
-// A sample is one of the SAMPLE_COUNT most recent Preview recordings (made on
-// the app's Preview screen, with the devices in their unencrypted test mode)
-// that the backend has finished preparing. Nothing else is ever public:
-//   - the app names Preview uploads "preview_<skill>_<ms>", and the prepared
-//     manifest must also say source "preview" (fileName is client-reported,
-//     so it alone is not trusted);
+// A sample is a Preview recording (made on the app's Preview screen, with the
+// devices in their unencrypted test mode) that a Looni super admin picked
+// with "Show on public samples" (SkillCollectionSession.publicSampleAt). The
+// SAMPLE_COUNT newest picked ones that the backend has prepared are public.
+// Nothing else ever is:
+//   - only staff set publicSampleAt; nothing the uploading app sends counts;
+//   - the prepared manifest must still say source "preview";
 //   - recordings by banned or erased collector accounts never qualify;
 //   - every public request re-checks that its id is still in the current set,
-//     so an older sample stops opening as soon as newer ones push it out.
-// Who recorded it is never sent: the public manifest has no collector.
+//     so a sample stops opening as soon as it's unpicked or pushed out.
+// Who recorded it is never sent: the public manifest has no collector, and
+// no episode name or environment typed on the phone.
 
 export const SAMPLE_COUNT = 5;
-/** Preview uploads looked at to find SAMPLE_COUNT ready ones. */
+/** Picked recordings looked at to find SAMPLE_COUNT ready ones. */
 const CANDIDATES = 25;
 /** The set is recomputed at most this often per server instance. */
 const CACHE_MS = 30_000;
@@ -41,7 +43,7 @@ const g = globalThis as unknown as { __looniSamples?: { at: number; list: Promis
 
 async function computeSamples(): Promise<PublicSample[]> {
   const rows = await prisma.skillCollectionSession.findMany({
-    where: { fileName: { startsWith: "preview_" }, videoUrl: { not: null }, user: { bannedAt: null, deletedAt: null } },
+    where: { publicSampleAt: { not: null }, videoUrl: { not: null }, user: { bannedAt: null, deletedAt: null } },
     orderBy: { createdAt: "desc" },
     take: CANDIDATES,
     select: {
@@ -55,17 +57,18 @@ async function computeSamples(): Promise<PublicSample[]> {
   if (!rows.length) return [];
   const artifacts = await prisma.episodeArtifact.findMany({
     where: { collectionId: { in: rows.map((r) => r.id) }, status: "READY", manifestUrl: { not: null } },
-    select: { collectionId: true, manifestUrl: true },
+    select: { collectionId: true, manifestUrl: true, processedAt: true },
   });
-  const urls = new Map(artifacts.map((a) => [a.collectionId, a.manifestUrl!]));
+  const byId = new Map(artifacts.map((a) => [a.collectionId, a]));
   const out: PublicSample[] = [];
   for (const r of rows) {
     if (out.length >= SAMPLE_COUNT) break;
-    const manifestUrl = urls.get(r.id);
-    if (!manifestUrl) continue;
+    const artifact = byId.get(r.id);
+    if (!artifact) continue;
+    const manifestUrl = artifact.manifestUrl!;
     let manifest: ArtifactManifest;
     try {
-      manifest = await readManifest(manifestUrl);
+      manifest = await readManifest(manifestUrl, artifact.processedAt);
     } catch (err) {
       console.error("[dashboard] sample manifest unreadable", r.id, err);
       continue;
@@ -98,5 +101,10 @@ export async function publicSample(id: string): Promise<PublicSample> {
 
 /** The player's manifest for a sample, with nothing about who recorded it. */
 export function publicManifest(s: PublicSample): EpisodeManifest {
-  return toEpisodeManifest({ ...s, user: { id: "", name: "", email: "" } }, s.manifest);
+  return { ...toEpisodeManifest({ ...s, user: { id: "", name: "", email: "" } }, s.manifest), episodeName: null, environment: null };
+}
+
+/** Drops the cached set, so a pick or unpick shows on this instance at once. */
+export function forgetSamples() {
+  g.__looniSamples = undefined;
 }

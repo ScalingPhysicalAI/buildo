@@ -98,7 +98,7 @@ export async function superOverview() {
     episodes: episodes.length,
     hours: (agg._sum.durationSec ?? 0) / 3600,
     toReview: episodes.length - decided.size,
-    approved: await prisma.episodeReview.count({ where: { status: "APPROVED" } }),
+    approved: await countApproved(),
     failed,
     unassignedCollectors,
     unassignedBacklog: backlog.get(null) ?? { count: 0, oldest: null },
@@ -162,9 +162,11 @@ export async function listEpisodes(staff: Staff, f: EpisodeFilters) {
     }
   }
   const where = { AND: and };
-  const page = Math.max(1, f.page ?? 1);
-  const [total, rows] = await Promise.all([
-    prisma.skillCollectionSession.count({ where }),
+  const total = await prisma.skillCollectionSession.count({ where });
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  // A page past the end (old link, filter changed) shows the last page, not "no recordings".
+  const page = Math.min(pages, Math.max(1, f.page ?? 1));
+  const [rows] = await Promise.all([
     prisma.skillCollectionSession.findMany({
       where,
       orderBy: { createdAt: f.oldestFirst ? "asc" : "desc" },
@@ -177,7 +179,7 @@ export async function listEpisodes(staff: Staff, f: EpisodeFilters) {
   return {
     total,
     page,
-    pages: Math.max(1, Math.ceil(total / PAGE_SIZE)),
+    pages,
     rows: rows.map((r) => ({ ...r, review: reviews.get(r.id) ?? null, pipeline: pipeline.get(r.id) ?? ("PENDING" as PipelineStatus) })),
   };
 }
@@ -196,6 +198,16 @@ export async function countToReview(collectorIds: string[]): Promise<number> {
     WHERE s."videoUrl" IS NOT NULL
       AND s."userId" = ANY(${collectorIds})
       AND (r."status" IS NULL OR r."status" = 'PENDING')`;
+  return Number(row?.n ?? 0);
+}
+
+/** Approved episodes whose data still exists (a deleted episode keeps its review row). */
+async function countApproved(): Promise<number> {
+  const [row] = await prisma.$queryRaw<{ n: bigint }[]>`
+    SELECT count(*) AS n
+    FROM "EpisodeReview" r
+    JOIN "SkillCollectionSession" s ON s."id" = r."collectionId"
+    WHERE r."dashboard" = ${DASHBOARD}::"Dashboard" AND r."status" = 'APPROVED' AND s."videoUrl" IS NOT NULL`;
   return Number(row?.n ?? 0);
 }
 

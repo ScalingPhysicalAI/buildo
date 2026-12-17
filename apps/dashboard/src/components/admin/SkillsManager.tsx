@@ -221,8 +221,8 @@ function GroupForm({
       className="flex w-full flex-wrap items-end gap-2"
       onSubmit={async (e) => {
         e.preventDefault();
-        await onSubmit(v);
-        if (!initial) setV({ title: "", description: "" });
+        // Keep what was typed if saving failed.
+        if ((await onSubmit(v)) !== false && !initial) setV({ title: "", description: "" });
       }}
     >
       <label className="w-48 text-xs text-muted">

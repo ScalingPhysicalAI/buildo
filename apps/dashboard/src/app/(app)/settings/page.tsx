@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { ChangePasswordForm } from "@/components/auth/forms";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { fmtRelative } from "@/lib/format";
+import { When } from "@/components/ui/When";
 import { ROLE_LABEL } from "@/server/access";
 import { requireStaffPage } from "@/server/auth";
 import { prisma } from "@/server/db";
@@ -40,7 +40,7 @@ export default async function SettingsPage() {
             {sessions.map((s) => (
               <li key={s.id} className="flex justify-between gap-3">
                 <span className="truncate text-muted">{s.userAgent?.replace(/\(.*?\)/g, "").slice(0, 60) ?? "unknown"}</span>
-                <span className="shrink-0 text-xs">{s.id === session.id ? "this device" : fmtRelative(s.lastSeenAt)}</span>
+                <span className="shrink-0 text-xs">{s.id === session.id ? "this device" : <When at={s.lastSeenAt} relative />}</span>
               </li>
             ))}
           </ul>

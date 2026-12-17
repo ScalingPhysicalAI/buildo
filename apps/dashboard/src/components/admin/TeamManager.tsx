@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
 import { api } from "@/lib/api";
-import { fmtRelative } from "@/lib/format";
+import { When } from "@/components/ui/When";
 
 import { Avatar } from "../ui/Avatar";
 import { Badge } from "../ui/Badge";
@@ -56,7 +56,7 @@ export function TeamManager({ admins, collectors, supers }: { admins: AdminRow[]
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-line text-left text-[11px] tracking-wider text-muted uppercase">
+            <tr className="border-b border-line text-left text-xs text-muted">
               <th className="py-2.5 pl-4 font-semibold">Admin</th>
               <th className="py-2.5 font-semibold">Team</th>
               <th className="py-2.5 font-semibold">To review</th>
@@ -82,7 +82,7 @@ export function TeamManager({ admins, collectors, supers }: { admins: AdminRow[]
                   {s.collectorIds.length ? `${s.collectorIds.length} collector${s.collectorIds.length === 1 ? "" : "s"}` : <span className="text-warn">empty</span>}
                 </td>
                 <td className="py-3">{s.toReview}</td>
-                <td className="py-3 text-muted">{s.lastLoginAt ? fmtRelative(s.lastLoginAt) : "never signed in"}</td>
+                <td className="py-3 text-muted">{s.lastLoginAt ? <When at={s.lastLoginAt} relative /> : "never signed in"}</td>
                 <td className="py-3 pr-4 text-right">
                   <Button size="sm" onClick={() => setEditingId(s.id)}>
                     <UserCog className="size-3.5" /> Manage
@@ -131,7 +131,7 @@ function TempPassword({ email, password, onClose }: { email: string; password: s
   return (
     <div className="card mb-4 border-accent p-4">
       <div className="flex items-start gap-3">
-        <KeyRound className="mt-0.5 size-5 text-accent" />
+        <KeyRound className="mt-0.5 size-5 text-accent-text" />
         <div className="min-w-0 flex-1">
           <div className="font-semibold">Temporary password for {email}</div>
           <p className="text-sm text-muted">Shown once. Hand it over in person or over a secure channel; they set their own password at first sign-in.</p>

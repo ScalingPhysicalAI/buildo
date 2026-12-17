@@ -38,7 +38,7 @@ export function ThemeToggle() {
           aria-checked={mode === m}
           title={label}
           onClick={() => set(m)}
-          className={`rounded-md p-1.5 transition ${mode === m ? "bg-accent-soft text-accent" : "text-muted hover:text-ink"}`}
+          className={`rounded-md p-1.5 transition ${mode === m ? "bg-accent-soft text-accent-text" : "text-muted hover:text-ink"}`}
         >
           <Icon className="size-3.5" />
         </button>

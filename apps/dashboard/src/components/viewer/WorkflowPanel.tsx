@@ -24,7 +24,7 @@ export function WorkflowPanel({ n, manifest, className }: { n?: number; manifest
         </div>
         {s.summary ? <p className="text-sm leading-relaxed text-muted">{s.summary}</p> : null}
         <div>
-          <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-muted uppercase">
+          <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-muted">
             <ClipboardList className="size-3.5" /> Process given to the collector
           </div>
           {!steps.length ? (
@@ -33,7 +33,7 @@ export function WorkflowPanel({ n, manifest, className }: { n?: number; manifest
             <ol className="flex flex-col gap-2">
               {steps.map((step, i) => (
                 <li key={i} className="flex gap-2.5 text-sm leading-relaxed text-ink">
-                  <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[11px] font-bold text-accent">{i + 1}</span>
+                  <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[11px] font-bold text-accent-text">{i + 1}</span>
                   <span>{step}</span>
                 </li>
               ))}
@@ -50,7 +50,7 @@ export function WorkflowPanel({ n, manifest, className }: { n?: number; manifest
 function Field({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
     <div className="rounded-lg border border-line bg-bg-alt px-3 py-2.5">
-      <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-muted uppercase">
+      <div className="flex items-center gap-1.5 text-xs font-semibold text-muted">
         {icon} {label}
       </div>
       <div className="mt-1 text-sm font-semibold text-ink">{value}</div>

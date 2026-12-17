@@ -12,9 +12,8 @@ export async function readyEpisode(staff: Staff, collectionId: string) {
   if (!c.videoUrl) throw new HttpError(404, "Not found");
   const artifact = await prisma.episodeArtifact.findUnique({ where: { collectionId } });
   if (!artifact || artifact.status !== "READY" || !artifact.manifestUrl) {
-    const err = new HttpError(409, artifact?.status ?? "PENDING");
-    throw err;
+    throw new HttpError(409, artifact?.status ?? "PENDING");
   }
-  const manifest = await readManifest(artifact.manifestUrl);
+  const manifest = await readManifest(artifact.manifestUrl, artifact.processedAt);
   return { c, artifact, manifest, manifestUrl: artifact.manifestUrl };
 }

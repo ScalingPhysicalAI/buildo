@@ -35,7 +35,7 @@ export function ViewerApp({
   /** Public samples: this visit's code (also in the audit log), shown in the watermark so a leak can be traced. */
   visitCode?: string;
   title: string;
-  subtitle: string;
+  subtitle: React.ReactNode;
 }) {
   const sample = !viewer;
   const player = useEpisodePlayer(episodeId, startAtMs, sample ? `/api/samples/${episodeId}` : undefined);
@@ -83,7 +83,7 @@ export function ViewerApp({
       ) : (
         <BackLink href="/episodes" label="Episodes" iconClassName="size-3.5" className="inline-flex items-center gap-1 text-xs text-muted hover:text-ink" />
       )}
-      <div className="font-display text-sm tracking-[0.18em] text-accent uppercase">
+      <div className="font-display text-sm tracking-[0.18em] text-accent-text uppercase">
         {BRAND.name} · {sample ? "Sample" : "Viewer"}
       </div>
       <div className="min-w-0">
@@ -114,7 +114,7 @@ export function ViewerApp({
       <div className="flex h-dvh flex-col">
         {header}
         <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
-          {working ? <Loader2 className="size-7 animate-spin text-accent" /> : <ShieldAlert className="size-7 text-warn" />}
+          {working ? <Loader2 className="size-7 animate-spin text-accent-text" /> : <ShieldAlert className="size-7 text-warn" />}
           <div className="font-semibold">{working ? "The backend is still preparing this recording" : "This recording can't be shown"}</div>
           <p className="max-w-md text-sm text-muted">{player.error ?? (working ? "This page checks again every few seconds." : (player.preparing?.error ?? player.preparing?.status))}</p>
         </div>
@@ -128,7 +128,7 @@ export function ViewerApp({
         <div className="flex h-full flex-col">
           {header}
           <div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted">
-            <Loader2 className="size-5 animate-spin text-accent" /> {sample ? "Loading recording…" : "Loading decrypted recording…"}
+            <Loader2 className="size-5 animate-spin text-accent-text" /> {sample ? "Loading recording…" : "Loading decrypted recording…"}
           </div>
         </div>
       ) : (

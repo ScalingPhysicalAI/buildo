@@ -7,8 +7,9 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { api } from "@/lib/api";
-import { fmtDate } from "@/lib/format";
-import { DECIDED, REVIEW_LABEL, type ReviewStatus } from "@/lib/review";
+import { When } from "@/components/ui/When";
+import { BRAND } from "@/lib/brand";
+import { DECIDED, type ReviewStatus } from "@/lib/review";
 
 import { Button } from "../ui/Button";
 import { ReviewBadge } from "../ui/ReviewBadge";
@@ -32,6 +33,8 @@ const VERB: Record<ReviewStatus, string> = { PENDING: "To review", APPROVED: "Ap
 
 // One flow: write feedback (required to reject / ask for a re-record), then
 // pick a verdict. The verdict saves the feedback with it.
+const DONE_MESSAGE: Partial<Record<ReviewStatus, string>> = { APPROVED: "Approved.", REJECTED: "Rejected.", NEEDS_RERECORD: "Re-record requested." };
+
 export function ReviewPanel({ episodeId, initial, nextId }: { episodeId: string; initial: ReviewState; nextId?: string | null }) {
   const router = useRouter();
   const [r, setR] = useState(initial);
@@ -61,7 +64,7 @@ export function ReviewPanel({ episodeId, initial, nextId }: { episodeId: string;
         <ReviewBadge status={r.status} />
         {decided && r.reviewedAt && (
           <span className="text-xs text-muted">
-            by {r.reviewer?.name ?? "—"} · {fmtDate(r.reviewedAt)}
+            by {r.reviewer?.name ?? "—"} · <When at={r.reviewedAt} />
           </span>
         )}
       </div>
@@ -78,7 +81,7 @@ export function ReviewPanel({ episodeId, initial, nextId }: { episodeId: string;
           onChange={(e) => setNote(e.target.value)}
           onKeyDown={(e) => e.stopPropagation()}
         />
-        <p className="mt-1 text-xs text-muted">Required to reject or ask for a re-record. Saved with your verdict; seen by admins (not shown in the collector&apos;s app yet).</p>
+        <p className="mt-1 text-xs text-muted">Required to reject or ask for a re-record. {BRAND.ownsCollectorApp ? "The collector sees it in the app when you ask for a re-record." : "Seen by admins only."}</p>
       </div>
 
       <div>
@@ -88,7 +91,7 @@ export function ReviewPanel({ episodeId, initial, nextId }: { episodeId: string;
             <button
               key={s}
               disabled={busy}
-              onClick={() => save({ status: s, note: note.trim() || null }, `Marked ${REVIEW_LABEL[s].toLowerCase()}.`)}
+              onClick={() => save({ status: s, note: note.trim() || null }, DONE_MESSAGE[s] ?? "Saved.")}
               className={clsx(
                 "rounded-lg border px-2 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60",
                 VERDICT_STYLE[s],
@@ -118,7 +121,7 @@ export function ReviewPanel({ episodeId, initial, nextId }: { episodeId: string;
         <div className="flex gap-1">
           {[1, 2, 3, 4, 5].map((n) => (
             <button key={n} disabled={busy} onClick={() => save({ qualityScore: r.qualityScore === n ? null : n }, "Quality saved.")} title={`${n} / 5`}>
-              <Star className={clsx("size-6 transition", (r.qualityScore ?? 0) >= n ? "fill-accent text-accent" : "text-line-strong hover:text-accent")} />
+              <Star className={clsx("size-6 transition", (r.qualityScore ?? 0) >= n ? "fill-accent text-accent-text" : "text-line-strong hover:text-accent-text")} />
             </button>
           ))}
         </div>

@@ -8,7 +8,7 @@ import type { EpisodeManifest, Side } from "@/server/episode-views";
 
 import { PlayerClock } from "./clock";
 import { FrameStore } from "./frames";
-import { type GloveTrack, loadGloves, loadVideo } from "./loader";
+import { type GloveTrack, loadGloves, loadVideo, signInAgainIf401 } from "./loader";
 
 export interface Preparing {
   status: string;
@@ -76,6 +76,7 @@ export function useEpisodePlayer(episodeId: string, startAtMs?: number, api = `/
           if (info.status === "PENDING" || info.status === "PROCESSING") setTimeout(() => !ac.signal.aborted && setReloadKey((k) => k + 1), 5000);
           return;
         }
+        signInAgainIf401(res);
         if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `Couldn't load (${res.status})`);
         const m = (await res.json()) as EpisodeManifest;
         if (ac.signal.aborted) return;

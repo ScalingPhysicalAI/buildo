@@ -1,6 +1,6 @@
 import "server-only";
 
-import { type Dashboard, Prisma, PrismaClient } from "@prisma/client";
+import { type Dashboard, PrismaClient } from "@prisma/client";
 
 import { BRAND } from "@/lib/brand";
 
@@ -58,4 +58,3 @@ export const prisma: Client = g.dashboardPrisma ?? makeClient();
 
 if (process.env.NODE_ENV !== "production") g.dashboardPrisma = prisma;
 
-export { Prisma };

@@ -2,7 +2,8 @@
 
 import { AlertTriangle, Eye, KeyRound, ShieldCheck } from "lucide-react";
 
-import { fmtBytes, fmtClock, fmtDate, fmtDuration } from "@/lib/format";
+import { fmtBytes, fmtClock, fmtDuration } from "@/lib/format";
+import { When } from "@/components/ui/When";
 import type { EpisodeManifest } from "@/server/episode-views";
 
 function Row({ k, v }: { k: string; v: React.ReactNode }) {
@@ -29,7 +30,7 @@ export function DetailsPanel({ m }: { m: EpisodeManifest }) {
           <Row k="Environment" v={m.environment ?? "—"} />
           <Row k="Episode name" v={<span className="font-mono text-xs">{m.episodeName ?? "—"}</span>} />
           <Row k="Collector" v={m.collector.name} />
-          <Row k="Uploaded" v={fmtDate(m.createdAt)} />
+          <Row k="Uploaded" v={<When at={m.createdAt} />} />
           <Row k="Length" v={fmtDuration(m.durationSec)} />
           <Row k="Archive" v={fmtBytes(m.sizeBytes)} />
           <Row k="Resolution" v={m.video.left.width ? `${m.video.left.width}×${m.video.left.height}` : "—"} />

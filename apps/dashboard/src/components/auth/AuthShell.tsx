@@ -4,11 +4,6 @@ import { ThemeToggle } from "../ThemeToggle";
 export function AuthShell({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
   return (
     <div className="relative flex min-h-dvh items-center justify-center overflow-hidden px-4 py-10">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 opacity-70"
-        style={{ background: "radial-gradient(60rem 30rem at 85% -10%, var(--accent-soft), transparent 60%), radial-gradient(40rem 24rem at -10% 110%, var(--bg-alt), transparent 60%)" }}
-      />
       <div className="absolute top-4 right-4">
         <ThemeToggle />
       </div>

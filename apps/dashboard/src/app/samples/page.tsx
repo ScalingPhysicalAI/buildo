@@ -3,9 +3,10 @@ import Link from "next/link";
 import { connection } from "next/server";
 
 import { PublicShell } from "@/components/public/PublicShell";
-import { fmtDate, fmtDuration } from "@/lib/format";
+import { fmtDuration } from "@/lib/format";
+import { When } from "@/components/ui/When";
 import { gateFor, readSession } from "@/server/auth";
-import { publicSamples, SAMPLE_COUNT, type PublicSample } from "@/server/samples";
+import { publicSamples, type PublicSample } from "@/server/samples";
 
 export const metadata = { title: "Sample recordings" };
 
@@ -30,10 +31,10 @@ export default async function SamplesPage() {
   return (
     <PublicShell signedIn={gateFor(session) === "ok"}>
       <section className="pt-8 pb-6">
-        <div className="font-mono text-[11px] tracking-[0.2em] text-accent uppercase">Public samples</div>
+        <div className="font-mono text-[11px] tracking-[0.2em] text-accent-text uppercase">Public samples</div>
         <h1 className="mt-2 font-display text-4xl tracking-wide uppercase sm:text-5xl">The data we collect</h1>
         <p className="mt-3 max-w-2xl text-sm text-muted sm:text-base">
-          The {SAMPLE_COUNT} latest recordings made in the app&apos;s Preview mode. Open one to watch every stream full screen, exactly as our reviewers see
+          Recordings made in the app&apos;s Preview mode, picked by our team. Open one to watch every stream full screen, exactly as our reviewers see
           it. No sign-in needed, and each one has a link you can share.
         </p>
       </section>
@@ -41,22 +42,22 @@ export default async function SamplesPage() {
       {samples.length === 0 ? (
         <div className="card flex flex-col items-center gap-2 p-10 text-center">
           <Film className="size-6 text-muted" />
-          <div className="font-semibold">No sample recordings yet</div>
-          <p className="max-w-sm text-sm text-muted">Samples show up here once a Preview recording has been uploaded from the app and prepared. Check back soon.</p>
+          <div className="font-semibold">No samples to show right now</div>
+          <p className="max-w-sm text-sm text-muted">Our team picks a few recordings to show here. Check back soon.</p>
         </div>
       ) : (
         <ol className="grid gap-3">
           {samples.map((s, i) => (
             <li key={s.id}>
               <Link href={`/samples/${s.id}`} className="card group flex flex-col gap-3 p-5 transition hover:border-accent sm:flex-row sm:items-center">
-                <div className="font-display text-3xl leading-none text-accent tabular-nums sm:w-10">{String(i + 1).padStart(2, "0")}</div>
+                <div className="font-display text-3xl leading-none text-accent-text tabular-nums sm:w-10">{String(i + 1).padStart(2, "0")}</div>
                 <div className="min-w-0 flex-1">
                   <div className="text-xs text-muted">{s.skill.group?.title ?? s.skill.category}</div>
                   <div className="font-display text-2xl leading-tight tracking-wide uppercase">{s.skill.name}</div>
                   {s.skill.summary && <p className="mt-0.5 line-clamp-2 text-sm text-muted">{s.skill.summary}</p>}
                   <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
                     <span className="text-muted">
-                      {fmtDate(s.createdAt)} · {fmtDuration(s.durationSec ?? s.manifest.durationSec)}
+                      <When at={s.createdAt} /> · {fmtDuration(s.durationSec ?? s.manifest.durationSec)}
                     </span>
                     {streams(s).map(({ icon: Icon, label }) => (
                       <span key={label} className="inline-flex items-center gap-1 rounded-full border border-line px-2 py-0.5 text-muted">

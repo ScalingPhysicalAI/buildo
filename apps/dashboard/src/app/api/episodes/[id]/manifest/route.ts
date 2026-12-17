@@ -33,7 +33,7 @@ export const GET = handler(async (req: Request, { params }: Ctx) => {
         where: { collectionId: id, status: "READY", manifestUrl: artifact.manifestUrl },
         data: { status: "PENDING", manifestUrl: null, progress: 0, stateUrl: null, startedAt: null, attempts: 0, error: null },
       });
-      if (count === 1) after(() => triggerPipeline({ collectionId: id, background: true }).then(() => undefined).catch(() => undefined));
+      if (count === 1) after(() => triggerPipeline({ collectionId: id, background: true }).catch((e) => console.error("[dashboard] pipeline trigger failed", id, e)));
       return json({ pending: true, status: "PENDING", error: null, attempts: 0, progress: 0 }, { status: 409 });
     }
     await audit(staff.id, "episode.data", { targetType: "collection", targetId: id, ip: clientIp(req), detail: { collectorId: c.userId } });
@@ -45,7 +45,7 @@ export const GET = handler(async (req: Request, { params }: Ctx) => {
       // trigger that never arrived): ask for one. The backend claims the
       // episode atomically, so extra requests can't double-process it.
       const idle = !a || a.status === "PENDING" || (a.status === "PROCESSING" && (!a.startedAt || Date.now() - a.startedAt.getTime() > 7 * 60_000));
-      if (idle) after(() => triggerPipeline({ collectionId: id, background: true }).then(() => undefined).catch(() => undefined));
+      if (idle) after(() => triggerPipeline({ collectionId: id, background: true }).catch((e) => console.error("[dashboard] pipeline trigger failed", id, e)));
       return json(
         { pending: true, status: a?.status ?? "PENDING", error: a?.error ?? null, attempts: a?.attempts ?? 0, progress: a?.progress ?? null },
         { status: 409 }

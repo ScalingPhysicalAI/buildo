@@ -61,12 +61,12 @@ export function Controls({
       <span className="ml-2 font-mono text-xs text-white/85 tabular-nums">
         {fmtClock(t)} <span className="text-white/45">/ {fmtClock(dur)}</span>
       </span>
-      {stalled && <span className="ml-2 text-xs text-accent">buffering…</span>}
+      {stalled && <span className="ml-2 text-xs text-accent-text">buffering…</span>}
 
       <div className="ml-auto flex items-center gap-1">
         <div className="relative">
           <button
-            className={clsx("h-8 rounded-md px-2.5 font-mono text-xs font-bold transition hover:bg-white/10", rate !== 1 && "text-accent")}
+            className={clsx("h-8 rounded-md px-2.5 font-mono text-xs font-bold transition hover:bg-white/10", rate !== 1 && "text-accent-text")}
             onClick={() => setSpeedOpen((o) => !o)}
             title="Playback speed (J / L)"
           >
@@ -120,7 +120,7 @@ export function Controls({
           <Repeat className="size-4" />
           {loopStart !== null && !loop && <span className="absolute mt-6 text-[9px] text-info">A</span>}
         </button>
-        <button className={clsx(btn, overlay && "text-accent")} onClick={() => setOverlay(!overlay)} title="Hand-tracker overlay (O)">
+        <button className={clsx(btn, overlay && "text-accent-text")} onClick={() => setOverlay(!overlay)} title="Hand-tracker overlay (O)">
           <Crosshair className="size-4" />
         </button>
         <div className="mx-1 flex rounded-md bg-white/5 p-0.5 text-[11px] font-semibold">

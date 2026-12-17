@@ -5,7 +5,8 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 
 import { ViewerApp } from "@/components/viewer/ViewerApp";
-import { fmtDate, fmtDuration } from "@/lib/format";
+import { fmtDuration } from "@/lib/format";
+import { When } from "@/components/ui/When";
 import { audit } from "@/server/audit";
 import { HttpError } from "@/server/http";
 import { publicSample, type PublicSample } from "@/server/samples";
@@ -51,7 +52,7 @@ export default async function SampleViewerPage({ params, searchParams }: Props) 
       viewer={null}
       visitCode={visitCode}
       title={s.skill.name}
-      subtitle={`${s.skill.group?.title ?? s.skill.category} · ${fmtDate(s.createdAt)} · ${fmtDuration(s.durationSec ?? s.manifest.durationSec)}`}
+      subtitle={<>{s.skill.group?.title ?? s.skill.category} · <When at={s.createdAt} /> · {fmtDuration(s.durationSec ?? s.manifest.durationSec)}</>}
     />
   );
 }

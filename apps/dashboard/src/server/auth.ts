@@ -6,6 +6,7 @@ import bcrypt from "bcryptjs";
 import type { StaffSession, StaffUser } from "@prisma/client";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { cache } from "react";
 
 import { sessionCookieName } from "@/lib/brand";
 
@@ -90,8 +91,8 @@ export async function revokeAllSessions(staffId: string, exceptSessionId?: strin
   });
 }
 
-/** Reads and validates the session cookie. Null if absent/expired/revoked/disabled. */
-export async function readSession(): Promise<StaffContext | null> {
+/** Reads and validates the session cookie. Null if absent/expired/revoked/disabled. Once per request (layout and page share it). */
+export const readSession = cache(async (): Promise<StaffContext | null> => {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token || token.length > 100) return null;
   const session = await prisma.staffSession.findUnique({ where: { tokenHash: sha256(token) }, include: { staff: true } });
@@ -108,7 +109,7 @@ export async function readSession(): Promise<StaffContext | null> {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { passwordHash, ...safe } = staff;
   return { staff: safe, session: rest };
-}
+});
 
 // Sign-in is email + password. Someone given a temporary password must
 // choose their own before anything else unlocks.

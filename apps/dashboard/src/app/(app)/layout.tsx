@@ -14,7 +14,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const queueCount = isSuper(staff) ? 0 : (await queueSummary(staff)).toReview;
   return (
     <div className="flex min-h-dvh">
-      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-line bg-surface-2/60 px-3 py-4 backdrop-blur md:flex">
+      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-line bg-surface-2 px-3 py-4 md:flex">
         <div className="mb-6 px-2">
           <BrandLogo />
         </div>
@@ -26,7 +26,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <div className="min-w-0 flex-1">
               <div className="truncate text-sm font-semibold">{staff.name}</div>
               <div className="flex items-center gap-1 text-[11px] text-muted">
-                {isSuper(staff) && <ShieldCheck className="size-3 text-accent" />}
+                {isSuper(staff) && <ShieldCheck className="size-3 text-accent-text" />}
                 {ROLE_LABEL[staff.role]}
               </div>
             </div>

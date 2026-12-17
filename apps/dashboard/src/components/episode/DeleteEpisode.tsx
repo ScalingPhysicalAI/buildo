@@ -19,15 +19,15 @@ export function DeleteEpisode({ episodeId, backHref }: { episodeId: string; back
   if (!open) {
     return (
       <button className="inline-flex items-center gap-1.5 text-sm font-medium text-bad hover:underline" onClick={() => setOpen(true)}>
-        <Trash2 className="size-4" /> Delete Data
+        <Trash2 className="size-4" /> Delete episode…
       </button>
     );
   }
   return (
     <div className="card w-full max-w-md space-y-2 p-4">
       <p className="text-sm">
-        Deletes this recording&apos;s video and glove data from storage for good. Its review and feedback are kept, and the collector can record the skill
-        again. Why is it being deleted?
+        Deletes this recording&apos;s video and glove data from storage for good, and the episode leaves every list. The deletion and your reason are
+        kept in the audit log, and the collector can record the skill again. Why is it being deleted?
       </p>
       <textarea className="input min-h-[70px] w-full" value={reason} maxLength={500} placeholder="e.g. hands out of frame the whole time" onChange={(e) => setReason(e.target.value)} />
       {error && <p className="text-sm text-bad">{error}</p>}
