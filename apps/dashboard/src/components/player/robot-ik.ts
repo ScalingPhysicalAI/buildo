@@ -259,6 +259,66 @@ export function relativeToBody(t: ArmTargets, yaw: number): ArmTargets {
   return { fore: t.fore ? mvec(r, t.fore) : null, hand: t.hand ? mmul(r, t.hand) : null };
 }
 
+/**
+ * Targets relative to the upper body: the body heading `yaw` (with the waist's
+ * turn) and the waist's forward lean `lean` (radians, + = bending forward).
+ */
+export function relativeToUpper(t: ArmTargets, yaw: number, lean: number): ArmTargets {
+  if (!lean) return relativeToBody(t, yaw);
+  const r = mT(mmul(ry(yaw), rx(lean)));
+  return { fore: t.fore ? mvec(r, t.fore) : null, hand: t.hand ? mmul(r, t.hand) : null };
+}
+
+/** Most the trunk leans forward. */
+export const LEAN_MAX = 20 * D;
+const smoothstep = (x: number, a: number, b: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+/**
+ * How much a forearm (relative to the body) reaches low in front, 0..1: it
+ * points well below level (from 45 degrees down, fully by 60) and forward.
+ * One forearm alone can't tell a low reach from walking with the elbow bent,
+ * so the trunk only leans when both hands reach low in front together (see
+ * leanFromScores): lifting something from the floor or a low box.
+ */
+export function leanScore(t: ArmTargets): number | null {
+  const d = pointing(t);
+  if (!d) return null;
+  const down = Math.asin(Math.max(-1, Math.min(1, -d[1]))) / D;
+  return smoothstep(down, 45, 60) * smoothstep(d[2], 0.3, 0.45);
+}
+/** Forward lean (radians) from both gloves' smoothed lean scores; none with only one glove. */
+export function leanFromScores(left: number | null, right: number | null): number {
+  if (left === null || right === null) return 0;
+  return LEAN_MAX * Math.min(1, Math.max(0, Math.min(left, right)));
+}
+
+/** Lean is averaged over +-0.6 s so the trunk moves smoothly. */
+export const LEAN_WINDOW_MS = 600;
+
+/** Average of valueAt over +-ms around each sample (null values skipped; 0 where there are none). */
+export function windowAverage(count: number, timeMs: (i: number) => number, valueAt: (i: number) => number | null, ms: number): Float32Array {
+  const sum = new Float64Array(count + 1);
+  const num = new Float64Array(count + 1);
+  for (let i = 0; i < count; i++) {
+    const v = valueAt(i);
+    sum[i + 1] = sum[i] + (v ?? 0);
+    num[i + 1] = num[i] + (v === null ? 0 : 1);
+  }
+  const out = new Float32Array(count);
+  let lo = 0;
+  let hi = 0;
+  for (let i = 0; i < count; i++) {
+    const t = timeMs(i);
+    while (timeMs(lo) < t - ms) lo++;
+    while (hi < count && timeMs(hi) <= t + ms) hi++;
+    const k = num[hi] - num[lo];
+    out[i] = k ? (sum[hi] - sum[lo]) / k : 0;
+  }
+  return out;
+}
+
 /** How far behind the body a forearm may point before the body's heading follows it. */
 export const BEHIND_LIMIT = 100 * D;
 /** The strongest need is held for +-1 s, then averaged over +-0.5 s: fully in place before it's needed, no jumps. */
@@ -379,8 +439,8 @@ const angleOf = (a: Vec3, b: Vec3) => Math.acos(Math.max(-1, Math.min(1, dot(a, 
 // Joint centres of the robot's left arm; the right arm mirrors about x = 23.1.
 const MID_X = 23.1;
 const LEFT_JOINTS = { shoulder: [40.1, 128.2, 17.7] as Vec3, elbow: [40.6, 106.2, 17.7] as Vec3, wrist: [40.8, 92.1, 17.7] as Vec3 };
-/** Waist: the upper body turns about the lift column's centre line. */
-export const WAIST_AXIS = { x: MID_X, z: 17.7 };
+/** Waist: the upper body turns about the lift column's centre line and leans forward about this point. */
+const WAIST_PIVOT: Vec3 = [MID_X, 93.5, 17.7];
 type Box = [Vec3, Vec3];
 /**
  * Solid parts that turn with the waist: chest / stomach block, head, and the
@@ -416,7 +476,7 @@ function boxDistance(p: Vec3, [lo, hi]: Box): number {
  * How deep (cm) the arm's links go into the body; <= 0 = clear. `waist` turns
  * the upper body (and the arm with it) relative to the column.
  */
-export function penetration(side: ArmSide, upper: Mat3, fore: Mat3, hand: Mat3, waist = 0, stopAbove = Infinity): number {
+export function penetration(side: ArmSide, upper: Mat3, fore: Mat3, hand: Mat3, waist = 0, stopAbove = Infinity, lean = 0): number {
   const m = side === "left" ? 1 : -1;
   const J = (v: Vec3): Vec3 => [MID_X + (v[0] - MID_X) * m, v[1], v[2]];
   const S = J(LEFT_JOINTS.shoulder);
@@ -427,12 +487,11 @@ export function penetration(side: ArmSide, upper: Mat3, fore: Mat3, hand: Mat3, 
   const E = add(S, mvec(upper, sub(E0, S)));
   const W = add(E, mvec(fore, sub(W0, E0)));
   const T = add(W, mvec(hand, [0, -HAND_LEN, 0]));
-  const c = Math.cos(waist);
-  const sn = Math.sin(waist);
+  // Upper body -> column frame: the waist turns (yaw) and leans (pitch) about WAIST_PIVOT.
+  const toLowerM = mmul(ry(waist), rx(lean));
   const toLower = (p: Vec3): Vec3 => {
-    const x = p[0] - WAIST_AXIS.x;
-    const z = p[2] - WAIST_AXIS.z;
-    return [WAIST_AXIS.x + c * x + sn * z, p[1], WAIST_AXIS.z - sn * x + c * z];
+    const v = mvec(toLowerM, [p[0] - WAIST_PIVOT[0], p[1] - WAIST_PIVOT[1], p[2] - WAIST_PIVOT[2]]);
+    return [v[0] + WAIST_PIVOT[0], v[1] + WAIST_PIVOT[1], v[2] + WAIST_PIVOT[2]];
   };
   let worst = -Infinity;
   const seg = (a: Vec3, b: Vec3, r: number, from: number) => {
@@ -440,7 +499,7 @@ export function penetration(side: ArmSide, upper: Mat3, fore: Mat3, hand: Mat3, 
       const t = from + ((1 - from) * k) / 6;
       const p: Vec3 = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
       for (const box of UPPER_SOLIDS) worst = Math.max(worst, r - boxDistance(p, box));
-      const q = waist ? toLower(p) : p;
+      const q = waist || lean ? toLower(p) : p;
       for (const box of LOWER_SOLIDS) worst = Math.max(worst, r - boxDistance(q, box));
     }
   };
@@ -592,7 +651,7 @@ interface Pose {
  * elbow angle `elbow0`) that keeps the arm, with the hand it can actually
  * reach, out of the body and not swung far behind it; null when none does.
  */
-function placeElbow(side: ArmSide, f: Vec3, elbow0: number, pref: number, wrist: Wrist, waist: number): Pose | null {
+function placeElbow(side: ArmSide, f: Vec3, elbow0: number, pref: number, wrist: Wrist, waist: number, lean: number): Pose | null {
   const axis = priorAxis(side, f);
   const minusF: Vec3 = [-f[0], -f[1], -f[2]];
   const pose = (elbow: number, swivel: number): Pose => {
@@ -605,7 +664,7 @@ function placeElbow(side: ArmSide, f: Vec3, elbow0: number, pref: number, wrist:
     // by the chest itself, through the collision check, not by an abduction angle.)
     if (shoulderAngles(side, p.upper).q1 < LIMITS[0][0]) return false;
     const { fore, hand } = finishWrist(side, p.fore4, wrist);
-    return penetration(side, p.upper, fore, hand, waist, 0) <= 0;
+    return penetration(side, p.upper, fore, hand, waist, 0, lean) <= 0;
   };
   const first = pose(elbow0, pref);
   if (ok(first)) return first;
@@ -657,11 +716,11 @@ function placeElbow(side: ArmSide, f: Vec3, elbow0: number, pref: number, wrist:
 
 /**
  * Solve one arm from its targets (relative to the upper body). `turns` (from
- * TwistUnwrap) picks the hand twist's branch; 0 = the plain value. `waist` =
- * the upper body's turn on the column (for the column's collisions). No IMU
- * at all: the arm hangs at rest.
+ * TwistUnwrap) picks the hand twist's branch; 0 = the plain value. `waist` /
+ * `lean` = the upper body's turn and forward lean on the column (for the
+ * column's collisions). No IMU at all: the arm hangs at rest.
  */
-export function solveArm(side: ArmSide, t: ArmTargets, turns = 0, waist = 0): Solution {
+export function solveArm(side: ArmSide, t: ArmTargets, turns = 0, waist = 0, lean = 0): Solution {
   const s = side === "left" ? 1 : -1;
   const base = armBase(side, t);
   if (!base) return { q: REST.slice(), frames: fk(side, REST), foreErrDeg: null, handErrDeg: null, blocked: false };
@@ -678,7 +737,7 @@ export function solveArm(side: ArmSide, t: ArmTargets, turns = 0, waist = 0): So
   let f = base.f;
   let wrist = wristFor(t.hand, base.fore4);
   let blocked = false;
-  let p = placeElbow(side, f, base.elbow, pref, wrist, waist);
+  let p = placeElbow(side, f, base.elbow, pref, wrist, waist, lean);
   if (!p) {
     blocked = true;
     const m = side === "left" ? 1 : -1;
@@ -692,7 +751,7 @@ export function solveArm(side: ArmSide, t: ArmTargets, turns = 0, waist = 0): So
       const b2 = armBase(side, { fore: f2, hand: h2 });
       if (!b2) break;
       const w2 = wristFor(h2, b2.fore4);
-      p = placeElbow(side, f2, b2.elbow, pref, w2, waist);
+      p = placeElbow(side, f2, b2.elbow, pref, w2, waist, lean);
       if (p) {
         f = f2;
         wrist = w2;
@@ -714,4 +773,79 @@ export function solveArm(side: ArmSide, t: ArmTargets, turns = 0, waist = 0): So
     handErrDeg: t.hand ? Math.hypot(...logMat(mmul(t.hand, mT(hand)))) / D : null,
     blocked,
   };
+}
+
+// ---------------------------------------------------------------- fingers
+/**
+ * Finger and thumb joints from the glove's finger IMUs, the same reading as
+ * the hand-tracking panel (hand3d.ts): each finger's "proximal" IMU sits on
+ * the middle phalanx, its "distal" IMU on the fingertip, and the base
+ * phalanx is taken halfway between the palm and the middle phalanx. Every
+ * reading is taken relative to the palm IMU, so it shows the finger's own
+ * movement whatever the hand does. Fingers: the base knuckle bends and
+ * spreads, the middle and end knuckles bend, each within a human finger's
+ * range; a finger's twist about its own length (sensor noise, not a joint)
+ * is dropped. The thumb's joints swing freely, up to 70 / 90 degrees.
+ */
+export const FINGER_NAMES = ["thumb", "index", "middle", "ring", "pinky"] as const;
+/** Robot thumb's rest direction (left hand; the right mirrors x), from robot.bin's thumbAxis. */
+const THUMB_AXIS_LEFT: Vec3 = [-0.752, -0.5977, 0.278];
+const MCP_FLEX: [number, number] = [-20 * D, 95 * D];
+const MCP_SPREAD: [number, number] = [-20 * D, 20 * D];
+const PIP_FLEX: [number, number] = [-5 * D, 110 * D];
+const DIP_FLEX: [number, number] = [-5 * D, 90 * D];
+const THUMB_SWING = [70 * D, 90 * D, 90 * D];
+const ID3: Mat3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+
+/** Rotation halfway from identity to m (same axis, half the angle). */
+function halfway(m: Mat3): Mat3 {
+  const r = logMat(m);
+  const a = Math.hypot(r[0], r[1], r[2]);
+  return a < 1e-9 ? ID3 : rotationAbout([r[0] / a, r[1] / a, r[2] / a], a / 2);
+}
+
+/** The swing part of m about a unit axis (m without its twist about that axis), at most `max` radians. */
+function swing(m: Mat3, axis: Vec3, max: number): Mat3 {
+  const d = mvec(m, axis);
+  const ang = Math.min(max, angleOf(axis, d));
+  const ax = cross(axis, d);
+  const n = Math.hypot(ax[0], ax[1], ax[2]);
+  return n < 1e-9 ? ID3 : rotationAbout([ax[0] / n, ax[1] / n, ax[2] / n], ang);
+}
+
+/**
+ * Per finger (FINGER_NAMES order), the three knuckle rotations (base, middle,
+ * end), each relative to the phalanx before it, in the robot hand's rest
+ * frame (fingers down, palm towards the body); null = that finger's IMUs
+ * aren't sending (it stays straight). All null without a palm reading.
+ */
+export function fingerJoints(side: ArmSide, rotations: (Quat | null)[]): (Mat3[] | null)[] {
+  const m = side === "left" ? 1 : -1;
+  const palm = rotations[10] ?? rotations[11];
+  if (!palm) return FINGER_NAMES.map(() => null);
+  const C = calibrationHand(side);
+  const Ct = mT(C);
+  const toRobot = (q: Quat) => mmul(mmul(VIEW_TO_ROBOT, quatToMat(q)), VIEW_TO_ROBOT);
+  const palmInv = mT(toRobot(palm));
+  // A segment's rotation since calibration, relative to the palm, in the hand's rest frame.
+  const local = (q: Quat) => mmul(mmul(Ct, mmul(palmInv, toRobot(q))), C);
+  const thumbAxis: Vec3 = [THUMB_AXIS_LEFT[0] * m, THUMB_AXIS_LEFT[1], THUMB_AXIS_LEFT[2]];
+
+  return FINGER_NAMES.map((_, k) => {
+    const prox = rotations[2 * k];
+    if (!prox) return null;
+    const dist = rotations[2 * k + 1] ?? prox;
+    const s2 = local(prox);
+    const s3 = local(dist);
+    const s1 = halfway(s2);
+    const j = [s1, mmul(mT(s1), s2), mmul(mT(s2), s3)];
+    if (k === 0) return j.map((r, i) => swing(r, thumbAxis, THUMB_SWING[i]));
+    return j.map((r, i) => {
+      // Bend towards the palm about z (palm faces -x on the left hand, +x on the right); spread about x.
+      const d = mvec(r, DOWN);
+      const flex = clamp(Math.atan2(-m * d[0], -d[1]), i === 0 ? MCP_FLEX : i === 1 ? PIP_FLEX : DIP_FLEX);
+      const bend = rz(-m * flex);
+      return i === 0 ? mmul(bend, rx(-clamp(Math.asin(Math.max(-1, Math.min(1, d[2]))), MCP_SPREAD))) : bend;
+    });
+  });
 }

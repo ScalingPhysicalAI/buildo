@@ -3,13 +3,15 @@
 // WebGL robot for the teleoperation panel: the Humanoid CAD model
 // (public/models/robot.bin, built by scripts/build-robot-model.py) with its
 // arms posed by robot-ik.ts. The base and lift column stay fixed, facing the
-// viewer; the upper body turns on the waist (about the column's centre line);
-// each arm is three rigid links (upper arm, forearm, hand) turning about the
-// motor centres the CAD model has at the shoulder, elbow and wrist.
+// viewer; the upper body turns and leans on the waist (about the column's
+// centre line); each arm is three rigid links (upper arm, forearm, hand)
+// turning about the motor centres the CAD model has at the shoulder, elbow and
+// wrist, and each finger and thumb three phalanges turning at their knuckles.
 //
 // robot.bin: "RBT1" | u32 jsonBytes | JSON | binary. JSON = { units: "cm",
-// joints: { waist, "<side>.<shoulder|elbow|wrist>": [x, y, z] }, links: [{ name:
-// "torso" | "column" | "<side>.<upper|fore|hand>", pos: [offset, vertexCount],
+// joints: { waist, "<side>.<shoulder|elbow|wrist>", "<side>.<finger>.<1|2|3>": [x, y, z] },
+// links: [{ name: "torso" | "column" | "<side>.<upper|fore|hand>" | "<side>.<finger>.<1|2|3>",
+// pos: [offset, vertexCount],
 // idx: [offset, count, 16|32] }] }. Model space: y up, the robot faces +z,
 // its own left arm on +x.
 
@@ -17,7 +19,7 @@ import type * as T from "three";
 
 import { withBase } from "@/lib/base-path";
 
-import { type ArmFrames, type ArmSide, matToQuat } from "./robot-ik";
+import { type ArmFrames, type ArmSide, FINGER_NAMES, matToQuat } from "./robot-ik";
 
 type Three = typeof import("three");
 export type RobotView = "front" | "angled" | "side";
@@ -64,6 +66,17 @@ interface Arm {
   shoulder: T.Group;
   elbow: T.Group;
   wrist: T.Group;
+  /** Per finger (FINGER_NAMES order), its three knuckles, base first. */
+  knuckles: T.Group[][];
+}
+
+/** Pose of the robot at one moment (robot-ik): waist turn and lean, arm links, finger knuckles. */
+export interface RobotPose {
+  waist: number;
+  lean: number;
+  arms: Record<ArmSide, ArmFrames>;
+  /** Per side, per finger, the three knuckle rotations (row-major 3x3); null = straight. */
+  fingers: Record<ArmSide, (number[][] | null)[]>;
 }
 
 export class Robot3D {
@@ -172,8 +185,23 @@ export class Robot3D {
       part("upper", shoulder, S);
       part("fore", elbow, E);
       part("hand", wrist, W);
+      // Fingers: a chain of three knuckles each, from the wrist.
+      const knuckles = FINGER_NAMES.map((finger) => {
+        let parent = wrist;
+        let origin = W;
+        return [1, 2, 3].map((k) => {
+          const P = J(`${side}.${finger}.${k}`);
+          const g = new THREE.Group();
+          g.position.copy(P).sub(origin);
+          parent.add(g);
+          part(`${finger}.${k}`, g, P);
+          parent = g;
+          origin = P;
+          return g;
+        });
+      });
       upperBody.add(shoulder);
-      this.arms[side] = { shoulder, elbow, wrist };
+      this.arms[side] = { shoulder, elbow, wrist, knuckles };
     }
 
     this.grid = new THREE.GridHelper(3, 30, colors.grid, colors.grid);
@@ -203,13 +231,9 @@ export class Robot3D {
     this.render();
   }
 
-  /**
-   * Pose the robot: the waist's turn (radians about the vertical, + = towards
-   * the robot's left) and both arms' link orientations relative to the model's
-   * rest pose, in the upper body's frame (robot-ik solveArm frames).
-   */
-  pose(waist: number, frames: Record<ArmSide, ArmFrames>) {
-    this.waist.rotation.set(0, waist, 0);
+  /** Pose the robot (link orientations relative to the model's rest pose, arms in the upper body's frame). */
+  pose(p: RobotPose) {
+    this.waist.rotation.set(p.lean, p.waist, 0, "YXZ");
     const set = (g: T.Group, parent: T.Quaternion | null, world: number[], out: T.Quaternion) => {
       const [w, x, y, z] = matToQuat(world);
       out.set(x, y, z, w).normalize();
@@ -218,11 +242,21 @@ export class Robot3D {
     };
     for (const side of SIDES) {
       const a = this.arms[side];
-      const f = frames[side];
+      const f = p.arms[side];
       if (!a || !f) continue;
       set(a.shoulder, null, f.upper, this.qa);
       set(a.elbow, this.qa, f.fore, this.qb);
       set(a.wrist, this.qb, f.hand, this.qa);
+      a.knuckles.forEach((chain, k) => {
+        const j = p.fingers[side]?.[k];
+        chain.forEach((g, i) => {
+          if (!j) g.quaternion.identity();
+          else {
+            const [w, x, y, z] = matToQuat(j[i]);
+            g.quaternion.set(x, y, z, w).normalize();
+          }
+        });
+      });
     }
     this.render();
   }

@@ -6,18 +6,23 @@ import { useEffect, useRef, useState } from "react";
 import type { PlayerClock } from "../player/clock";
 import { GLOVE_STRIDE } from "../player/loader";
 import { rotations } from "../player/hand";
-import { Robot3D, type RobotView } from "../player/robot3d";
+import { Robot3D, type RobotPose, type RobotView } from "../player/robot3d";
 import {
   type ArmFrames,
   type ArmSide,
   type ArmTargets,
   BODY_WINDOWS,
   bodyYaw,
+  fingerJoints,
   fk,
   forearmHeading,
+  LEAN_WINDOW_MS,
+  leanFromScores,
+  leanScore,
   headingSums,
   pointing,
   relativeToBody,
+  relativeToUpper,
   REST,
   smoothNeed,
   solveArm,
@@ -25,14 +30,16 @@ import {
   TwistUnwrap,
   WAIST_WINDOWS,
   waistYaw,
+  windowAverage,
 } from "../player/robot-ik";
 import type { GloveSides } from "./gloves";
 import { EmptyNote, Panel, Seg } from "./Panel";
 
 // Teleoperation view: the Humanoid robot's arms driven by the glove IMUs
 // through inverse kinematics (robot-ik.ts). Each glove drives the robot's arm
-// on the same side; the base stays fixed, facing the viewer, and the upper
-// body turns on the waist towards where the hands are working.
+// on the same side, its fingers by the glove's finger IMUs; the base stays
+// fixed, facing the viewer, and the upper body turns on the waist towards
+// where the hands are working and leans forward when they reach low in front.
 
 const SIDES: ArmSide[] = ["left", "right"];
 const SLICE = 4000; // samples per slice of the one-off preparation passes
@@ -42,6 +49,7 @@ interface Prepared {
   targetsAt: Record<ArmSide, ((i: number) => ArmTargets) | null>;
   turns: Record<ArmSide, Int8Array | null>;
   waist: Record<ArmSide, Float32Array | null>;
+  lean: Record<ArmSide, Float32Array | null>;
 }
 
 const idle = () => new Promise<void>((r) => setTimeout(r, 0));
@@ -119,7 +127,23 @@ async function prepare(gloves: GloveSides, cancelled: () => boolean): Promise<Pr
   await idle();
   if (cancelled()) return null;
 
-  const out: Prepared = { targetsAt: { left: null, right: null }, turns: { left: null, right: null }, waist: { left: null, right: null } };
+  // Forward lean: each forearm's low forward reach, averaged over +-0.6 s.
+  const score: Partial<Record<ArmSide, Float32Array>> = {};
+  for (const side of SIDES) {
+    const g = gloves[side];
+    const at = raw[side];
+    if (!g || !at) continue;
+    const yw = yaw[side]!;
+    const ws = waist[side]!;
+    const nb = needBoth[side]!;
+    score[side] = windowAverage(g.track.count, (i) => g.track.data[i * GLOVE_STRIDE], (i) => leanScore(relativeToBody(at(i), yw[i] + ws[i] + nb[i])), LEAN_WINDOW_MS);
+  }
+  // Only when both hands reach low together (one forearm alone can't tell that from walking).
+  const lean = combine(gloves, score, (s, i, o) => (o ? leanFromScores(score[s]![i], o.v[o.j]) : 0));
+  await idle();
+  if (cancelled()) return null;
+
+  const out: Prepared = { targetsAt: { left: null, right: null }, turns: { left: null, right: null }, waist: { left: null, right: null }, lean: { left: null, right: null } };
   for (const side of SIDES) {
     const at = raw[side];
     const g = gloves[side];
@@ -127,8 +151,9 @@ async function prepare(gloves: GloveSides, cancelled: () => boolean): Promise<Pr
     const y = yaw[side]!;
     const w = waist[side]!;
     const n = needBoth[side]!;
-    // Targets in the upper body's frame: body heading, plus the waist's turn, plus any catch-up.
-    const targetsAt = (i: number) => relativeToBody(at(i), y[i] + w[i] + n[i]);
+    const l = lean[side]!;
+    // Targets in the upper body's frame: body heading plus the waist's turn plus any catch-up, then the lean.
+    const targetsAt = (i: number) => relativeToUpper(at(i), y[i] + w[i] + n[i], l[i]);
     const unwrap = new TwistUnwrap(side, g.track.count, targetsAt);
     while (!unwrap.step(SLICE)) {
       await idle();
@@ -137,6 +162,7 @@ async function prepare(gloves: GloveSides, cancelled: () => boolean): Promise<Pr
     out.targetsAt[side] = targetsAt;
     out.turns[side] = unwrap.turns;
     out.waist[side] = w;
+    out.lean[side] = l;
   }
   return out;
 }
@@ -171,8 +197,8 @@ export function RobotPanel({ n, clock, gloves, className }: { n?: number; clock:
         <>
           <RobotCanvas gloves={gloves} clock={clock} view={view} resetKey={resetKey} />
           <div className="shrink-0 border-t border-line px-3 py-1.5 text-[10px] leading-snug text-muted">
-            Forearm and hand follow the glove IMUs. Shoulder, elbow and waist are estimated by IK (no sensors on the upper arm or body), and the arms never pass
-            through the robot&apos;s body.
+            Forearm, hand and fingers follow the glove IMUs. Shoulder, elbow and waist (turn and lean) are estimated by IK, as there are no sensors on the
+            upper arm or body. The arms never pass through the robot&apos;s body.
           </div>
         </>
       )}
@@ -266,24 +292,32 @@ function RobotCanvas({ gloves, clock, view, resetKey }: { gloves: GloveSides; cl
       last.left = idx.left;
       last.right = idx.right;
       const frames = {} as Record<ArmSide, ArmFrames>;
+      const fingers = { left: [], right: [] } as RobotPose["fingers"];
       const st = {} as Record<ArmSide, ArmStatus>;
-      // The waist from whichever glove has a sample now (both gloves agree: they share one body).
+      // Waist and lean from whichever glove has a sample now (both gloves agree: they share one body).
       let waist = 0;
-      for (const side of SIDES) if (idx[side] >= 0 && prepared.waist[side]) waist = prepared.waist[side]![idx[side]];
+      let lean = 0;
+      for (const side of SIDES) {
+        if (idx[side] < 0 || !prepared.waist[side]) continue;
+        waist = prepared.waist[side]![idx[side]];
+        lean = prepared.lean[side]![idx[side]];
+      }
       for (const side of SIDES) {
         const at = prepared.targetsAt[side];
+        const g = gloves[side];
         const i = idx[side];
-        if (!at || i < 0) {
+        if (!at || !g || i < 0) {
           frames[side] = rest[side];
-          st[side] = gloves[side] ? "no-sample" : "no-glove";
+          st[side] = g ? "no-sample" : "no-glove";
           continue;
         }
         const t = at(i);
-        const s = solveArm(side, t, prepared.turns[side]![i], prepared.waist[side]![i]);
+        const s = solveArm(side, t, prepared.turns[side]![i], prepared.waist[side]![i], prepared.lean[side]![i]);
         frames[side] = s.frames;
+        fingers[side] = fingerJoints(side, rotations(g.track, i, g.cal));
         st[side] = t.fore && t.hand ? "live" : t.fore ? "no-hand" : t.hand ? "no-forearm" : "no-imu";
       }
-      robot.pose(waist, frames);
+      robot.pose({ waist, lean, arms: frames, fingers });
       const now = performance.now();
       if (force || now - lastUi > 250) {
         lastUi = now;
