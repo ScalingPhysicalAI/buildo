@@ -21,6 +21,8 @@ export const DELETE = handler(async (req: Request, { params }: { params: Promise
   const c = await getAccessibleCollection(staff, id);
   const review = await prisma.episodeReview.findUnique({ where: { dashboard_collectionId: { dashboard: DASHBOARD, collectionId: id } }, select: { status: true } });
   const result = await deleteEpisodeOnBackend(id);
+  // Subtitles are made from the recording's audio: they go with it.
+  await prisma.episodeTranscript.deleteMany({ where: { collectionId: id } });
   await audit(staff.id, "episode.delete", {
     targetType: "collection",
     targetId: id,

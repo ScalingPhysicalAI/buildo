@@ -16,6 +16,7 @@ export type AuditAction =
   | "episode.delete"
   | "episode.data"
   | "episode.review"
+  | "episode.transcript"
   | "staff.create"
   | "staff.update"
   | "staff.disable"

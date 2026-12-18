@@ -229,7 +229,7 @@ function AudioTrack({
       <div className="mt-1 font-mono text-[10px] text-muted">
         {side} glasses mic · {buf.duration.toFixed(1)} s · starts at {(info.startMs / 1000).toFixed(2)} s on the video clock
       </div>
-      <Transcript episodeId={episodeId} side={side} buf={buf} startMs={info.startMs} clock={clock} />
+      <Transcript api={api} episodeId={episodeId} side={side} buf={buf} startMs={info.startMs} clock={clock} />
     </div>
   );
 }
@@ -269,15 +269,19 @@ async function to16k(buf: AudioBuffer): Promise<Float32Array> {
 
 /**
  * Subtitles for the microphone: Whisper (open source) run in this browser,
- * free, with the audio never leaving the computer. Done on request (the
- * model downloads once, then the browser keeps it); the transcript is kept
- * in this browser per episode, so it's instant next time.
+ * free, with the audio never leaving the computer. Made once: staff save the
+ * result on the server (one per recording, side and output type), so every
+ * later opening, by anyone, on either dashboard or the public samples page,
+ * shows it straight away. Also kept in this browser.
  */
-function Transcript({ episodeId, side, buf, startMs, clock }: { episodeId: string; side: Side; buf: AudioBuffer; startMs: number; clock: PlayerClock }) {
+function Transcript({ api, episodeId, side, buf, startMs, clock }: { api: string; episodeId: string; side: Side; buf: AudioBuffer; startMs: number; clock: PlayerClock }) {
   const [model, setModel] = useState<string>(MODELS[1][0]);
   const [language, setLanguage] = useState("auto");
   const [task, setTask] = useState<"translate" | "transcribe">("translate");
-  const key = `${BRAND.storage}-transcript-v2-${episodeId}-${side}-${model}-${language}-${task}`;
+  const key = `${BRAND.storage}-transcript-v3-${episodeId}-${side}-${task}`;
+  // Staff save transcripts for everyone; the public sample page only reads them.
+  const canSave = api.startsWith("/api/episodes/");
+  const [saved, setSaved] = useState<"server" | "browser" | null>(null);
   const [chunks, setChunks] = useState<Chunk[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
@@ -285,15 +289,32 @@ function Transcript({ episodeId, side, buf, startMs, clock }: { episodeId: strin
   const workerRef = useRef<Worker | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
+  // A saved transcript: this browser's copy at once, then the server's (it wins).
   useEffect(() => {
+    let local: Chunk[] | null = null;
     try {
-      const saved = localStorage.getItem(key);
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- restore a saved transcript
-      setChunks(saved ? (JSON.parse(saved) as Chunk[]) : null);
+      const raw = localStorage.getItem(key);
+      local = raw ? (JSON.parse(raw) as Chunk[]) : null;
     } catch {
-      setChunks(null);
+      local = null;
     }
-  }, [key]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- restore a saved transcript
+    setChunks(local);
+    setSaved(local ? "browser" : null);
+    const ac = new AbortController();
+    fetch(withBase(`${api}/transcript/${side}?task=${task}`), { cache: "no-store", signal: ac.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { transcript: { chunks: Chunk[]; model: string; language: string } | null } | null) => {
+        const t = d?.transcript;
+        if (!t || ac.signal.aborted) return;
+        setChunks(t.chunks);
+        setModel(t.model);
+        setLanguage(t.language);
+        setSaved("server");
+      })
+      .catch(() => undefined);
+    return () => ac.abort();
+  }, [key, api, side, task]);
   useEffect(() => () => workerRef.current?.terminate(), []);
 
   const run = async () => {
@@ -314,11 +335,29 @@ function Transcript({ episodeId, side, buf, startMs, clock }: { episodeId: strin
           const [l, t] = [...files.values()].reduce((a, [x, y]) => [a[0] + x, a[1] + y], [0, 0]);
           setProgress(t ? l / t : null);
         } else if (m.type === "done") {
-          setChunks(m.chunks ?? []);
-          localStorage.setItem(key, JSON.stringify(m.chunks ?? []));
+          const made = m.chunks ?? [];
+          setChunks(made);
           setBusy(null);
           setProgress(null);
           w.terminate();
+          try {
+            localStorage.setItem(key, JSON.stringify(made));
+            setSaved("browser");
+          } catch {
+            // Browser storage full: the server copy below still saves it.
+          }
+          if (canSave) {
+            fetch(withBase(`${api}/transcript/${side}`), {
+              method: "PUT",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ task, language, model, chunks: made }),
+            })
+              .then((r) => {
+                if (r.ok) setSaved("server");
+                else setError(`Made, but couldn't be saved for others (${r.status}); it's kept in this browser.`);
+              })
+              .catch(() => setError("Made, but couldn't be saved for others (no connection); it's kept in this browser."));
+          }
         } else if (m.type === "error") {
           setError(m.message ?? "Transcription failed");
           setBusy(null);
@@ -386,6 +425,11 @@ function Transcript({ episodeId, side, buf, startMs, clock }: { episodeId: strin
         </div>
       )}
       {error && <div className="mt-1.5 text-[11px] text-bad">{error}</div>}
+      {chunks && !busy && saved && (
+        <div className="mt-1 text-[11px] text-muted">
+          {saved === "server" ? `Saved: opens instantly for everyone (${MODELS.find(([v]) => v === model)?.[1] ?? "custom"} model).` : "Saved in this browser."}
+        </div>
+      )}
       {chunks && (
         <>
           {/* The current line, like a subtitle. */}

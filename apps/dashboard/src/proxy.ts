@@ -10,8 +10,8 @@ import { sessionCookieName } from "@/lib/brand";
 //   2. bounces page requests without a session cookie straight to /login,
 //      except the public pages: the front page (/welcome, also shown at "/"
 //      to anyone without a session) and the public samples (/samples,
-//      /samples/<id>), which server/samples.ts limits to the latest Preview
-//      recordings. Their data comes from /api/samples/*, which needs no session.
+//      /samples/<id>), which server/samples.ts limits to the Preview
+//      recordings staff picked. Their data comes from /api/samples/*, which needs no session.
 // Paths here are relative to basePath (Next strips it from nextUrl.pathname).
 
 const COOKIE = sessionCookieName(process.env.NODE_ENV === "production");
