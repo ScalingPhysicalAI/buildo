@@ -15,6 +15,7 @@ import { AudioPanel } from "./AudioPanel";
 import { type GloveSides } from "./gloves";
 import { HandTrackingPanel } from "./HandTrackingPanel";
 import { ImuPanel } from "./ImuPanel";
+import { RobotPanel } from "./RobotPanel";
 import { EmptyNote, Panel, PanelGroup, Seg } from "./Panel";
 import { SensorTimelinePanel } from "./SensorTimelinePanel";
 import { TactilePanel } from "./TactilePanel";
@@ -118,7 +119,7 @@ export function DenseViewer({ p, v, gloves, header, barExtra }: { p: EpisodePlay
         <div className="grid min-h-0 flex-1 gap-2 overflow-y-auto p-2 lg:grid-cols-12 lg:grid-rows-[minmax(0,1.1fr)_minmax(0,1fr)] lg:overflow-hidden">
           <CamerasPanel n={1} p={p} v={v} className={clsx(cell, "lg:col-span-5")} />
           {ready ? <HandTrackingPanel n={2} clock={p.clock} gloves={gloves} className={clsx(cell, "lg:col-span-4")} /> : <GloveLoading id="hands" n={2} title="Hand tracking" className={clsx(cell, "lg:col-span-4")} />}
-          {p.manifest && <SensorTimelinePanel n={3} clock={p.clock} manifest={p.manifest} gloves={gloves} className={clsx(cell, "lg:col-span-3")} />}
+          {ready ? <RobotPanel n={3} clock={p.clock} gloves={gloves} className={clsx(cell, "lg:col-span-3")} /> : <GloveLoading id="robot" n={3} title="Robot teleoperation" className={clsx(cell, "lg:col-span-3")} />}
           {ready ? <ImuPanel n={4} clock={p.clock} gloves={gloves} className={clsx(cell, "lg:col-span-3")} /> : <GloveLoading id="imu" n={4} title="IMU" className={clsx(cell, "lg:col-span-3")} />}
           {ready ? <TactilePanel n={5} clock={p.clock} gloves={gloves} className={clsx(cell, "lg:col-span-3")} /> : <GloveLoading id="tactile" n={5} title="Tactile pressure" className={clsx(cell, "lg:col-span-3")} />}
           {p.manifest && <WorkflowPanel n={6} manifest={p.manifest} className={clsx(cell, "lg:col-span-3")} />}
