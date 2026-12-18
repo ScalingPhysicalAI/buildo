@@ -3,18 +3,18 @@ import "server-only";
 import type { ArtifactManifest } from "@looni/episode";
 
 import { readManifest } from "./artifacts";
-import { prisma } from "./db";
+import { DASHBOARD, prisma } from "./db";
 import { type EpisodeManifest, type EpisodeSkill, toEpisodeManifest } from "./episode-views";
 import { HttpError } from "./http";
 
 // Public samples: the only recordings anyone can watch without signing in.
 //
 // A sample is a Preview recording (made on the app's Preview screen, with the
-// devices in their unencrypted test mode) that a Looni super admin picked
-// with "Show on public samples" (SkillCollectionSession.publicSampleAt). The
-// SAMPLE_COUNT newest picked ones that the backend has prepared are public.
-// Nothing else ever is:
-//   - only staff set publicSampleAt; nothing the uploading app sends counts;
+// devices in their unencrypted test mode) that a super admin of this
+// dashboard picked with "Show on public samples" (a PublicSample row; Looni
+// and Starforge each keep their own list). The SAMPLE_COUNT newest picked
+// ones that the backend has prepared are public. Nothing else ever is:
+//   - only staff create picks; nothing the uploading app sends counts;
 //   - the prepared manifest must still say source "preview";
 //   - recordings by banned or erased collector accounts never qualify;
 //   - every public request re-checks that its id is still in the current set,
@@ -43,7 +43,8 @@ const g = globalThis as unknown as { __looniSamples?: { at: number; list: Promis
 
 async function computeSamples(): Promise<PublicSample[]> {
   const rows = await prisma.skillCollectionSession.findMany({
-    where: { publicSampleAt: { not: null }, videoUrl: { not: null }, user: { bannedAt: null, deletedAt: null } },
+    // The relation filter isn't scoped automatically (see db.ts): name the dashboard.
+    where: { publicSamples: { some: { dashboard: DASHBOARD } }, videoUrl: { not: null }, user: { bannedAt: null, deletedAt: null } },
     orderBy: { createdAt: "desc" },
     take: CANDIDATES,
     select: {

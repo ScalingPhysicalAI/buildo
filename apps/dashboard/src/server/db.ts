@@ -8,11 +8,12 @@ import { BRAND } from "@/lib/brand";
 export const DASHBOARD: Dashboard = BRAND.id === "starforge" ? "STARFORGE" : "LOONI";
 
 // The Looni and Starforge dashboards share one database. Staff accounts,
-// teams (collector assignments), reviews and the audit log belong to one
+// teams (collector assignments), reviews, the audit log and public-sample
+// picks belong to one
 // dashboard each: every query on those tables is scoped to this deployment's
 // here, in one place, so no call site can forget. Recordings and collectors
 // are shared and not scoped.
-const SCOPED = new Set<string>(["StaffUser", "CollectorAssignment", "EpisodeReview", "StaffAuditLog"]);
+const SCOPED = new Set<string>(["StaffUser", "CollectorAssignment", "EpisodeReview", "StaffAuditLog", "PublicSample"]);
 
 type Args = { where?: Record<string, unknown>; data?: unknown; create?: Record<string, unknown> };
 

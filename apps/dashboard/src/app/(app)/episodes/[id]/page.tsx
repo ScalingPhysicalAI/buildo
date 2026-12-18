@@ -36,11 +36,13 @@ export default async function EpisodePage({ params }: { params: Promise<{ id: st
   await audit(staff.id, "episode.view", { targetType: "collection", targetId: id, detail: { collectorId: c.userId } });
 
   const superAdmin = isSuper(staff);
-  const [review, artifact, queue] = await Promise.all([
+  const [review, artifact, queue, pick] = await Promise.all([
     prisma.episodeReview.findUnique({ where: { dashboard_collectionId: { dashboard: DASHBOARD, collectionId: id } }, include: { reviewer: { select: { name: true } } } }),
     prisma.episodeArtifact.findUnique({ where: { collectionId: id }, select: { status: true } }),
     // For admins: what to open after this one (oldest waiting first, like the queue).
     superAdmin ? null : listEpisodes(staff, { status: "PENDING", oldestFirst: true }),
+    // Is it on this dashboard's public samples page?
+    prisma.publicSample.findFirst({ where: { collectionId: id }, select: { id: true } }),
   ]);
   const nextId = queue ? (queue.rows.find((r) => r.id !== id)?.id ?? null) : undefined;
   const pipeline = artifact?.status ?? "PENDING";
@@ -66,9 +68,9 @@ export default async function EpisodePage({ params }: { params: Promise<{ id: st
         </div>
         <div className="ml-auto flex flex-col items-end gap-2">
           <EpisodeStatus pipeline={pipeline} review={review?.status} />
-          {c.publicSampleAt && <Badge tone="info">On public samples</Badge>}
-          {BRAND.ownsCollectorApp && superAdmin && isPreviewFile(c.fileName) && pipeline === "READY" && (
-            <PublicSampleToggle episodeId={id} isPublic={!!c.publicSampleAt} />
+          {pick && <Badge tone="info">On public samples</Badge>}
+          {superAdmin && isPreviewFile(c.fileName) && pipeline === "READY" && (
+            <PublicSampleToggle episodeId={id} isPublic={!!pick} />
           )}
           {BRAND.ownsCollectorApp && <DeleteEpisode episodeId={id} backHref={superAdmin ? "/episodes" : "/queue"} />}
         </div>
