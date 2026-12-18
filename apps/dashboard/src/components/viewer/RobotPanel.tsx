@@ -13,10 +13,12 @@ import {
   type ArmTargets,
   BODY_WINDOWS,
   bodyYaw,
+  coupleHands,
   fingerJoints,
   fk,
   forearmHeading,
   LEAN_WINDOW_MS,
+  palmOf,
   leanFromScores,
   leanScore,
   headingSums,
@@ -197,8 +199,9 @@ export function RobotPanel({ n, clock, gloves, className }: { n?: number; clock:
         <>
           <RobotCanvas gloves={gloves} clock={clock} view={view} resetKey={resetKey} />
           <div className="shrink-0 border-t border-line px-3 py-1.5 text-[10px] leading-snug text-muted">
-            Forearm, hand and fingers follow the glove IMUs. Shoulder, elbow and waist (turn and lean) are estimated by IK, as there are no sensors on the
-            upper arm or body. The arms never pass through the robot&apos;s body.
+            Hands and fingers follow the glove IMUs, and the forearms follow theirs except when two hands work together, when the arms bring them closer.
+            Shoulder, elbow and waist (turn and lean) are estimated by IK, as there are no sensors on the upper arm or body. The arms never pass through the
+            robot&apos;s body.
           </div>
         </>
       )}
@@ -302,6 +305,7 @@ function RobotCanvas({ gloves, clock, view, resetKey }: { gloves: GloveSides; cl
         waist = prepared.waist[side]![idx[side]];
         lean = prepared.lean[side]![idx[side]];
       }
+      const live: Partial<Record<ArmSide, { t: ArmTargets; i: number }>> = {};
       for (const side of SIDES) {
         const at = prepared.targetsAt[side];
         const g = gloves[side];
@@ -312,10 +316,18 @@ function RobotCanvas({ gloves, clock, view, resetKey }: { gloves: GloveSides; cl
           continue;
         }
         const t = at(i);
-        const s = solveArm(side, t, prepared.turns[side]![i], prepared.waist[side]![i], prepared.lean[side]![i]);
-        frames[side] = s.frames;
+        live[side] = { t, i };
+        frames[side] = solveArm(side, t, prepared.turns[side]![i], prepared.waist[side]![i], prepared.lean[side]![i]).frames;
         fingers[side] = fingerJoints(side, rotations(g.track, i, g.cal));
         st[side] = t.fore && t.hand ? "live" : t.fore ? "no-hand" : t.hand ? "no-forearm" : "no-imu";
+      }
+      // Two hands working together: draw the palms towards each other (only the arms move; the hands keep their IMUs).
+      const l = live.left;
+      const r = live.right;
+      const goals = l && r ? coupleHands(palmOf("left", frames.left), palmOf("right", frames.right)) : null;
+      if (l && r && goals) {
+        frames.left = solveArm("left", l.t, prepared.turns.left![l.i], prepared.waist.left![l.i], prepared.lean.left![l.i], goals[0]).frames;
+        frames.right = solveArm("right", r.t, prepared.turns.right![r.i], prepared.waist.right![r.i], prepared.lean.right![r.i], goals[1]).frames;
       }
       robot.pose({ waist, lean, arms: frames, fingers });
       const now = performance.now();
