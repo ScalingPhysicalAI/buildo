@@ -11,78 +11,124 @@ import {
   type ArmFrames,
   type ArmSide,
   type ArmTargets,
+  BODY_WINDOWS,
   bodyYaw,
   fk,
+  forearmHeading,
   headingSums,
   pointing,
   relativeToBody,
   REST,
+  smoothNeed,
   solveArm,
   targetsFromGlove,
   TwistUnwrap,
+  WAIST_WINDOWS,
+  waistYaw,
 } from "../player/robot-ik";
-import type { GloveSide, GloveSides } from "./gloves";
+import type { GloveSides } from "./gloves";
 import { EmptyNote, Panel, Seg } from "./Panel";
 
 // Teleoperation view: the Humanoid robot's arms driven by the glove IMUs
 // through inverse kinematics (robot-ik.ts). Each glove drives the robot's arm
-// on the same side; the body stays fixed, facing the viewer.
+// on the same side; the base stays fixed, facing the viewer, and the upper
+// body turns on the waist towards where the hands are working.
 
 const SIDES: ArmSide[] = ["left", "right"];
 const SLICE = 4000; // samples per slice of the one-off preparation passes
-const D = 180 / Math.PI;
 
 /** Per-glove data the arms need, prepared once per set of gloves. */
 interface Prepared {
   targetsAt: Record<ArmSide, ((i: number) => ArmTargets) | null>;
   turns: Record<ArmSide, Int8Array | null>;
+  waist: Record<ArmSide, Float32Array | null>;
 }
 
 const idle = () => new Promise<void>((r) => setTimeout(r, 0));
+const otherOf = (side: ArmSide): ArmSide => (side === "left" ? "right" : "left");
+
+/** Per sample of each glove, `own(i) + other glove's at the same video time` (both gloves = one body). */
+function combine<T>(gloves: GloveSides, per: Partial<Record<ArmSide, T>>, f: (side: ArmSide, i: number, other: { v: T; j: number } | null) => number): Partial<Record<ArmSide, Float32Array>> {
+  const out: Partial<Record<ArmSide, Float32Array>> = {};
+  for (const side of SIDES) {
+    const g = gloves[side];
+    if (!g || !per[side]) continue;
+    const o = gloves[otherOf(side)];
+    const ov = per[otherOf(side)];
+    const arr = new Float32Array(g.track.count);
+    for (let i = 0; i < g.track.count; i++) {
+      const j = o && ov !== undefined ? o.indexAt(g.toVideo(g.track.data[i * GLOVE_STRIDE])) : -1;
+      arr[i] = f(side, i, j >= 0 ? { v: ov!, j } : null);
+    }
+    out[side] = arr;
+  }
+  return out;
+}
 
 async function prepare(gloves: GloveSides, cancelled: () => boolean): Promise<Prepared | null> {
   const raw: Partial<Record<ArmSide, (i: number) => ArmTargets>> = {};
-  const sums: Partial<Record<ArmSide, Float32Array>> = {};
+  const body: Partial<Record<ArmSide, Float32Array>> = {};
+  const short: Partial<Record<ArmSide, Float32Array>> = {};
   for (const side of SIDES) {
     const g = gloves[side];
     if (!g) continue;
     const at = (i: number) => targetsFromGlove(side, rotations(g.track, i, g.cal));
+    const time = (i: number) => g.track.data[i * GLOVE_STRIDE];
     raw[side] = at;
-    sums[side] = headingSums(g.track.count, (i) => g.track.data[i * GLOVE_STRIDE], (i) => pointing(at(i)));
+    body[side] = headingSums(g.track.count, time, (i) => pointing(at(i)), BODY_WINDOWS);
+    short[side] = headingSums(g.track.count, time, (i) => pointing(at(i)), WAIST_WINDOWS);
     await idle();
     if (cancelled()) return null;
   }
-  // Body heading per sample: this glove's window plus the other glove's at the same video time.
+  // Both gloves' sums together, at each sample's video time.
+  const sum3 = (a: Float32Array, i: number, o: { v: Float32Array; j: number } | null, k: number) => a[i * 3 + k] + (o ? o.v[o.j * 3 + k] : 0);
+  const bx = combine(gloves, body, (s, i, o) => sum3(body[s]!, i, o, 0));
+  const bz = combine(gloves, body, (s, i, o) => sum3(body[s]!, i, o, 1));
   const yaw: Partial<Record<ArmSide, Float32Array>> = {};
+  const waist: Partial<Record<ArmSide, Float32Array>> = {};
   for (const side of SIDES) {
-    const g = gloves[side];
-    const own = sums[side];
-    if (!g || !own) continue;
-    const otherSide: ArmSide = side === "left" ? "right" : "left";
-    const other = gloves[otherSide];
-    const otherSums = sums[otherSide];
-    const y = new Float32Array(g.track.count);
-    for (let i = 0; i < g.track.count; i++) {
-      let sx = own[i * 2];
-      let sz = own[i * 2 + 1];
-      if (other && otherSums) {
-        const j = other.indexAt(g.toVideo(g.track.data[i * GLOVE_STRIDE]));
-        if (j >= 0) {
-          sx += otherSums[j * 2];
-          sz += otherSums[j * 2 + 1];
-        }
-      }
-      y[i] = bodyYaw(sx, sz);
-    }
+    if (!bx[side]) continue;
+    const y = new Float32Array(bx[side]!.length);
+    for (let i = 0; i < y.length; i++) y[i] = bodyYaw(bx[side]![i], bz[side]![i]);
     yaw[side] = y;
   }
-  const out: Prepared = { targetsAt: { left: null, right: null }, turns: { left: null, right: null } };
+  const sx = combine(gloves, short, (s, i, o) => sum3(short[s]!, i, o, 0));
+  const sz = combine(gloves, short, (s, i, o) => sum3(short[s]!, i, o, 1));
+  const sn = combine(gloves, short, (s, i, o) => sum3(short[s]!, i, o, 2));
+  for (const side of SIDES) {
+    if (!sx[side]) continue;
+    const w = new Float32Array(sx[side]!.length);
+    for (let i = 0; i < w.length; i++) w[i] = waistYaw([bx[side]![i], bz[side]![i]], [sx[side]![i], sz[side]![i], sn[side]![i]]);
+    waist[side] = w;
+  }
+  await idle();
+  if (cancelled()) return null;
+  // Catch the heading up where a forearm would point far behind the body (the stronger glove's need).
+  const need: Partial<Record<ArmSide, Float32Array>> = {};
+  for (const side of SIDES) {
+    const g = gloves[side];
+    const at = raw[side];
+    if (!g || !at) continue;
+    need[side] = smoothNeed(g.track.count, (i) => g.track.data[i * GLOVE_STRIDE], (i) => forearmHeading(relativeToBody(at(i), yaw[side]![i] + waist[side]![i])));
+  }
+  const needBoth = combine(gloves, need, (s, i, o) => {
+    const a = need[s]![i];
+    const b = o ? o.v[o.j] : 0;
+    return Math.abs(b) > Math.abs(a) ? b : a;
+  });
+  await idle();
+  if (cancelled()) return null;
+
+  const out: Prepared = { targetsAt: { left: null, right: null }, turns: { left: null, right: null }, waist: { left: null, right: null } };
   for (const side of SIDES) {
     const at = raw[side];
-    const y = yaw[side];
     const g = gloves[side];
-    if (!at || !y || !g) continue;
-    const targetsAt = (i: number) => relativeToBody(at(i), y[i]);
+    if (!at || !g) continue;
+    const y = yaw[side]!;
+    const w = waist[side]!;
+    const n = needBoth[side]!;
+    // Targets in the upper body's frame: body heading, plus the waist's turn, plus any catch-up.
+    const targetsAt = (i: number) => relativeToBody(at(i), y[i] + w[i] + n[i]);
     const unwrap = new TwistUnwrap(side, g.track.count, targetsAt);
     while (!unwrap.step(SLICE)) {
       await idle();
@@ -90,18 +136,13 @@ async function prepare(gloves: GloveSides, cancelled: () => boolean): Promise<Pr
     }
     out.targetsAt[side] = targetsAt;
     out.turns[side] = unwrap.turns;
+    out.waist[side] = w;
   }
   return out;
 }
 
-interface ArmStatus {
-  glove: boolean;
-  sample: boolean;
-  fore: boolean;
-  hand: boolean;
-  elbow: number;
-  raise: number;
-}
+/** What the label above each arm says: is it being driven, and by what. */
+type ArmStatus = "live" | "no-glove" | "no-sample" | "no-imu" | "no-forearm" | "no-hand";
 
 export function RobotPanel({ n, clock, gloves, className }: { n?: number; clock: PlayerClock; gloves: GloveSides; className?: string }) {
   const [view, setView] = useState<RobotView>("angled");
@@ -130,8 +171,8 @@ export function RobotPanel({ n, clock, gloves, className }: { n?: number; clock:
         <>
           <RobotCanvas gloves={gloves} clock={clock} view={view} resetKey={resetKey} />
           <div className="shrink-0 border-t border-line px-3 py-1.5 text-[10px] leading-snug text-muted">
-            Forearm and hand follow the glove IMUs. Shoulder and elbow are estimated by IK (no sensor on the upper arm), and the body is assumed to face where the
-            hands work.
+            Forearm and hand follow the glove IMUs. Shoulder, elbow and waist are estimated by IK (no sensors on the upper arm or body), and the arms never pass
+            through the robot&apos;s body.
           </div>
         </>
       )}
@@ -226,25 +267,27 @@ function RobotCanvas({ gloves, clock, view, resetKey }: { gloves: GloveSides; cl
       last.right = idx.right;
       const frames = {} as Record<ArmSide, ArmFrames>;
       const st = {} as Record<ArmSide, ArmStatus>;
+      // The waist from whichever glove has a sample now (both gloves agree: they share one body).
+      let waist = 0;
+      for (const side of SIDES) if (idx[side] >= 0 && prepared.waist[side]) waist = prepared.waist[side]![idx[side]];
       for (const side of SIDES) {
         const at = prepared.targetsAt[side];
         const i = idx[side];
         if (!at || i < 0) {
           frames[side] = rest[side];
-          st[side] = { glove: !!gloves[side], sample: false, fore: false, hand: false, elbow: 0, raise: 0 };
+          st[side] = gloves[side] ? "no-sample" : "no-glove";
           continue;
         }
         const t = at(i);
-        const s = solveArm(side, t, prepared.turns[side]![i]);
+        const s = solveArm(side, t, prepared.turns[side]![i], prepared.waist[side]![i]);
         frames[side] = s.frames;
-        const u = s.frames.upper;
-        st[side] = { glove: true, sample: true, fore: !!t.fore, hand: !!t.hand, elbow: s.q[3] * D, raise: Math.acos(Math.max(-1, Math.min(1, u[4]))) * D };
+        st[side] = t.fore && t.hand ? "live" : t.fore ? "no-hand" : t.hand ? "no-forearm" : "no-imu";
       }
-      robot.pose(frames);
+      robot.pose(waist, frames);
       const now = performance.now();
-      if (force || now - lastUi > 120) {
+      if (force || now - lastUi > 250) {
         lastUi = now;
-        setStatus(st);
+        setStatus((prev) => (prev && prev.left === st.left && prev.right === st.right ? prev : st));
       }
     };
     update(true);
@@ -259,8 +302,8 @@ function RobotCanvas({ gloves, clock, view, resetKey }: { gloves: GloveSides; cl
       {status && (
         <>
           {/* The robot faces the viewer: its right arm is on the left of the picture. */}
-          <ArmLabel className="left-2.5" side="right" s={status.right} g={gloves.right} />
-          <ArmLabel className="right-2.5 text-right" side="left" s={status.left} g={gloves.left} />
+          <ArmLabel className="left-2.5" side="right" s={status.right} />
+          <ArmLabel className="right-2.5 text-right" side="left" s={status.left} />
         </>
       )}
       {(err || !ready || !prepared) && (
@@ -272,20 +315,21 @@ function RobotCanvas({ gloves, clock, view, resetKey }: { gloves: GloveSides; cl
   );
 }
 
-function ArmLabel({ side, s, g, className }: { side: ArmSide; s: ArmStatus; g: GloveSide | undefined; className: string }) {
-  const name = side === "left" ? "LEFT ARM" : "RIGHT ARM";
-  let detail: string;
-  if (!s.glove) detail = `no ${side} glove`;
-  else if (!s.sample) detail = "no glove sample now";
-  else if (!s.fore && !s.hand) detail = "arm IMUs absent now";
-  else detail = `elbow ${Math.round(s.elbow)}° · upper arm ${Math.round(s.raise)}°`;
-  const missing = s.sample && s.glove && (s.fore !== s.hand) ? (s.fore ? "hand IMU absent" : "forearm IMU absent") : null;
+const STATUS_TEXT: Record<ArmStatus, string> = {
+  live: "Live",
+  "no-glove": "No glove recorded",
+  "no-sample": "No glove data at this moment",
+  "no-imu": "Arm sensors not sending",
+  "no-forearm": "Live · forearm sensor not sending",
+  "no-hand": "Live · hand sensor not sending",
+};
+
+function ArmLabel({ side, s, className }: { side: ArmSide; s: ArmStatus; className: string }) {
+  const live = s === "live" || s === "no-forearm" || s === "no-hand";
   return (
-    <div className={`pointer-events-none absolute top-2 max-w-[46%] font-mono text-[10px] leading-snug text-white/75 ${className}`}>
-      <div className="font-semibold tracking-wider">{name}</div>
-      <div>{detail}</div>
-      {missing && <div className="text-white/55">{missing}</div>}
-      {g && <div className="text-white/55">{g.cal.fromApp ? "app calibration" : "auto calibration"}</div>}
+    <div className={`pointer-events-none absolute top-2 max-w-[46%] font-mono text-[10px] leading-snug ${className}`}>
+      <div className="font-semibold tracking-wider text-white/75">{side === "left" ? "LEFT ARM" : "RIGHT ARM"}</div>
+      <div className={live ? "text-[#4ade80]" : "text-white/50"}>{STATUS_TEXT[s]}</div>
     </div>
   );
 }

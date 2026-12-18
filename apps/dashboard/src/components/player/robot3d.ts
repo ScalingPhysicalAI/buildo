@@ -2,13 +2,14 @@
 
 // WebGL robot for the teleoperation panel: the Humanoid CAD model
 // (public/models/robot.bin, built by scripts/build-robot-model.py) with its
-// arms posed by robot-ik.ts. The body is fixed, facing the viewer; each arm
-// is three rigid links (upper arm, forearm, hand) turning about the motor
-// centres the CAD model has at the shoulder, elbow and wrist.
+// arms posed by robot-ik.ts. The base and lift column stay fixed, facing the
+// viewer; the upper body turns on the waist (about the column's centre line);
+// each arm is three rigid links (upper arm, forearm, hand) turning about the
+// motor centres the CAD model has at the shoulder, elbow and wrist.
 //
 // robot.bin: "RBT1" | u32 jsonBytes | JSON | binary. JSON = { units: "cm",
-// joints: { "<side>.<shoulder|elbow|wrist>": [x, y, z] }, links: [{ name:
-// "torso" | "<side>.<upper|fore|hand>", pos: [offset, vertexCount],
+// joints: { waist, "<side>.<shoulder|elbow|wrist>": [x, y, z] }, links: [{ name:
+// "torso" | "column" | "<side>.<upper|fore|hand>", pos: [offset, vertexCount],
 // idx: [offset, count, 16|32] }] }. Model space: y up, the robot faces +z,
 // its own left arm on +x.
 
@@ -68,6 +69,7 @@ interface Arm {
 export class Robot3D {
   private disposed = false;
   private arms = {} as Record<ArmSide, Arm>;
+  private waist!: T.Group;
   private grid!: T.GridHelper;
   private readonly qa: T.Quaternion;
   private readonly qb: T.Quaternion;
@@ -127,15 +129,26 @@ export class Robot3D {
     const J = (name: string) => new THREE.Vector3(...meta.joints[name]).multiplyScalar(k);
 
     // Centre the robot on the origin, standing on the floor (y = 0).
+    const columnLink = link("column");
     const torsoLink = link("torso");
-    if (!torsoLink) throw new Error("robot model: no torso");
-    const torso = new THREE.Mesh(geometry(torsoLink), body);
-    torso.geometry.computeBoundingBox();
-    const box = torso.geometry.boundingBox!;
+    if (!columnLink || !torsoLink || !meta.joints.waist) throw new Error("robot model: missing body parts");
+    const column = new THREE.Mesh(geometry(columnLink), body);
+    column.geometry.computeBoundingBox();
+    const box = column.geometry.boundingBox!;
     const root = new THREE.Group();
     root.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
-    root.add(torso);
+    root.add(column);
     this.scene.add(root);
+
+    // Upper body: turns about the waist (a vertical axis through the column).
+    const Wst = J("waist");
+    this.waist = new THREE.Group();
+    this.waist.position.copy(Wst);
+    root.add(this.waist);
+    const upperBody = new THREE.Group();
+    upperBody.position.copy(Wst).negate(); // children below are in model space
+    this.waist.add(upperBody);
+    upperBody.add(new THREE.Mesh(geometry(torsoLink), body));
 
     for (const side of SIDES) {
       const S = J(`${side}.shoulder`);
@@ -159,7 +172,7 @@ export class Robot3D {
       part("upper", shoulder, S);
       part("fore", elbow, E);
       part("hand", wrist, W);
-      root.add(shoulder);
+      upperBody.add(shoulder);
       this.arms[side] = { shoulder, elbow, wrist };
     }
 
@@ -190,12 +203,17 @@ export class Robot3D {
     this.render();
   }
 
-  /** Pose both arms: link orientations relative to the model's rest pose (robot-ik solveArm frames). */
-  pose(frames: Record<ArmSide, ArmFrames>) {
+  /**
+   * Pose the robot: the waist's turn (radians about the vertical, + = towards
+   * the robot's left) and both arms' link orientations relative to the model's
+   * rest pose, in the upper body's frame (robot-ik solveArm frames).
+   */
+  pose(waist: number, frames: Record<ArmSide, ArmFrames>) {
+    this.waist.rotation.set(0, waist, 0);
     const set = (g: T.Group, parent: T.Quaternion | null, world: number[], out: T.Quaternion) => {
       const [w, x, y, z] = matToQuat(world);
       out.set(x, y, z, w).normalize();
-      // Local = parent's world rotation^-1 * this link's world rotation.
+      // Local = parent's rotation^-1 * this link's rotation (both in the upper body's frame).
       g.quaternion.copy(parent ? parent.clone().invert().multiply(out) : out);
     };
     for (const side of SIDES) {

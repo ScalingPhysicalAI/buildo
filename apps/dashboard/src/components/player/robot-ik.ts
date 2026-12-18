@@ -16,7 +16,13 @@
 //     rotation, wrist flexion and wrist deviation, within their limits.
 // The one thing the data can't fix, where the elbow is, comes from a reach
 // prior (upperArmPrior): the higher the forearm points, the more the upper
-// arm is raised, in the forearm's own heading.
+// arm is raised, in the forearm's own heading. The robot's body is solid:
+// when that pose would put an arm through the chest, head or lift column, or
+// past the shoulder's range, the elbow is moved (swung around the forearm,
+// or bent more / less) to the nearest pose that clears it, the way a person's
+// elbow goes out to bring a hand across the body. Only if no elbow position
+// clears it is the forearm itself turned away from the body, by the least
+// that does.
 //
 // Robot frame: metres or cm alike (only directions are used), y up, the
 // robot faces +z (towards the viewer), its own left arm is on +x.
@@ -174,10 +180,13 @@ export function targetsFromGlove(side: ArmSide, rotations: (Quat | null)[]): Arm
  * both gloves together so both arms share one body. Elevation (up / down,
  * from gravity) is untouched; only the heading is re-centred.
  */
-export const HEADING_WINDOW_MS = 8000;
-/** A longer window underneath, for stretches where the forearms hang (little heading to go on). */
-const HEADING_FALLBACK_MS = 30000;
-const FALLBACK_WEIGHT = 0.5;
+/** Body heading: forearms over +-8 s, plus half of +-30 s for stretches where they hang. */
+export const BODY_WINDOWS: [number, number][] = [
+  [8000, 1],
+  [30000, 0.5],
+];
+/** Waist: where the forearms point over +-1.5 s. */
+export const WAIST_WINDOWS: [number, number][] = [[1500, 1]];
 
 /** Unit horizontal-ish direction a glove sample's forearm (or hand) points, or null. */
 export function pointing(t: ArmTargets): Vec3 | null {
@@ -185,12 +194,12 @@ export function pointing(t: ArmTargets): Vec3 | null {
 }
 
 /**
- * Per sample, the sum of the forearm's horizontal direction over
- * +-HEADING_WINDOW_MS, plus half the sum over +-30 s (x, z interleaved).
- * Summed, not averaged, so a second glove's sums can simply be added;
- * near-vertical forearms count little.
+ * Per sample, the weighted sums over time windows either side of the
+ * forearm's direction (x, z) and of the sample count (stride 3). Summed, not
+ * averaged, so a second glove's sums can simply be added; near-vertical
+ * forearms count little.
  */
-export function headingSums(count: number, timeMs: (i: number) => number, dirAt: (i: number) => Vec3 | null): Float32Array {
+export function headingSums(count: number, timeMs: (i: number) => number, dirAt: (i: number) => Vec3 | null, windows: [number, number][]): Float32Array {
   const px = new Float64Array(count + 1);
   const pz = new Float64Array(count + 1);
   for (let i = 0; i < count; i++) {
@@ -198,19 +207,44 @@ export function headingSums(count: number, timeMs: (i: number) => number, dirAt:
     px[i + 1] = px[i] + (d ? d[0] : 0);
     pz[i + 1] = pz[i] + (d ? d[2] : 0);
   }
-  const out = new Float32Array(count * 2);
-  for (const [win, w] of [[HEADING_WINDOW_MS, 1], [HEADING_FALLBACK_MS, FALLBACK_WEIGHT]]) {
+  const out = new Float32Array(count * 3);
+  for (const [win, w] of windows) {
     let lo = 0;
     let hi = 0;
     for (let i = 0; i < count; i++) {
       const t = timeMs(i);
       while (timeMs(lo) < t - win) lo++;
       while (hi < count && timeMs(hi) <= t + win) hi++;
-      out[i * 2] += w * (px[hi] - px[lo]);
-      out[i * 2 + 1] += w * (pz[hi] - pz[lo]);
+      out[i * 3] += w * (px[hi] - px[lo]);
+      out[i * 3 + 1] += w * (pz[hi] - pz[lo]);
+      out[i * 3 + 2] += w * (hi - lo);
     }
   }
   return out;
+}
+
+/** Waist range and how much of the hands' short-term turn the trunk takes (radians at 90 degrees off). */
+export const WAIST_LIMIT = 35 * D;
+const WAIST_GAIN = 0.55;
+const wrapPi = (a: number) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
+
+/**
+ * Waist yaw (radians, + = towards the robot's left) from the long (body) and
+ * short (waist) window sums at one moment: the trunk turns part of the way
+ * towards where the hands are working right now, relative to the body's
+ * heading, within the waist's range (at most ~31 degrees, with the work 90
+ * degrees to the side). Fades out when the forearms hang (no clear direction
+ * to turn to).
+ */
+export function waistYaw(body: [number, number], short: [number, number, number]): number {
+  const [sx, sz, n] = short;
+  const len = Math.hypot(sx, sz);
+  if (len < 1e-6 || n <= 0) return 0;
+  const clarity = Math.min(1, len / n / 0.5);
+  // sin, not the angle itself: continuous all the way round (no flip from +35 to -35
+  // degrees when the hands work behind the body's heading), ~half the angle when small.
+  const off = bodyYaw(sx, sz) - bodyYaw(body[0], body[1]);
+  return clamp(WAIST_GAIN * clarity * Math.sin(off), [-WAIST_LIMIT, WAIST_LIMIT]);
 }
 
 /** Body heading (radians about +y, 0 = robot forward) from summed directions; 0 when there is no heading. */
@@ -223,6 +257,66 @@ export function relativeToBody(t: ArmTargets, yaw: number): ArmTargets {
   if (!yaw) return t;
   const r = ry(-yaw);
   return { fore: t.fore ? mvec(r, t.fore) : null, hand: t.hand ? mmul(r, t.hand) : null };
+}
+
+/** How far behind the body a forearm may point before the body's heading follows it. */
+export const BEHIND_LIMIT = 100 * D;
+/** The strongest need is held for +-1 s, then averaged over +-0.5 s: fully in place before it's needed, no jumps. */
+const NEED_PEAK_MS = 1000;
+const NEED_AVERAGE_MS = 500;
+
+/** Heading (radians, 0 = the body's forward, + = its left) of a forearm, or null when it's near vertical. */
+export function forearmHeading(t: ArmTargets): number | null {
+  const d = pointing(t);
+  if (!d || Math.hypot(d[0], d[2]) < 0.3) return null; // near-vertical forearm: no heading to go by
+  return Math.atan2(d[0], d[2]);
+}
+
+/**
+ * How far (radians) the body's heading must turn, per sample, so the forearm
+ * doesn't point further behind the body than BEHIND_LIMIT (0 = no need). The
+ * heading estimate lags a collector who turns quickly towards their work; this
+ * catches it up instead of the arm wrapping round behind the robot. The
+ * forearm's heading is followed continuously over time (unwrapped), so a
+ * forearm swinging through "straight behind" keeps turning the body the same
+ * way rather than flipping it to the other side. Smoothed by NEED_PEAK_MS and
+ * NEED_AVERAGE_MS.
+ */
+export function smoothNeed(count: number, timeMs: (i: number) => number, headingAt: (i: number) => number | null): Float32Array {
+  const raw = new Float32Array(count);
+  let last: number | null = null;
+  for (let i = 0; i < count; i++) {
+    const h = headingAt(i);
+    if (h === null) {
+      last = null;
+      continue;
+    }
+    const u: number = last === null ? h : h + 2 * Math.PI * Math.round((last - h) / (2 * Math.PI));
+    last = u;
+    raw[i] = u - clamp(u, [-BEHIND_LIMIT, BEHIND_LIMIT]);
+  }
+  const window = (ms: number, f: (lo: number, hi: number) => number) => {
+    const out = new Float32Array(count);
+    let lo = 0;
+    let hi = 0;
+    for (let i = 0; i < count; i++) {
+      const t = timeMs(i);
+      while (timeMs(lo) < t - ms) lo++;
+      while (hi < count && timeMs(hi) <= t + ms) hi++;
+      out[i] = f(lo, hi);
+    }
+    return out;
+  };
+  const peak = window(NEED_PEAK_MS, (lo, hi) => {
+    let v = 0;
+    for (let k = lo; k < hi; k++) if (Math.abs(raw[k]) > Math.abs(v)) v = raw[k];
+    return v;
+  });
+  return window(NEED_AVERAGE_MS, (lo, hi) => {
+    let sum = 0;
+    for (let k = lo; k < hi; k++) sum += peak[k];
+    return hi > lo ? sum / (hi - lo) : 0;
+  });
 }
 
 /**
@@ -265,6 +359,7 @@ export function upperArmPrior(side: ArmSide, fore: Vec3): Vec3 {
 
 // ---------------------------------------------------------------- solver
 const ELBOW_MAX = LIMITS[3][1];
+const ELBOW_MIN = 10 * D;
 /** How far the elbow may swing out around the forearm to absorb twist. */
 const SWING: [number, number] = [-100 * D, 100 * D];
 /** Largest hand twist the arm can show: forearm rotation range plus the elbow swing. */
@@ -279,6 +374,83 @@ function rotationAbout([x, y, z]: Vec3, a: number): Mat3 {
 const clamp = (v: number, [lo, hi]: [number, number]) => Math.min(hi, Math.max(lo, v));
 const angleOf = (a: Vec3, b: Vec3) => Math.acos(Math.max(-1, Math.min(1, dot(a, b))));
 
+// ---------------------------------------------------------------- body geometry
+// From the CAD model (cm, model space; matches scripts/build-robot-model.py).
+// Joint centres of the robot's left arm; the right arm mirrors about x = 23.1.
+const MID_X = 23.1;
+const LEFT_JOINTS = { shoulder: [40.1, 128.2, 17.7] as Vec3, elbow: [40.6, 106.2, 17.7] as Vec3, wrist: [40.8, 92.1, 17.7] as Vec3 };
+/** Waist: the upper body turns about the lift column's centre line. */
+export const WAIST_AXIS = { x: MID_X, z: 17.7 };
+type Box = [Vec3, Vec3];
+/**
+ * Solid parts that turn with the waist: chest / stomach block, head, and the
+ * space behind the back (an arm doesn't wrap round behind the body).
+ */
+const UPPER_SOLIDS: Box[] = [
+  [[12.1, 93.5, 11.4], [34.1, 138, 24.0]],
+  [[12.3, 141, 13.4], [33.9, 158, 21.9]],
+  [[12.1, 40, -200], [34.1, 160, 11.4]],
+];
+/** Solid parts that don't: the lift column. */
+const LOWER_SOLIDS: Box[] = [
+  [[17.9, 62, 13.5], [28.3, 93.5, 21.9]],
+  [[17.2, 10, 9.6], [29.0, 62, 25.8]],
+];
+/** Arm segments as capsules: radius (cm), and the hand's length from the wrist. */
+const R_UPPER = 4.2;
+const R_FORE = 4.0;
+const R_HAND = 3.8;
+const HAND_LEN = 26;
+
+function boxDistance(p: Vec3, [lo, hi]: Box): number {
+  const dx = Math.max(lo[0] - p[0], 0, p[0] - hi[0]);
+  const dy = Math.max(lo[1] - p[1], 0, p[1] - hi[1]);
+  const dz = Math.max(lo[2] - p[2], 0, p[2] - hi[2]);
+  const out = Math.hypot(dx, dy, dz);
+  if (out > 0) return out;
+  // Inside: minus the distance to the nearest face.
+  return -Math.min(p[0] - lo[0], hi[0] - p[0], p[1] - lo[1], hi[1] - p[1], p[2] - lo[2], hi[2] - p[2]);
+}
+
+/**
+ * How deep (cm) the arm's links go into the body; <= 0 = clear. `waist` turns
+ * the upper body (and the arm with it) relative to the column.
+ */
+export function penetration(side: ArmSide, upper: Mat3, fore: Mat3, hand: Mat3, waist = 0, stopAbove = Infinity): number {
+  const m = side === "left" ? 1 : -1;
+  const J = (v: Vec3): Vec3 => [MID_X + (v[0] - MID_X) * m, v[1], v[2]];
+  const S = J(LEFT_JOINTS.shoulder);
+  const E0 = J(LEFT_JOINTS.elbow);
+  const W0 = J(LEFT_JOINTS.wrist);
+  const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+  const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const E = add(S, mvec(upper, sub(E0, S)));
+  const W = add(E, mvec(fore, sub(W0, E0)));
+  const T = add(W, mvec(hand, [0, -HAND_LEN, 0]));
+  const c = Math.cos(waist);
+  const sn = Math.sin(waist);
+  const toLower = (p: Vec3): Vec3 => {
+    const x = p[0] - WAIST_AXIS.x;
+    const z = p[2] - WAIST_AXIS.z;
+    return [WAIST_AXIS.x + c * x + sn * z, p[1], WAIST_AXIS.z - sn * x + c * z];
+  };
+  let worst = -Infinity;
+  const seg = (a: Vec3, b: Vec3, r: number, from: number) => {
+    for (let k = 0; k <= 6 && worst <= stopAbove; k++) {
+      const t = from + ((1 - from) * k) / 6;
+      const p: Vec3 = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+      for (const box of UPPER_SOLIDS) worst = Math.max(worst, r - boxDistance(p, box));
+      const q = waist ? toLower(p) : p;
+      for (const box of LOWER_SOLIDS) worst = Math.max(worst, r - boxDistance(q, box));
+    }
+  };
+  // The upper arm's top third sits in the shoulder joint, beside the chest by design.
+  seg(S, E, R_UPPER, 0.35);
+  seg(E, W, R_FORE, 0);
+  seg(W, T, R_HAND, 0);
+  return worst;
+}
+
 export interface Solution {
   /** Joint angles (radians), JOINT_NAMES order. */
   q: number[];
@@ -286,6 +458,24 @@ export interface Solution {
   /** Remaining angle error (degrees) of each data task; null = that IMU absent. */
   foreErrDeg: number | null;
   handErrDeg: number | null;
+  /** True when the body was in the way of the data's own forearm direction. */
+  blocked: boolean;
+}
+
+/** Upper-arm frame for forearm f and upper-arm direction u: -y along the arm, +z the way the elbow bends. */
+function upperFrame(f: Vec3, u: Vec3): Mat3 {
+  const z = norm([f[0] - u[0] * dot(f, u), f[1] - u[1] * dot(f, u), f[2] - u[2] * dot(f, u)]);
+  const y: Vec3 = [-u[0], -u[1], -u[2]];
+  const x = cross(y, z);
+  return [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]];
+}
+
+/** Turning axis of the reach prior (perpendicular to f), as in upperArmPrior. */
+function priorAxis(side: ArmSide, f: Vec3): Vec3 {
+  const u = upperArmPrior(side, f);
+  const ax = cross(f, u);
+  // f x u is along the turning axis (u = f turned about it); never zero, u is >= 10 degrees off f.
+  return norm(ax);
 }
 
 /** The arm up to the wrist (forearm exact, elbow from the prior); null = no IMU data. */
@@ -297,11 +487,7 @@ function armBase(side: ArmSide, t: ArmTargets) {
   // forearm, so the elbow's bending plane is always defined).
   const u = upperArmPrior(side, f);
   const elbow = Math.min(ELBOW_MAX, angleOf(u, f));
-  // Upper-arm frame: -y along the arm, +z the way the elbow bends (towards the forearm).
-  const z = norm([f[0] - u[0] * dot(f, u), f[1] - u[1] * dot(f, u), f[2] - u[2] * dot(f, u)]);
-  const y: Vec3 = [-u[0], -u[1], -u[2]];
-  const x = cross(y, z);
-  const upper: Mat3 = [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]];
+  const upper = upperFrame(f, u);
   return { f, elbow, upper, fore4: mmul(upper, rx(-elbow)) };
 }
 
@@ -355,51 +541,177 @@ export class TwistUnwrap {
   }
 }
 
+/** Shoulder flexion / abduction of an upper-arm frame (upper = Rx(-q1) Rz(s q2) Ry(s q3)). */
+function shoulderAngles(side: ArmSide, upper: Mat3) {
+  const s = side === "left" ? 1 : -1;
+  return {
+    q1: -Math.atan2(upper[7], upper[4]),
+    q2: s * Math.asin(Math.max(-1, Math.min(1, -upper[1]))),
+    q3: s * Math.atan2(upper[2], upper[0]),
+  };
+}
+
+const SWIVEL_STEP = 10 * D;
+const ELBOW_STEPS = [0, 10, -10, 20, -20, 30, -30, 45, -45].map((v) => v * D);
+const FOREARM_TURNS = [15, 30, 45, 60, 90].map((v) => v * D);
+/** How strongly an elbow behind the shoulder is avoided (people bring it forward, not back). */
+const ELBOW_BACK_COST = 3;
+/** Candidates refined to the free region's edge. */
+const REFINE = 4;
+
+interface Wrist {
+  /** Where the hand's twist should end up (unwrapped), and the arm it was measured on. */
+  target: Mat3 | null;
+  twist: number;
+  ref: Mat3;
+}
+
+/** Forearm and hand frames for a forearm frame fore4, the wrist within its limits. */
+function finishWrist(side: ArmSide, fore4: Mat3, w: Wrist) {
+  const s = side === "left" ? 1 : -1;
+  if (!w.target) return { fore: fore4, hand: fore4, q5: 0, q6: 0, q7: 0 };
+  const e = wristEuler(fore4, w.target);
+  // The twist branch nearest the unwrapped one (it moves with the elbow's swivel).
+  const expected = w.twist + wrapPi(e.a - wristEuler(w.ref, w.target).a);
+  const a = e.a + 2 * Math.PI * Math.round((expected - e.a) / (2 * Math.PI));
+  const q5 = clamp(s * a, LIMITS[4]);
+  const q6 = clamp(-s * e.b, LIMITS[5]);
+  const q7 = clamp(-e.c, LIMITS[6]);
+  const fore = mmul(fore4, ry(s * q5));
+  return { fore, hand: mmul(mmul(fore, rz(-s * q6)), rx(-q7)), q5, q6, q7 };
+}
+
+interface Pose {
+  upper: Mat3;
+  fore4: Mat3;
+  elbow: number;
+}
+
 /**
- * Solve one arm from its targets. `turns` (from TwistUnwrap) picks the hand
- * twist's branch; 0 = the plain value. No IMU at all: the arm hangs at rest.
+ * The elbow placement nearest the prior (swivel `pref` around the forearm,
+ * elbow angle `elbow0`) that keeps the arm, with the hand it can actually
+ * reach, out of the body and not swung far behind it; null when none does.
  */
-export function solveArm(side: ArmSide, t: ArmTargets, turns = 0): Solution {
+function placeElbow(side: ArmSide, f: Vec3, elbow0: number, pref: number, wrist: Wrist, waist: number): Pose | null {
+  const axis = priorAxis(side, f);
+  const minusF: Vec3 = [-f[0], -f[1], -f[2]];
+  const pose = (elbow: number, swivel: number): Pose => {
+    const u = mvec(rotationAbout(minusF, swivel), rotate(f, axis, elbow));
+    const upper = upperFrame(f, u);
+    return { upper, fore4: mmul(upper, rx(-elbow)), elbow };
+  };
+  const ok = (p: Pose) => {
+    // The shoulder can't swing far behind the body. (Reaching across the chest is limited
+    // by the chest itself, through the collision check, not by an abduction angle.)
+    if (shoulderAngles(side, p.upper).q1 < LIMITS[0][0]) return false;
+    const { fore, hand } = finishWrist(side, p.fore4, wrist);
+    return penetration(side, p.upper, fore, hand, waist, 0) <= 0;
+  };
+  const first = pose(elbow0, pref);
+  if (ok(first)) return first;
+  const cost = (de: number, ds: number, p: Pose) => {
+    // Upper arm pointing backwards (elbow behind the shoulder): the arm runs along -y, so its z is -upper[7].
+    const back = Math.max(0, p.upper[7]);
+    return ds ** 2 / (40 * D) ** 2 + de ** 2 / (20 * D) ** 2 + ELBOW_BACK_COST * back * back;
+  };
+  const all: { de: number; ds: number; cost: number; p: Pose }[] = [];
+  for (const de of ELBOW_STEPS) {
+    const elbow = elbow0 + de;
+    if (elbow < ELBOW_MIN || elbow > ELBOW_MAX) continue;
+    for (let j = -18; j <= 18; j++) {
+      // Mirrored order for the right arm, so equal choices break the same way on both sides.
+      const ds = (side === "left" ? j : -j) * SWIVEL_STEP;
+      const p = pose(elbow, pref + ds);
+      all.push({ de, ds, cost: cost(de, ds, p), p });
+    }
+  }
+  // Rounded: mirror-image candidates cost the same up to float noise, and must keep their (mirrored) order.
+  all.sort((x, y) => Math.round(x.cost * 1e9) - Math.round(y.cost * 1e9));
+  const free: typeof all = [];
+  for (const c of all) {
+    if (ok(c.p)) free.push(c);
+    if (free.length >= REFINE) break;
+  }
+  if (!free.length) return null;
+  // The few cheapest free poses, each slid back towards the prior to the edge of the free
+  // region; the cheapest edge point wins. The elbow then follows the body's surface
+  // smoothly as the data moves, instead of stepping between grid points.
+  let best: { p: Pose; cost: number } | null = null;
+  for (const c of free) {
+    let lo = 0; // the prior (blocked)
+    let hi = 1; // this pose (free)
+    let p = pose(elbow0 + c.de, pref + c.ds);
+    for (let i = 0; i < 8; i++) {
+      const mid = (lo + hi) / 2;
+      const m = pose(elbow0 + c.de * mid, pref + c.ds * mid);
+      if (ok(m)) {
+        hi = mid;
+        p = m;
+      } else lo = mid;
+    }
+    const k = cost(c.de * hi, c.ds * hi, p);
+    if (!best || k < best.cost) best = { p, cost: k };
+  }
+  return best!.p;
+}
+
+/**
+ * Solve one arm from its targets (relative to the upper body). `turns` (from
+ * TwistUnwrap) picks the hand twist's branch; 0 = the plain value. `waist` =
+ * the upper body's turn on the column (for the column's collisions). No IMU
+ * at all: the arm hangs at rest.
+ */
+export function solveArm(side: ArmSide, t: ArmTargets, turns = 0, waist = 0): Solution {
   const s = side === "left" ? 1 : -1;
   const base = armBase(side, t);
-  if (!base) return { q: REST.slice(), frames: fk(side, REST), foreErrDeg: null, handErrDeg: null };
-  const { f, elbow } = base;
-  let { upper, fore4 } = base;
+  if (!base) return { q: REST.slice(), frames: fk(side, REST), foreErrDeg: null, handErrDeg: null, blocked: false };
 
-  // Wrist: fore4^T * hand = Ry(s q5) Rz(-s q6) Rx(-q7). Twist beyond the
-  // forearm's rotation range swings the elbow out around the forearm axis
-  // instead (as people do), which keeps the forearm exact and the hand reachable.
-  let q5 = 0;
-  let q6 = 0;
-  let q7 = 0;
-  if (t.hand) {
-    let w = wristEuler(fore4, t.hand);
-    const a = w.a + 2 * Math.PI * turns;
-    const excess = s * a - clamp(s * a, LIMITS[4]);
-    if (excess) {
-      const swing = rotationAbout([-f[0], -f[1], -f[2]], clamp(s * excess, SWING));
-      upper = mmul(swing, upper);
-      fore4 = mmul(swing, fore4);
-      w = wristEuler(fore4, t.hand);
+  // Twist the forearm can't take (beyond its rotation range) swings the elbow
+  // around the forearm instead, as people do: that swivel is the preferred one.
+  const a0 = t.hand ? wristEuler(base.fore4, t.hand).a : 0;
+  const a0u = a0 + 2 * Math.PI * turns;
+  const excess = s * a0u - clamp(s * a0u, LIMITS[4]);
+  const pref = clamp(s * excess, SWING);
+
+  // Elbow placement that clears the body; failing that, the forearm turned away from it.
+  const wristFor = (target: Mat3 | null, ref: Mat3): Wrist => ({ target, twist: a0u, ref });
+  let f = base.f;
+  let wrist = wristFor(t.hand, base.fore4);
+  let blocked = false;
+  let p = placeElbow(side, f, base.elbow, pref, wrist, waist);
+  if (!p) {
+    blocked = true;
+    const m = side === "left" ? 1 : -1;
+    const away = norm([m * 0.7, 0, 0.7]); // outward and forward
+    for (const turn of FOREARM_TURNS) {
+      const ax = cross(base.f, away);
+      if (Math.hypot(ax[0], ax[1], ax[2]) < 1e-6) break;
+      const R = rotationAbout(norm(ax), Math.min(turn, angleOf(base.f, away)));
+      const f2 = norm(mvec(R, base.f));
+      const h2 = t.hand ? mmul(R, t.hand) : null;
+      const b2 = armBase(side, { fore: f2, hand: h2 });
+      if (!b2) break;
+      const w2 = wristFor(h2, b2.fore4);
+      p = placeElbow(side, f2, b2.elbow, pref, w2, waist);
+      if (p) {
+        f = f2;
+        wrist = w2;
+        break;
+      }
     }
-    q5 = clamp(s * w.a, LIMITS[4]);
-    q6 = clamp(-s * w.b, LIMITS[5]);
-    q7 = clamp(-w.c, LIMITS[6]);
   }
-  const fore = mmul(fore4, ry(s * q5));
-  const hand = mmul(mmul(fore, rz(-s * q6)), rx(-q7));
-
-  // Shoulder joint angles (display / limits only): upper = Rx(-q1) Rz(s q2) Ry(s q3).
-  const q1 = -Math.atan2(upper[7], upper[4]);
-  const q2 = s * Math.asin(Math.max(-1, Math.min(1, -upper[1])));
-  const q3 = s * Math.atan2(upper[2], upper[0]);
+  // Nothing clears it (rare: the data points straight into the body): keep the prior pose.
+  p ??= { upper: base.upper, fore4: base.fore4, elbow: base.elbow };
+  const { upper, fore4, elbow } = p;
+  const { fore, hand, q5, q6, q7 } = finishWrist(side, fore4, wrist);
+  const { q1, q2, q3 } = shoulderAngles(side, upper);
   const q = [q1, q2, q3, elbow, q5, q6, q7];
 
-  const foreNow = mvec(fore, DOWN);
   return {
     q,
     frames: { upper, fore, hand },
-    foreErrDeg: t.fore ? angleOf(foreNow, t.fore) / D : null,
+    foreErrDeg: t.fore ? angleOf(mvec(fore, DOWN), t.fore) / D : null,
     handErrDeg: t.hand ? Math.hypot(...logMat(mmul(t.hand, mT(hand)))) / D : null,
+    blocked,
   };
 }
