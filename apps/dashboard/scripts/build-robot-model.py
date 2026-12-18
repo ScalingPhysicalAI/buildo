@@ -6,7 +6,12 @@ to one link by its centre (both arms are exact mirrors about x = 23.1 cm):
     arm  = parts beside the torso (x > 35.5 or x < 12.5; below y 95 also |x - 23.1| > 8), 58 < y < 136
     upper arm  y > 104.5   (shoulder disc 128.2, upper-arm motor 119, elbow motor 106.2)
     forearm    93.5 < y <= 104.5   (forearm motor 98.9)
-    hand       y <= 93.5   (wrist motors 92.1 / 84.6, hand down to 60)
+    hand       y <= 93.5   (wrist motors 92.1 / 84.6, palm down to ~70)
+    fingers    each finger and the thumb is 3 CAD parts (phalanges), split out of
+               the hand as "<side>.<finger>.<1|2|3>" (1 = nearest the palm); the
+               four fingers hang in lanes across the hand (index nearest the thumb),
+               the thumb points in, down and forward. Knuckle centres are where
+               neighbouring phalanges overlap.
     torso = the rest above the waist (y > 93.5: chest, head), turning on the waist
     column = the rest below it (lift column, base)
 Joint centres are the motor centres. Each link is decimated to a browser size.
@@ -16,7 +21,8 @@ Run once after the CAD model changes:
     /tmp/robot-venv/bin/python scripts/build-robot-model.py "model/Humanoid v1.1.obj" public/models/robot.bin
 
 robot.bin: "RBT1" | u32 jsonBytes | JSON | binary, 4-byte aligned.
-JSON = { units: "cm", up: "y", forward: "+z", joints: { "<side>.<joint>": [x, y, z], waist: [x, y, z] },
+JSON = { units: "cm", up: "y", forward: "+z", joints: { "<side>.<joint>": [x, y, z], waist: [x, y, z],
+"<side>.<finger>.<1|2|3>": knuckle centre at the base of that phalanx }, thumbAxis: { <side>: [x, y, z] },
 links: [{ name, pos: [offset, vertexCount] (f32 xyz), idx: [offset, count, 16|32] }] }.
 Sides are the robot's own: "left" is +x (the robot faces +z, towards the viewer).
 """
@@ -34,7 +40,16 @@ JOINTS_LEFT = {"shoulder": (40.1, 128.2, 17.7), "elbow": (40.6, 106.2, 17.7), "w
 # The upper body turns about the lift column's centre line; the chest starts at y 93.5.
 WAIST = (CENTRE_X, 93.5, 17.7)
 # Triangles kept per link (the CAD arm and hand parts are very dense).
-BUDGET = {"torso": 45000, "column": 25000, "upper": 12000, "fore": 9000, "hand": 26000}
+BUDGET = {"torso": 45000, "column": 25000, "upper": 12000, "fore": 9000, "hand": 20000, "1": 700, "2": 700, "3": 700}
+FINGERS = ["thumb", "index", "middle", "ring", "pinky"]
+# Left hand: finger lanes (z) and the line the fingers hang on (x).
+LANES = {"index": 21.1, "middle": 18.8, "ring": 16.6, "pinky": 14.1}
+FINGER_X = 40.95
+# Knuckle positions measured on the fingers (cm): base knuckle 0.85 below the proximal phalanx's top;
+# the middle / end knuckles split the phalanx centres 0.58 / 0.49 of the way down.
+MCP_DROP = 0.85
+PIP_AT = 0.58
+DIP_AT = 0.49
 
 
 def load_obj(path):
@@ -59,6 +74,48 @@ def load_obj(path):
     return V, F, np.asarray(part, np.int64)
 
 
+def part_boxes(V, F, part):
+    n = part.max() + 1
+    T = V[F]
+    lo = np.full((n, 3), np.inf)
+    hi = np.full((n, 3), -np.inf)
+    np.minimum.at(lo, part, T.min(1))
+    np.maximum.at(hi, part, T.max(1))
+    return lo, hi
+
+
+def fingers(V, F, part):
+    """{part id: "<side>.<finger>.<k>"}, knuckle centres and thumb axes, both hands."""
+    lo, hi = part_boxes(V, F, part)
+    c = (lo + hi) / 2
+    names, joints, thumb_axis = {}, {}, {}
+    for side, m in (("left", 1), ("right", -1)):
+        x = CENTRE_X + (c[:, 0] - CENTRE_X) * m  # mirrored into left-hand coordinates
+        ok = np.isfinite(c[:, 0])
+        for finger, lane in LANES.items():
+            ids = np.where(ok & (np.abs(x - FINGER_X) < 1.5) & (c[:, 1] > 57) & (c[:, 1] < 70.2) & (np.abs(c[:, 2] - lane) < 1.1))[0]
+            if len(ids) != 3:
+                raise SystemExit(f"{side} {finger}: expected 3 phalanges, found {len(ids)}")
+            ids = ids[np.argsort(-c[ids, 1])]
+            cx = c[ids[0], 0]
+            ys = [hi[ids[0], 1] - MCP_DROP, (lo[ids[0], 1] + hi[ids[1], 1]) / 2, (lo[ids[1], 1] + hi[ids[2], 1]) / 2]
+            for k, (g, y) in enumerate(zip(ids, ys), 1):
+                names[g] = f"{side}.{finger}.{k}"
+                joints[f"{side}.{finger}.{k}"] = [round(float(cx), 3), round(float(y), 3), lane]
+        ids = np.where(ok & (c[:, 1] > 70.5) & (c[:, 1] < 78.5) & (c[:, 2] > 22.0) & (x > 30) & (x < 39.6))[0]
+        if len(ids) != 3:
+            raise SystemExit(f"{side} thumb: expected 3 phalanges, found {len(ids)}")
+        ids = ids[np.argsort(-x[ids])]  # from the palm outwards
+        P = c[ids]
+        axis = (P[2] - P[0]) / np.linalg.norm(P[2] - P[0])
+        pts = [P[0] - axis * MCP_DROP * 1.47, P[0] + (P[1] - P[0]) * PIP_AT, P[1] + (P[2] - P[1]) * DIP_AT]
+        for k, (g, q) in enumerate(zip(ids, pts), 1):
+            names[g] = f"{side}.thumb.{k}"
+            joints[f"{side}.thumb.{k}"] = [round(float(v), 3) for v in q]
+        thumb_axis[side] = [round(float(v), 4) for v in axis]
+    return names, joints, thumb_axis
+
+
 def link_of_parts(V, F, part):
     n = part.max() + 1
     tri_c = V[F].mean(1)
@@ -71,7 +128,11 @@ def link_of_parts(V, F, part):
     side = np.where(x > CENTRE_X, "left", "right")
     seg = np.where(y > 104.5, "upper", np.where(y > 93.5, "fore", "hand"))
     body = np.where(y > WAIST[1], "torso", "column")
-    return np.where(arm, np.char.add(np.char.add(side, "."), seg), body)
+    link = np.where(arm, np.char.add(np.char.add(side, "."), seg), body).astype(object)
+    finger_names, joints, thumb_axis = fingers(V, F, part)
+    for g, name in finger_names.items():
+        link[g] = name
+    return link, joints, thumb_axis
 
 
 def compact(V, F):
@@ -87,9 +148,12 @@ def compact(V, F):
 
 def main(src, out):
     V, F, part = load_obj(src)
-    link = link_of_parts(V, F, part)[part]
+    per_part, finger_joints, thumb_axis = link_of_parts(V, F, part)
+    link = per_part[part].astype(str)
     names = ["torso", "column"] + [f"{s}.{seg}" for s in ("left", "right") for seg in ("upper", "fore", "hand")]
-    meta = {"units": "cm", "up": "y", "forward": "+z", "joints": {"waist": list(WAIST)}, "links": []}
+    names += [f"{s}.{f}.{k}" for s in ("left", "right") for f in FINGERS for k in (1, 2, 3)]
+    meta = {"units": "cm", "up": "y", "forward": "+z", "joints": {"waist": list(WAIST), **finger_joints}, "thumbAxis": thumb_axis, "links": []}
+    print("finger knuckles:", json.dumps(finger_joints), "thumb axes:", json.dumps(thumb_axis), file=sys.stderr)
     for j, (x, y, z) in JOINTS_LEFT.items():
         meta["joints"][f"left.{j}"] = [x, y, z]
         meta["joints"][f"right.{j}"] = [round(2 * CENTRE_X - x, 3), y, z]
