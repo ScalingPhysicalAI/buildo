@@ -16,6 +16,16 @@ to one link by its centre (both arms are exact mirrors about x = 23.1 cm):
     column = the rest below it (lift column, base)
 Joint centres are the motor centres. Each link is decimated to a browser size.
 
+Colours (the real robot's): every part gets a material, and each link is
+stored as one mesh per material:
+    gloss    head, front face (glossy black)
+    black    rest of the head, neck, hands and fingers, wheel base, and the
+             actuators and hardware everywhere (parts that are round or cube
+             shaped up to 11 cm across, rods and screws, anything under 2.5 cm)
+    silver   acrylic plates and brackets of the chest, arms and upper leg
+    acrylic  lower leg (black acrylic: the outer section of the lift column,
+             parts that don't reach above 70 cm)
+
 Run once after the CAD model changes:
     uv venv /tmp/robot-venv && uv pip install --python /tmp/robot-venv/bin/python numpy fast-simplification
     /tmp/robot-venv/bin/python scripts/build-robot-model.py "model/Humanoid v1.1.obj" public/models/robot.bin
@@ -23,7 +33,8 @@ Run once after the CAD model changes:
 robot.bin: "RBT1" | u32 jsonBytes | JSON | binary, 4-byte aligned.
 JSON = { units: "cm", up: "y", forward: "+z", joints: { "<side>.<joint>": [x, y, z], waist: [x, y, z],
 "<side>.<finger>.<1|2|3>": knuckle centre at the base of that phalanx }, thumbAxis: { <side>: [x, y, z] },
-links: [{ name, pos: [offset, vertexCount] (f32 xyz), idx: [offset, count, 16|32] }] }.
+links: [{ name, mat: "silver" | "black" | "gloss" | "acrylic", pos: [offset, vertexCount] (f32 xyz),
+idx: [offset, count, 16|32] }] } (a link may have one entry per material).
 Sides are the robot's own: "left" is +x (the robot faces +z, towards the viewer).
 """
 
@@ -116,6 +127,34 @@ def fingers(V, F, part):
     return names, joints, thumb_axis
 
 
+def materials(V, F, part, link):
+    """Material per part, from its bounding box and the link it belongs to."""
+    lo, hi = part_boxes(V, F, part)
+    c = (lo + hi) / 2
+    e = hi - lo
+    srt = np.sort(e, axis=1)
+    small = srt[:, 2] < 2.5
+    rod = srt[:, 1] < 1.0
+    cube = (srt[:, 2] / np.maximum(srt[:, 0], 1e-6) < 1.18) & (srt[:, 0] >= 3.5) & (srt[:, 2] <= 11)
+
+    def pair(a, b, k):
+        return (np.abs(e[:, a] - e[:, b]) < 0.35) & (np.minimum(e[:, a], e[:, b]) >= 4) & (e[:, k] >= 0.6)
+
+    round_ = (pair(0, 1, 2) | pair(0, 2, 1) | pair(1, 2, 0)) & (srt[:, 2] <= 11)
+    hardware = small | rod | cube | round_
+    mat = np.where(hardware, "black", "silver").astype(object)
+    y, z = c[:, 1], c[:, 2]
+    hand = np.array([str(n).endswith(".hand") or str(n).count(".") == 2 for n in link])
+    mat[hand] = "black"
+    torso = link == "torso"
+    mat[torso & (y > 136)] = "black"  # neck and head
+    mat[torso & (y > 141) & (z > 20)] = "gloss"  # the head's front face
+    column = link == "column"
+    mat[column & (hi[:, 1] <= 70)] = "acrylic"  # lower leg
+    mat[column & (y <= 10)] = "black"  # wheel base
+    return mat
+
+
 def link_of_parts(V, F, part):
     n = part.max() + 1
     tri_c = V[F].mean(1)
@@ -149,7 +188,9 @@ def compact(V, F):
 def main(src, out):
     V, F, part = load_obj(src)
     per_part, finger_joints, thumb_axis = link_of_parts(V, F, part)
+    per_mat = materials(V, F, part, per_part)
     link = per_part[part].astype(str)
+    mat = per_mat[part].astype(str)
     names = ["torso", "column"] + [f"{s}.{seg}" for s in ("left", "right") for seg in ("upper", "fore", "hand")]
     names += [f"{s}.{f}.{k}" for s in ("left", "right") for f in FINGERS for k in (1, 2, 3)]
     meta = {"units": "cm", "up": "y", "forward": "+z", "joints": {"waist": list(WAIST), **finger_joints}, "thumbAxis": thumb_axis, "links": []}
@@ -169,17 +210,24 @@ def main(src, out):
         return start
 
     for name in names:
-        v, f = compact(V, F[link == name])
-        budget = BUDGET[name.split(".")[-1]]
-        if len(f) > budget:
-            v, f = fast_simplification.simplify(v.astype(np.float32), f.astype(np.int32), target_reduction=1 - budget / len(f))
-        v = np.asarray(v, np.float32)
-        f = np.asarray(f)
-        bits = 16 if len(v) < 65536 else 32
-        p = put(v.tobytes())
-        i = put(f.astype(np.uint16 if bits == 16 else np.uint32).tobytes())
-        meta["links"].append({"name": name, "pos": [p, len(v)], "idx": [i, f.size, bits]})
-        print(f"{name:12s} {len(v):7d} verts {len(f):7d} tris", file=sys.stderr)
+        in_link = link == name
+        total = int(in_link.sum())
+        for m in ("silver", "black", "gloss", "acrylic"):
+            sel = in_link & (mat == m)
+            if not sel.any():
+                continue
+            v, f = compact(V, F[sel])
+            # The link's triangle budget, shared by its materials in proportion.
+            budget = max(200, BUDGET[name.split(".")[-1]] * int(sel.sum()) // total)
+            if len(f) > budget:
+                v, f = fast_simplification.simplify(v.astype(np.float32), f.astype(np.int32), target_reduction=1 - budget / len(f))
+            v = np.asarray(v, np.float32)
+            f = np.asarray(f)
+            bits = 16 if len(v) < 65536 else 32
+            p = put(v.tobytes())
+            i = put(f.astype(np.uint16 if bits == 16 else np.uint32).tobytes())
+            meta["links"].append({"name": name, "mat": m, "pos": [p, len(v)], "idx": [i, f.size, bits]})
+            print(f"{name:14s} {m:8s} {len(v):7d} verts {len(f):7d} tris", file=sys.stderr)
     js = json.dumps(meta, separators=(",", ":")).encode()
     js += b" " * (-(8 + len(js)) % 4)
     with open(out, "wb") as fh:

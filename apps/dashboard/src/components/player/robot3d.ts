@@ -11,7 +11,7 @@
 // robot.bin: "RBT1" | u32 jsonBytes | JSON | binary. JSON = { units: "cm",
 // joints: { waist, "<side>.<shoulder|elbow|wrist>", "<side>.<finger>.<1|2|3>": [x, y, z] },
 // links: [{ name: "torso" | "column" | "<side>.<upper|fore|hand>" | "<side>.<finger>.<1|2|3>",
-// pos: [offset, vertexCount],
+// mat: the real robot's finish (see build-robot-model.py), pos: [offset, vertexCount],
 // idx: [offset, count, 16|32] }] }. Model space: y up, the robot faces +z,
 // its own left arm on +x.
 
@@ -24,14 +24,15 @@ import { type ArmFrames, type ArmSide, FINGER_NAMES, matToQuat } from "./robot-i
 type Three = typeof import("three");
 export type RobotView = "front" | "angled" | "side";
 
+type Finish = "silver" | "black" | "gloss" | "acrylic";
+
 interface RobotFile {
   units: "cm";
   joints: Record<string, [number, number, number]>;
-  links: { name: string; pos: [number, number]; idx: [number, number, 16 | 32] }[];
+  /** A link may come as one mesh per finish. */
+  links: { name: string; mat: Finish; pos: [number, number]; idx: [number, number, 16 | 32] }[];
 }
 
-const BODY = 0xa7adb4;
-const LIMB = 0x8a9098;
 const SIDES: ArmSide[] = ["left", "right"];
 /** Camera positions (metres, around the upper body). */
 const CAMERA: Record<RobotView, [number, number, number]> = {
@@ -118,15 +119,24 @@ export class Robot3D {
     const THREE = this.THREE;
     const k = 0.01; // cm -> m
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0x30343a, 1.6));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.8);
+    const sun = new THREE.DirectionalLight(0xffffff, 2.2);
     sun.position.set(1.2, 2.5, 2);
     this.scene.add(sun);
-    const fill = new THREE.DirectionalLight(0xffffff, 0.5);
+    const fill = new THREE.DirectionalLight(0xffffff, 0.6);
     fill.position.set(-1.5, 0.5, -1);
     this.scene.add(fill);
+    // Rim light from behind: outlines the black parts against the dark stage.
+    const rim = new THREE.DirectionalLight(0xdfe6ff, 1.4);
+    rim.position.set(-0.8, 1.6, -2.2);
+    this.scene.add(rim);
 
-    const body = new THREE.MeshStandardMaterial({ color: BODY, roughness: 0.6, metalness: 0.15, flatShading: true });
-    const limb = new THREE.MeshStandardMaterial({ color: LIMB, roughness: 0.55, metalness: 0.2, flatShading: true });
+    // The real robot's finishes.
+    const finishes: Record<Finish, T.Material> = {
+      silver: new THREE.MeshStandardMaterial({ color: 0xc4c9d0, roughness: 0.32, metalness: 0.35, flatShading: true }),
+      black: new THREE.MeshStandardMaterial({ color: 0x1d1e21, roughness: 0.78, metalness: 0.05, flatShading: true }),
+      acrylic: new THREE.MeshStandardMaterial({ color: 0x18191c, roughness: 0.3, metalness: 0.1, flatShading: true }),
+      gloss: new THREE.MeshPhysicalMaterial({ color: 0x0c0d0f, roughness: 0.18, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.06, flatShading: true }),
+    };
     const geometry = (l: RobotFile["links"][number]) => {
       const g = new THREE.BufferGeometry();
       const src = new Float32Array(blob, base + l.pos[0], l.pos[1] * 3);
@@ -138,19 +148,26 @@ export class Robot3D {
       g.computeVertexNormals();
       return g;
     };
-    const link = (name: string) => meta.links.find((l) => l.name === name);
+    /** A link's meshes, one per finish, positioned so `origin` (model space) sits at its group's origin. */
+    const meshes = (name: string, origin: T.Vector3 | null = null) =>
+      meta.links
+        .filter((l) => l.name === name)
+        .map((l) => {
+          const m = new THREE.Mesh(geometry(l), finishes[l.mat] ?? finishes.black);
+          if (origin) m.position.copy(origin).negate();
+          return m;
+        });
     const J = (name: string) => new THREE.Vector3(...meta.joints[name]).multiplyScalar(k);
 
     // Centre the robot on the origin, standing on the floor (y = 0).
-    const columnLink = link("column");
-    const torsoLink = link("torso");
-    if (!columnLink || !torsoLink || !meta.joints.waist) throw new Error("robot model: missing body parts");
-    const column = new THREE.Mesh(geometry(columnLink), body);
-    column.geometry.computeBoundingBox();
-    const box = column.geometry.boundingBox!;
+    const column = meshes("column");
+    const torso = meshes("torso");
+    if (!column.length || !torso.length || !meta.joints.waist) throw new Error("robot model: missing body parts");
+    const box = new THREE.Box3();
+    for (const m of column) box.expandByObject(m);
     const root = new THREE.Group();
     root.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
-    root.add(column);
+    root.add(...column);
     this.scene.add(root);
 
     // Upper body: turns about the waist (a vertical axis through the column).
@@ -161,7 +178,7 @@ export class Robot3D {
     const upperBody = new THREE.Group();
     upperBody.position.copy(Wst).negate(); // children below are in model space
     this.waist.add(upperBody);
-    upperBody.add(new THREE.Mesh(geometry(torsoLink), body));
+    upperBody.add(...torso);
 
     for (const side of SIDES) {
       const S = J(`${side}.shoulder`);
@@ -176,11 +193,8 @@ export class Robot3D {
       shoulder.add(elbow);
       elbow.add(wrist);
       const part = (name: string, parent: T.Group, origin: T.Vector3) => {
-        const l = link(`${side}.${name}`);
-        if (!l) return;
-        const m = new THREE.Mesh(geometry(l), limb);
-        m.position.copy(origin).negate();
-        parent.add(m);
+        const ms = meshes(`${side}.${name}`, origin);
+        if (ms.length) parent.add(...ms);
       };
       part("upper", shoulder, S);
       part("fore", elbow, E);
