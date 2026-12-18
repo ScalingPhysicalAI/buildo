@@ -7,3 +7,6 @@ next-env.d.ts
 
 # ONNX Runtime web files, copied at dev/build time (scripts/copy-ort.mjs)
 /public/ort
+
+# Source CAD model (316 MB, over GitHub's file limit); public/models/robot.bin is built from it.
+/model/
