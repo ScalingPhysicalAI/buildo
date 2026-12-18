@@ -306,17 +306,34 @@ model SkillCollectionSession {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  // Shown on the dashboards' public samples page when set. Only a Looni
-  // super admin sets it (never the uploading app), so nobody can publish
-  // their own upload.
+  // Replaced by PublicSample (per-dashboard picks); kept until the next
+  // release so dashboards still running the old code don't break mid-deploy.
+  // Nothing reads or writes them any more. Drop in a later migration.
   publicSampleAt   DateTime?
   publicSampleById String?
 
   appListingSkills AppListingSkill[]
+  publicSamples    PublicSample[]
 
   @@index([userId])
   @@index([skillId])
   @@index([publicSampleAt])
+}
+
+// A recording a dashboard's super admin chose to show on that dashboard's
+// public samples page (Looni and Starforge each keep their own list). Only
+// staff create these, never the uploading app, so nobody can publish their
+// own upload.
+model PublicSample {
+  id           String                 @id @default(cuid())
+  dashboard    Dashboard
+  collectionId String
+  collection   SkillCollectionSession @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  pickedById   String
+  pickedAt     DateTime               @default(now())
+
+  @@unique([dashboard, collectionId])
+  @@index([dashboard, pickedAt])
 }
 
 enum AppCategory {
