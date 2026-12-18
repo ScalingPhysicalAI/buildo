@@ -314,6 +314,7 @@ model SkillCollectionSession {
 
   appListingSkills AppListingSkill[]
   publicSamples    PublicSample[]
+  transcripts      EpisodeTranscript[]
 
   @@index([userId])
   @@index([skillId])
@@ -697,4 +698,26 @@ model AuthAttempt {
 
   @@index([kind, key, createdAt])
   @@index([createdAt])
+}
+
+// Subtitles for a recording's microphone, made once by a dashboard (speech to
+// text runs in the reviewer's browser) and saved so nobody has to wait for it
+// again. One per recording, side and output type ("translate" = English,
+// "transcribe" = as spoken); a re-run with other settings replaces it. Shared
+// by both dashboards and the public samples page (it's about the recording).
+model EpisodeTranscript {
+  id           String                 @id @default(cuid())
+  collectionId String
+  collection   SkillCollectionSession @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  side         String
+  task         String
+  language     String
+  model        String
+  // [{ start, end, text }], seconds from the start of the audio.
+  chunks       Json
+  createdById  String?
+  createdAt    DateTime               @default(now())
+  updatedAt    DateTime               @updatedAt
+
+  @@unique([collectionId, side, task])
 }
