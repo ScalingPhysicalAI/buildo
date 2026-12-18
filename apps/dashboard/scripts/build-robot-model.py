@@ -7,7 +7,8 @@ to one link by its centre (both arms are exact mirrors about x = 23.1 cm):
     upper arm  y > 104.5   (shoulder disc 128.2, upper-arm motor 119, elbow motor 106.2)
     forearm    93.5 < y <= 104.5   (forearm motor 98.9)
     hand       y <= 93.5   (wrist motors 92.1 / 84.6, hand down to 60)
-    torso = everything else (head, body, lift column, base)
+    torso = the rest above the waist (y > 93.5: chest, head), turning on the waist
+    column = the rest below it (lift column, base)
 Joint centres are the motor centres. Each link is decimated to a browser size.
 
 Run once after the CAD model changes:
@@ -15,7 +16,7 @@ Run once after the CAD model changes:
     /tmp/robot-venv/bin/python scripts/build-robot-model.py "model/Humanoid v1.1.obj" public/models/robot.bin
 
 robot.bin: "RBT1" | u32 jsonBytes | JSON | binary, 4-byte aligned.
-JSON = { units: "cm", up: "y", forward: "+z", joints: { "<side>.<joint>": [x, y, z] },
+JSON = { units: "cm", up: "y", forward: "+z", joints: { "<side>.<joint>": [x, y, z], waist: [x, y, z] },
 links: [{ name, pos: [offset, vertexCount] (f32 xyz), idx: [offset, count, 16|32] }] }.
 Sides are the robot's own: "left" is +x (the robot faces +z, towards the viewer).
 """
@@ -30,8 +31,10 @@ import numpy as np
 CENTRE_X = 23.1
 # Robot's left arm (x > centre); the right arm is the mirror image.
 JOINTS_LEFT = {"shoulder": (40.1, 128.2, 17.7), "elbow": (40.6, 106.2, 17.7), "wrist": (40.8, 92.1, 17.7)}
+# The upper body turns about the lift column's centre line; the chest starts at y 93.5.
+WAIST = (CENTRE_X, 93.5, 17.7)
 # Triangles kept per link (the CAD arm and hand parts are very dense).
-BUDGET = {"torso": 70000, "upper": 12000, "fore": 9000, "hand": 26000}
+BUDGET = {"torso": 45000, "column": 25000, "upper": 12000, "fore": 9000, "hand": 26000}
 
 
 def load_obj(path):
@@ -67,7 +70,8 @@ def link_of_parts(V, F, part):
     arm = ((x > 35.5) | (x < 12.5) | ((y < 95) & (np.abs(x - CENTRE_X) > 8))) & (y > 58) & (y < 136)
     side = np.where(x > CENTRE_X, "left", "right")
     seg = np.where(y > 104.5, "upper", np.where(y > 93.5, "fore", "hand"))
-    return np.where(arm, np.char.add(np.char.add(side, "."), seg), "torso")
+    body = np.where(y > WAIST[1], "torso", "column")
+    return np.where(arm, np.char.add(np.char.add(side, "."), seg), body)
 
 
 def compact(V, F):
@@ -84,8 +88,8 @@ def compact(V, F):
 def main(src, out):
     V, F, part = load_obj(src)
     link = link_of_parts(V, F, part)[part]
-    names = ["torso"] + [f"{s}.{seg}" for s in ("left", "right") for seg in ("upper", "fore", "hand")]
-    meta = {"units": "cm", "up": "y", "forward": "+z", "joints": {}, "links": []}
+    names = ["torso", "column"] + [f"{s}.{seg}" for s in ("left", "right") for seg in ("upper", "fore", "hand")]
+    meta = {"units": "cm", "up": "y", "forward": "+z", "joints": {"waist": list(WAIST)}, "links": []}
     for j, (x, y, z) in JOINTS_LEFT.items():
         meta["joints"][f"left.{j}"] = [x, y, z]
         meta["joints"][f"right.{j}"] = [round(2 * CENTRE_X - x, 3), y, z]
