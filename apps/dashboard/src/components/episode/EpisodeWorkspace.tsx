@@ -24,10 +24,11 @@ interface Props {
   review: ReviewState;
   /** Admins: the next episode waiting in their queue (null = none left). */
   nextId?: string | null;
+  /** Super admins on a prepared Preview recording: the Share menu can make it a public sample. */
+  publicSample?: { isPublic: boolean };
 }
 
 type Tab = "review" | "details";
-
 
 export function EpisodeWorkspace(p: Props) {
   const player = useEpisodePlayer(p.episodeId);
@@ -101,7 +102,7 @@ export function EpisodeWorkspace(p: Props) {
   const hasVideo = hasLeft || hasRight;
   const watermark = `${p.viewer.email} · ${new Date().toISOString().slice(0, 16).replace("T", " ")}`;
   const view: ViewState = { layout, setLayout, overlay, setOverlay, stepFrame, onFullscreen: fullscreen, watermark };
-  const share = <ShareButton episodeId={p.episodeId} clock={clock} dark />;
+  const share = <ShareButton episodeId={p.episodeId} clock={clock} dark publicSample={p.publicSample} />;
 
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">

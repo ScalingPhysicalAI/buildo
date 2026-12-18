@@ -44,6 +44,8 @@ export default async function EpisodePage({ params }: { params: Promise<{ id: st
     // Is it on this dashboard's public samples page?
     prisma.publicSample.findFirst({ where: { collectionId: id }, select: { id: true } }),
   ]);
+  // Super admins can make a prepared Preview recording a public sample (here and in the Share menu).
+  const canPublish = superAdmin && isPreviewFile(c.fileName) && (artifact?.status ?? "PENDING") === "READY";
   const nextId = queue ? (queue.rows.find((r) => r.id !== id)?.id ?? null) : undefined;
   const pipeline = artifact?.status ?? "PENDING";
 
@@ -69,7 +71,7 @@ export default async function EpisodePage({ params }: { params: Promise<{ id: st
         <div className="ml-auto flex flex-col items-end gap-2">
           <EpisodeStatus pipeline={pipeline} review={review?.status} />
           {pick && <Badge tone="info">On public samples</Badge>}
-          {superAdmin && isPreviewFile(c.fileName) && pipeline === "READY" && (
+          {canPublish && (
             <PublicSampleToggle episodeId={id} isPublic={!!pick} />
           )}
           {BRAND.ownsCollectorApp && <DeleteEpisode episodeId={id} backHref={superAdmin ? "/episodes" : "/queue"} />}
@@ -80,6 +82,7 @@ export default async function EpisodePage({ params }: { params: Promise<{ id: st
         viewer={{ id: staff.id, name: staff.name, email: staff.email }}
         superAdmin={superAdmin}
         nextId={nextId}
+        publicSample={canPublish ? { isPublic: !!pick } : undefined}
         review={{
           status: review?.status ?? "PENDING",
           note: review?.note ?? null,

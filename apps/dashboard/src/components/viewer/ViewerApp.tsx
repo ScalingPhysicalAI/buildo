@@ -28,6 +28,7 @@ export function ViewerApp({
   visitCode,
   title,
   subtitle,
+  publicSample,
 }: {
   episodeId: string;
   startAtMs: number;
@@ -36,6 +37,8 @@ export function ViewerApp({
   visitCode?: string;
   title: string;
   subtitle: React.ReactNode;
+  /** Super admins on a prepared Preview recording: the Share menu can make it a public sample. */
+  publicSample?: { isPublic: boolean };
 }) {
   const sample = !viewer;
   const player = useEpisodePlayer(episodeId, startAtMs, sample ? `/api/samples/${episodeId}` : undefined);
@@ -100,7 +103,7 @@ export function ViewerApp({
             <ClipboardCheck className="size-3.5" /> Review &amp; details
           </Link>
         )}
-        <ShareButton episodeId={episodeId} clock={clock} sample={sample} />
+        <ShareButton episodeId={episodeId} clock={clock} sample={sample} publicSample={publicSample} />
         <button className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-xs font-semibold hover:bg-bg-alt" onClick={fullscreen} title="Full screen (F)">
           {isFull ? <Minimize className="size-3.5" /> : <Maximize className="size-3.5" />} {isFull ? "Exit full screen" : "Full screen"}
         </button>

@@ -3,9 +3,11 @@ import { notFound } from "next/navigation";
 import { ViewerApp } from "@/components/viewer/ViewerApp";
 import { fmtDuration } from "@/lib/format";
 import { When } from "@/components/ui/When";
-import { getAccessibleCollection } from "@/server/access";
+import { isPreviewFile } from "@/components/episodes/toRows";
+import { getAccessibleCollection, isSuper } from "@/server/access";
 import { audit } from "@/server/audit";
 import { requireStaffPage } from "@/server/auth";
+import { prisma } from "@/server/db";
 import { HttpError } from "@/server/http";
 
 export const metadata = { title: "Viewer" };
@@ -27,6 +29,15 @@ export default async function ViewerPage({ params, searchParams }: { params: Pro
   }
   if (!c.videoUrl) notFound();
   await audit(staff.id, "episode.view", { targetType: "collection", targetId: id, detail: { collectorId: c.userId, via: "viewer" } });
+  // Super admins: the Share menu can make a prepared Preview recording a public sample.
+  let publicSample: { isPublic: boolean } | undefined;
+  if (isSuper(staff) && isPreviewFile(c.fileName)) {
+    const [artifact, pick] = await Promise.all([
+      prisma.episodeArtifact.findUnique({ where: { collectionId: id }, select: { status: true } }),
+      prisma.publicSample.findFirst({ where: { collectionId: id }, select: { id: true } }),
+    ]);
+    if (artifact?.status === "READY") publicSample = { isPublic: !!pick };
+  }
   const startSec = Number(t);
   return (
     <ViewerApp
@@ -35,6 +46,7 @@ export default async function ViewerPage({ params, searchParams }: { params: Pro
       viewer={{ email: staff.email }}
       title={c.skill.name}
       subtitle={<>{c.user.name} · <When at={c.createdAt} /> · {fmtDuration(c.durationSec)}</>}
+      publicSample={publicSample}
     />
   );
 }
