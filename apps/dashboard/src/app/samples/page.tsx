@@ -5,7 +5,6 @@ import { connection } from "next/server";
 import { PublicShell } from "@/components/public/PublicShell";
 import { fmtDuration } from "@/lib/format";
 import { When } from "@/components/ui/When";
-import { gateFor, readSession } from "@/server/auth";
 import { publicSamples, type PublicSample } from "@/server/samples";
 
 export const metadata = { title: "Sample recordings" };
@@ -27,9 +26,9 @@ function streams(s: PublicSample) {
 
 export default async function SamplesPage() {
   await connection(); // always the current samples, never a build-time copy
-  const [session, samples] = await Promise.all([readSession(), publicSamples()]);
+  const samples = await publicSamples();
   return (
-    <PublicShell signedIn={gateFor(session) === "ok"}>
+    <PublicShell>
       <section className="pt-8 pb-6">
         <div className="font-mono text-[11px] tracking-[0.2em] text-accent-text uppercase">Public samples</div>
         <h1 className="mt-2 font-display text-4xl tracking-wide uppercase sm:text-5xl">The data we collect</h1>

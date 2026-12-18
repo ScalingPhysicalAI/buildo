@@ -3,7 +3,6 @@ import Link from "next/link";
 
 import { PublicShell, StaffButton } from "@/components/public/PublicShell";
 import { BRAND } from "@/lib/brand";
-import { gateFor, readSession } from "@/server/auth";
 
 export const metadata = { title: "Welcome" };
 
@@ -39,9 +38,8 @@ const STREAMS = [
 ];
 
 export default async function WelcomePage() {
-  const signedIn = gateFor(await readSession()) === "ok";
   return (
-    <PublicShell signedIn={signedIn}>
+    <PublicShell>
       <section className="pt-10 pb-14 sm:pt-16">
         <div className="font-mono text-[11px] tracking-[0.2em] text-accent-text uppercase">Robot training data</div>
         <h1 className="mt-3 max-w-3xl font-display text-5xl leading-[0.95] tracking-wide uppercase sm:text-6xl">Real hands, real skills, recorded for robots</h1>
@@ -56,7 +54,7 @@ export default async function WelcomePage() {
           >
             See the data we collect <ArrowRight className="size-4" />
           </Link>
-          <StaffButton signedIn={signedIn} size="md" />
+          <StaffButton size="md" />
         </div>
         <p className="mt-3 text-xs text-muted">No account needed to watch the samples. Signing in is for admins and super admins only.</p>
       </section>
