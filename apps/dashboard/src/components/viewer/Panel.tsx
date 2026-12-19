@@ -25,6 +25,7 @@ export function Panel({
   n,
   title,
   hint,
+  info,
   actions,
   className,
   bodyClassName,
@@ -34,6 +35,8 @@ export function Panel({
   n?: number;
   title: string;
   hint?: string;
+  /** Longer explanation, shown on hovering the title. */
+  info?: string;
   actions?: ReactNode;
   className?: string;
   bodyClassName?: string;
@@ -50,7 +53,7 @@ export function Panel({
       aria-label={title}
     >
       <header className="flex min-h-10 shrink-0 items-center gap-2 border-b border-line px-3 py-1.5">
-        <h3 className="min-w-0 truncate text-sm leading-none font-semibold">
+        <h3 className="min-w-0 truncate text-sm leading-none font-semibold" title={info}>
           {n !== undefined && <span className="text-accent-text">{n}. </span>}
           {title}
           {hint && <span className="ml-1.5 font-sans text-[11px] tracking-normal text-muted normal-case">{hint}</span>}

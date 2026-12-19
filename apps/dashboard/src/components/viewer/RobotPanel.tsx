@@ -182,6 +182,7 @@ export function RobotPanel({ n, clock, gloves, className }: { n?: number; clock:
       n={n}
       title="Robot teleoperation"
       hint="arms by IK from the gloves"
+      info="Hands and fingers follow the glove IMUs. Shoulders, elbows and the waist are estimated by IK (there are no sensors on the upper arm or body); the arms never pass through the robot's body."
       className={className}
       actions={
         <>
@@ -198,11 +199,6 @@ export function RobotPanel({ n, clock, gloves, className }: { n?: number; clock:
       ) : (
         <>
           <RobotCanvas gloves={gloves} clock={clock} view={view} resetKey={resetKey} />
-          <div className="shrink-0 border-t border-line px-3 py-1.5 text-[10px] leading-snug text-muted">
-            Hands and fingers follow the glove IMUs, and the forearms follow theirs except when two hands work together, when the arms bring them closer.
-            Shoulder, elbow and waist (turn and lean) are estimated by IK, as there are no sensors on the upper arm or body. The arms never pass through the
-            robot&apos;s body.
-          </div>
         </>
       )}
     </Panel>
