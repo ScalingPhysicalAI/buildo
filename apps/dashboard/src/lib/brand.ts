@@ -26,8 +26,8 @@ export interface Brand {
   darkOnly: boolean;
   /**
    * Runs the collectors' app: may ban / delete collector accounts, delete
-   * recordings, edit the skills the app shows, and its re-record requests
-   * reach collectors. Only Looni; Starforge reviews the same data on its own.
+   * recordings, and its re-record requests reach collectors. Only Looni.
+   * (Both dashboards edit the app's skills catalog.)
    */
   ownsCollectorApp: boolean;
 }

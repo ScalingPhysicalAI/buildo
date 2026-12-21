@@ -1,5 +1,4 @@
 import { audit } from "@/server/audit";
-import { requireCollectorAppOwner } from "@/server/access";
 import { requireStaffApi } from "@/server/auth";
 import { prisma } from "@/server/db";
 import { body, clientIp, handler, HttpError, json } from "@/server/http";
@@ -8,7 +7,6 @@ import { skillUpdateSchema } from "@/server/skills";
 // Super admin or admin: edit a skill, move it to another group, or hide/show it in
 // the app. Skills are never deleted here: existing recordings point at them.
 export const PATCH = handler(async (req: Request, ctx: { params: Promise<{ id: string }> }) => {
-  requireCollectorAppOwner();
   const { staff } = await requireStaffApi();
   const { id } = await ctx.params;
   const data = await body(req, skillUpdateSchema);
