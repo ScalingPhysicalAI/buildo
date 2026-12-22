@@ -31,8 +31,8 @@
 // robot faces +z (towards the viewer), its own left arm is on +x.
 
 export type Quat = [number, number, number, number]; // w, x, y, z
-type Vec3 = [number, number, number];
-type Mat3 = number[]; // row-major 3x3
+export type Vec3 = [number, number, number];
+export type Mat3 = number[]; // row-major 3x3
 
 export type ArmSide = "left" | "right";
 export const JOINT_NAMES = [
@@ -59,21 +59,21 @@ export const LIMITS: [number, number][] = [
 export const REST: number[] = [0, 0, 0, 0, 0, 0, 0];
 
 // ---------------------------------------------------------------- rotations
-const mmul = (a: Mat3, b: Mat3): Mat3 => {
+export const mmul = (a: Mat3, b: Mat3): Mat3 => {
   const r = new Array(9);
   for (let i = 0; i < 3; i++)
     for (let j = 0; j < 3; j++) r[i * 3 + j] = a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j];
   return r;
 };
-const mvec = (m: Mat3, v: Vec3): Vec3 => [
+export const mvec = (m: Mat3, v: Vec3): Vec3 => [
   m[0] * v[0] + m[1] * v[1] + m[2] * v[2],
   m[3] * v[0] + m[4] * v[1] + m[5] * v[2],
   m[6] * v[0] + m[7] * v[1] + m[8] * v[2],
 ];
-const mT = (m: Mat3): Mat3 => [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]];
-const rx = (a: number): Mat3 => [1, 0, 0, 0, Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a)];
-const ry = (a: number): Mat3 => [Math.cos(a), 0, Math.sin(a), 0, 1, 0, -Math.sin(a), 0, Math.cos(a)];
-const rz = (a: number): Mat3 => [Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a), 0, 0, 0, 1];
+export const mT = (m: Mat3): Mat3 => [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]];
+export const rx = (a: number): Mat3 => [1, 0, 0, 0, Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a)];
+export const ry = (a: number): Mat3 => [Math.cos(a), 0, Math.sin(a), 0, 1, 0, -Math.sin(a), 0, Math.cos(a)];
+export const rz = (a: number): Mat3 => [Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a), 0, 0, 0, 1];
 const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const norm = (a: Vec3): Vec3 => {
@@ -938,8 +938,8 @@ function swing(m: Mat3, axis: Vec3, max: number): Mat3 {
  * frame (fingers down, palm towards the body); null = that finger's IMUs
  * aren't sending (it stays straight). All null without a palm reading.
  */
-export function fingerJoints(side: ArmSide, rotations: (Quat | null)[]): (Mat3[] | null)[] {
-  const m = side === "left" ? 1 : -1;
+/** Per finger, its three knuckle rotations (base, middle, end) relative to the phalanx before, in the hand's rest frame; null = no IMUs. */
+function fingerLocals(side: ArmSide, rotations: (Quat | null)[]): (Mat3[] | null)[] {
   const palm = rotations[10] ?? rotations[11];
   if (!palm) return FINGER_NAMES.map(() => null);
   const C = calibrationHand(side);
@@ -948,23 +948,57 @@ export function fingerJoints(side: ArmSide, rotations: (Quat | null)[]): (Mat3[]
   const palmInv = mT(toRobot(palm));
   // A segment's rotation since calibration, relative to the palm, in the hand's rest frame.
   const local = (q: Quat) => mmul(mmul(Ct, mmul(palmInv, toRobot(q))), C);
-  const thumbAxis: Vec3 = [THUMB_AXIS_LEFT[0] * m, THUMB_AXIS_LEFT[1], THUMB_AXIS_LEFT[2]];
-
   return FINGER_NAMES.map((_, k) => {
     const prox = rotations[2 * k];
     if (!prox) return null;
-    const dist = rotations[2 * k + 1] ?? prox;
     const s2 = local(prox);
-    const s3 = local(dist);
+    const s3 = local(rotations[2 * k + 1] ?? prox);
     const s1 = halfway(s2);
-    const j = [s1, mmul(mT(s1), s2), mmul(mT(s2), s3)];
+    return [s1, mmul(mT(s1), s2), mmul(mT(s2), s3)];
+  });
+}
+
+/** A finger knuckle's bend towards the palm (radians, within the human range) and, at the base knuckle, its spread. */
+function fingerBend(side: ArmSide, r: Mat3, i: number): [number, number] {
+  const m = side === "left" ? 1 : -1;
+  // Bend towards the palm about z (palm faces -x on the left hand, +x on the right); spread about x.
+  const d = mvec(r, DOWN);
+  const flex = clamp(Math.atan2(-m * d[0], -d[1]), i === 0 ? MCP_FLEX : i === 1 ? PIP_FLEX : DIP_FLEX);
+  return [flex, i === 0 ? clamp(Math.asin(Math.max(-1, Math.min(1, d[2]))), MCP_SPREAD) : 0];
+}
+
+const thumbAxisOf = (side: ArmSide): Vec3 => [THUMB_AXIS_LEFT[0] * (side === "left" ? 1 : -1), THUMB_AXIS_LEFT[1], THUMB_AXIS_LEFT[2]];
+
+/**
+ * Per finger (FINGER_NAMES order), the three knuckle rotations (base, middle,
+ * end), each relative to the phalanx before it, in the robot hand's rest
+ * frame (fingers down, palm towards the body); null = that finger's IMUs
+ * aren't sending (it stays straight). All null without a palm reading.
+ */
+export function fingerJoints(side: ArmSide, rotations: (Quat | null)[]): (Mat3[] | null)[] {
+  const m = side === "left" ? 1 : -1;
+  const thumbAxis = thumbAxisOf(side);
+  return fingerLocals(side, rotations).map((j, k) => {
+    if (!j) return null;
     if (k === 0) return j.map((r, i) => swing(r, thumbAxis, THUMB_SWING[i]));
     return j.map((r, i) => {
-      // Bend towards the palm about z (palm faces -x on the left hand, +x on the right); spread about x.
-      const d = mvec(r, DOWN);
-      const flex = clamp(Math.atan2(-m * d[0], -d[1]), i === 0 ? MCP_FLEX : i === 1 ? PIP_FLEX : DIP_FLEX);
+      const [flex, spread] = fingerBend(side, r, i);
       const bend = rz(-m * flex);
-      return i === 0 ? mmul(bend, rx(-clamp(Math.asin(Math.max(-1, Math.min(1, d[2]))), MCP_SPREAD))) : bend;
+      return i === 0 ? mmul(bend, rx(-spread)) : bend;
     });
+  });
+}
+
+/**
+ * The same knuckles as angles (radians): per finger [base, middle, end] bend
+ * towards the palm; for the thumb, how far each of its joints swings from
+ * rest (same limits as fingerJoints). For robot hands with fewer motors.
+ */
+export function fingerAngles(side: ArmSide, rotations: (Quat | null)[]): (number[] | null)[] {
+  const thumbAxis = thumbAxisOf(side);
+  return fingerLocals(side, rotations).map((j, k) => {
+    if (!j) return null;
+    if (k === 0) return j.map((r, i) => Math.min(THUMB_SWING[i], angleOf(thumbAxis, mvec(r, thumbAxis))));
+    return j.map((r, i) => fingerBend(side, r, i)[0]);
   });
 }
