@@ -16,7 +16,7 @@ import { HttpError } from "./http";
 
 export const isSuper = (s: Pick<Staff, "role">) => s.role === "SUPER_ADMIN";
 
-/** Actions on collector accounts and recordings: Looni only. */
+/** Actions on collector accounts: Looni only. */
 export function requireCollectorAppOwner() {
   if (!BRAND.ownsCollectorApp) throw new HttpError(403, `The ${BRAND.name} can't change this: it's managed from the Looni Dashboard.`);
 }

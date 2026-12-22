@@ -74,7 +74,7 @@ export default async function EpisodePage({ params }: { params: Promise<{ id: st
           {canPublish && (
             <PublicSampleToggle episodeId={id} isPublic={!!pick} />
           )}
-          {BRAND.ownsCollectorApp && <DeleteEpisode episodeId={id} backHref={superAdmin ? "/episodes" : "/queue"} />}
+          {(BRAND.ownsCollectorApp || superAdmin) && <DeleteEpisode episodeId={id} backHref={superAdmin ? "/episodes" : "/queue"} />}
         </div>
       </div>
       <EpisodeWorkspace
