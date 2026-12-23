@@ -426,7 +426,7 @@ const SWING: [number, number] = [-100 * D, 100 * D];
 /** Largest hand twist the arm can show: forearm rotation range plus the elbow swing. */
 const MAX_TWIST = LIMITS[4][1] + SWING[1];
 /** Rotation matrix about a unit axis. */
-function rotationAbout([x, y, z]: Vec3, a: number): Mat3 {
+export function rotationAbout([x, y, z]: Vec3, a: number): Mat3 {
   const c = Math.cos(a);
   const sn = Math.sin(a);
   const t = 1 - c;
@@ -926,6 +926,8 @@ export interface ReachBody {
   fore: number;
   /** Wrist to palm centre. */
   palm: number;
+  /** The hand as a solid: from / to (cm from the wrist pivot along the hand), half its width, half its thickness. */
+  hand: { from: number; to: number; halfWidth: number; radius: number };
   own: boolean;
   gap: number;
   /** For a body that isn't `own`: does this arm pose keep clear of that robot's body? */
@@ -934,15 +936,15 @@ export interface ReachBody {
   joints?: (side: ArmSide, frames: ArmFrames, waist: number, lean: number, prev: number[] | null) => number[];
 }
 const shoulderOf = (body: ReachBody, side: ArmSide): Vec3 => [body.shoulder[0] + body.shoulderHalf * (side === "left" ? 1 : -1), body.shoulder[1], body.shoulder[2]];
-/** Starforge O1: from the CAD model (robot.bin, cm). */
-export const O1_REACH: ReachBody = { shoulderHalf: LEFT_JOINTS.shoulder[0] - MID_X, shoulder: [MID_X, LEFT_JOINTS.shoulder[1], LEFT_JOINTS.shoulder[2]], upper: ROBOT.upper, fore: ROBOT.fore, palm: ROBOT.palm, own: true, gap: 1 };
+/** Starforge O1: from the CAD model (robot.bin, cm); the hand runs 33 cm from the wrist pivot to the fingertips, ~10 x 5 cm across. */
+export const O1_REACH: ReachBody = { shoulderHalf: LEFT_JOINTS.shoulder[0] - MID_X, shoulder: [MID_X, LEFT_JOINTS.shoulder[1], LEFT_JOINTS.shoulder[2]], upper: ROBOT.upper, fore: ROBOT.fore, palm: ROBOT.palm, hand: { from: 6, to: 33, halfWidth: 3.6, radius: 2.6 }, own: true, gap: 1 };
 /**
  * Unitree G1 (Unitree's URDF, g1_29dof_rev_1_0, in cm): shoulder roll axis
  * 14.4 cm off the middle, shoulder to elbow 18.5, elbow to the wrist's last
- * joint 18.4; the Inspire hand's palm centre about 9 cm on. About 80 % of a
- * person's size.
+ * joint 18.4; the Inspire hand's palm centre about 9 cm on, the hand about
+ * 19 x 7.5 x 3.5 cm. About 80 % of a person's size.
  */
-export const G1_REACH: ReachBody = { shoulderHalf: 14.4, shoulder: [0, 0, 0], upper: 18.5, fore: 18.4, palm: 9, own: false, gap: 0.8 };
+export const G1_REACH: ReachBody = { shoulderHalf: 14.4, shoulder: [0, 0, 0], upper: 18.5, fore: 18.4, palm: 9, hand: { from: 3, to: 19, halfWidth: 2.4, radius: 1.9 }, own: false, gap: 0.8 };
 
 /** The person's wrist relative to their own shoulder (cm, robot axes); null = no forearm IMU. */
 function personWrist(side: ArmSide, t: ArmTargets): Vec3 | null {
@@ -977,13 +979,88 @@ export function wristGoals(left: ArmTargets | null, right: ArmTargets | null, bo
   return { left: [mid[0] + half[0], mid[1] + half[1], mid[2] + half[2]], right: [mid[0] - half[0], mid[1] - half[1], mid[2] - half[2]] };
 }
 
+// ---------------------------------------------------------------- the two hands as solids
+/** Closest points of segments p1-q1 and p2-q2: their distance and the unit direction from the second to the first. */
+function segmentGap(p1: Vec3, q1: Vec3, p2: Vec3, q2: Vec3): { d: number; dir: Vec3 } {
+  const d1: Vec3 = [q1[0] - p1[0], q1[1] - p1[1], q1[2] - p1[2]];
+  const d2: Vec3 = [q2[0] - p2[0], q2[1] - p2[1], q2[2] - p2[2]];
+  const r: Vec3 = [p1[0] - p2[0], p1[1] - p2[1], p1[2] - p2[2]];
+  const a = dot(d1, d1);
+  const e = dot(d2, d2);
+  const f = dot(d2, r);
+  const c = dot(d1, r);
+  const b = dot(d1, d2);
+  const den = a * e - b * b;
+  let s = den > 1e-9 ? Math.min(1, Math.max(0, (b * f - c * e) / den)) : 0;
+  let t = (b * s + f) / e;
+  if (t < 0) {
+    t = 0;
+    s = Math.min(1, Math.max(0, -c / a));
+  } else if (t > 1) {
+    t = 1;
+    s = Math.min(1, Math.max(0, (b - c) / a));
+  }
+  const v: Vec3 = [r[0] + d1[0] * s - d2[0] * t, r[1] + d1[1] * s - d2[1] * t, r[2] + d1[2] * s - d2[2] * t];
+  const d = Math.hypot(v[0], v[1], v[2]);
+  return { d, dir: d > 1e-6 ? [v[0] / d, v[1] / d, v[2] / d] : [0, 0, 0] };
+}
+
+/**
+ * How far apart the two hands' surfaces are (cm; negative = one inside the
+ * other) for wrist points `wl`, `wr` and hand frames `hl`, `hr`, and the
+ * direction to move the left hand to separate them. Each hand is three
+ * capsules along its length, across its width (the palm and fingers).
+ */
+export function handsGap(body: ReachBody, wl: Vec3, hl: Mat3, wr: Vec3, hr: Mat3): { gap: number; dir: Vec3 } {
+  const { from, to, halfWidth, radius } = body.hand;
+  const segs = (w: Vec3, h: Mat3): [Vec3, Vec3][] => {
+    const along = mvec(h, DOWN);
+    const across = mvec(h, [0, 0, 1]);
+    return [-1, 0, 1].map((k) => {
+      const o: Vec3 = [w[0] + across[0] * halfWidth * k, w[1] + across[1] * halfWidth * k, w[2] + across[2] * halfWidth * k];
+      return [
+        [o[0] + along[0] * from, o[1] + along[1] * from, o[2] + along[2] * from],
+        [o[0] + along[0] * to, o[1] + along[1] * to, o[2] + along[2] * to],
+      ];
+    });
+  };
+  const L = segs(wl, hl);
+  const R = segs(wr, hr);
+  let best = { d: Infinity, dir: [1, 0, 0] as Vec3 };
+  for (const a of L) for (const b of R) {
+    const g = segmentGap(a[0], a[1], b[0], b[1]);
+    if (g.d < best.d) best = g;
+  }
+  return { gap: best.d - 2 * radius, dir: best.dir };
+}
+
+/** Whether an arm pose keeps clear of the robot's body (this file's O1 body, or the body's own check); `than` = no deeper than that pose. */
+export function armClear(body: ReachBody, side: ArmSide, f: ArmFrames, waist: number, lean: number, than: ArmFrames | null = null): boolean {
+  if (body.own) {
+    const allowed = than ? Math.max(0, penetration(side, than.upper, than.fore, than.hand, waist, Infinity, lean)) : 0;
+    return penetration(side, f.upper, f.fore, f.hand, waist, allowed, lean) <= allowed + 1e-6;
+  }
+  return !body.clear || body.clear(side, f, waist, lean) || (!!than && !body.clear(side, than, waist, lean));
+}
+
+/** The shoulder (the body's cm). */
+export const shoulderAt = (body: ReachBody, side: ArmSide): Vec3 => shoulderOf(body, side);
+
+/** Where an arm's wrist is (the body's cm) for its solved link frames. */
+export function wristOf(body: ReachBody, side: ArmSide, f: ArmFrames): Vec3 {
+  const S = shoulderOf(body, side);
+  const u = mvec(f.upper, DOWN);
+  const fo = mvec(f.fore, DOWN);
+  return [S[0] + body.upper * u[0] + body.fore * fo[0], S[1] + body.upper * u[1] + body.fore * fo[1], S[2] + body.upper * u[2] + body.fore * fo[2]];
+}
+
 /** Swivel search: step, how much hand error (deg) a degree of swivel away from the preferred one is worth, continuity. */
 const REACH_STEP = 12 * D;
 const REACH_HAND_DEG = 4;
 const REACH_SWIVEL = 50 * D;
 const REACH_KEEP = 20 * D;
-/** Goal moved forward (cm) when the hand itself, where the goal puts it, would be in the body. */
-const REACH_FORWARD = [4, 8, 12, 18, 26];
+/** How far (cm) a goal the arm can't reach clear of the body is moved, nearest first (forward / to its own side). */
+const REACH_OFFSETS = [3, 6, 10, 15, 21, 28];
 
 export interface ReachSolution extends Solution {
   /** Upper-arm direction, for the next moment's continuity (solveReach `prevUpper`). */
@@ -999,8 +1076,9 @@ export interface ReachSolution extends Solution {
  * and within the shoulder's range, and is nearest both the person's forearm
  * direction (with the elbow a little low) and the previous moment's arm
  * (`prevUpper`, so the arm never flips between two equally good poses). If
- * the hand itself would be in the body, the goal moves forward by the least
- * that clears it. Goals out of reach put the wrist as near as it gets. Only
+ * no pose reaches the goal clear of the body (a hand reaching across the
+ * chest, say), the nearest goal that can be reached clear is used: moved
+ * forward, back towards the arm's own side, or both. Goals out of reach put the wrist as near as it gets. Only
  * if nothing clears is the arm solved without a goal (solveArm).
  */
 export function solveReach(side: ArmSide, t: ArmTargets, turns = 0, waist = 0, lean = 0, goal: Vec3 | null = null, prevUpper: Vec3 | null = null, body: ReachBody = O1_REACH): ReachSolution {
@@ -1082,9 +1160,14 @@ export function solveReach(side: ArmSide, t: ArmTargets, turns = 0, waist = 0, l
 
   const first = attempt(goal);
   if (first) return first;
-  for (const dz of REACH_FORWARD) {
-    const r = attempt([goal[0], goal[1], goal[2] + dz]);
-    if (r) return r;
+  // The nearest goal the arm can reach clear of the body: forward, back towards its own side, or both.
+  const out = side === "left" ? 1 : -1;
+  const ways: Vec3[] = [[0, 0, 1], [out * 0.7071, 0, 0.7071], [out, 0, 0]];
+  for (const m of REACH_OFFSETS) {
+    for (const w of ways) {
+      const r = attempt([goal[0] + w[0] * m, goal[1] + w[1] * m, goal[2] + w[2] * m]);
+      if (r) return r;
+    }
   }
   return plain();
 }

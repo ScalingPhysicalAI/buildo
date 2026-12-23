@@ -18,12 +18,19 @@ import {
   LEAN_WINDOW_MS,
   leanFromScores,
   leanScore,
+  armClear,
+  handsGap,
+  mmul,
+  rotationAbout,
+  shoulderAt,
   matToQuat,
   O1_REACH,
   type ReachBody,
   wristGoals,
+  wristOf,
   pointing,
   quatToMat,
+  type Mat3,
   type Quat,
   relativeToBody,
   type Vec3,
@@ -241,7 +248,53 @@ export async function prepare(gloves: GloveSides, cancelled: () => boolean, arms
 }
 
 /** The arms at grid time `ms`: palm goals from the person's arm, then each arm solved to reach them. */
-function solveAt(p: Prepared, gloves: GloveSides, ms: number, prev: Partial<Record<ArmSide, Vec3>>, body: ReachBody) {
+/** Clearance kept between the two hands' surfaces (cm), so they come close or touch rather than overlap. */
+const HAND_CLEARANCE = 1;
+/** Rounds of the closed-form push (another pair of the hands' parts can become the nearest). */
+const HAND_ROUNDS = 4;
+
+interface Memory {
+  upper: Partial<Record<ArmSide, Vec3>>;
+  /** Which way the left hand was from the right one last time they were close (keeps them on their sides). */
+  apart: Vec3 | null;
+}
+
+/**
+ * Two hands that would be in each other: both wrist goals move apart, along
+ * the line between the hands' nearest points, by the shortfall (each half),
+ * with the hands as the IMUs have them (the arms then reach the goals with
+ * those hands). Closed form, so it changes smoothly with the data. Deep in
+ * each other, or when that line would swap the hands' sides, the previous
+ * direction is kept.
+ */
+function separateHands(body: ReachBody, goals: Record<ArmSide, Vec3 | null>, hl: Mat3, hr: Mat3, mem: Memory) {
+  if (!goals.left || !goals.right) return;
+  let l = goals.left;
+  let r = goals.right;
+  for (let round = 0; round < HAND_ROUNDS; round++) {
+    const g = handsGap(body, l, hl, r, hr);
+    if (g.gap >= HAND_CLEARANCE) {
+      if (round === 0 && g.gap > 4 * body.hand.radius) mem.apart = null;
+      break;
+    }
+    let dir = g.dir;
+    if (mem.apart && (g.gap < -body.hand.radius || dot3(dir, mem.apart) < 0)) dir = mem.apart;
+    mem.apart = dir;
+    const push = (HAND_CLEARANCE - g.gap) / 2;
+    l = [l[0] + dir[0] * push, l[1] + dir[1] * push, l[2] + dir[2] * push];
+    r = [r[0] - dir[0] * push, r[1] - dir[1] * push, r[2] - dir[2] * push];
+  }
+  goals.left = l;
+  goals.right = r;
+}
+
+/**
+ * The arms at grid time `ms`: wrist goals from the person's arms, moved apart
+ * where the two hands would be in each other (separateHands), and each arm
+ * solved to reach its goal. Hands that are close in the person's video come
+ * close (or touch) on the robot, without one going through the other.
+ */
+function solveAt(p: Prepared, gloves: GloveSides, ms: number, mem: Memory, body: ReachBody) {
   const arms: Partial<Record<ArmSide, ArmFrames>> = {};
   let waist = 0;
   let lean = 0;
@@ -256,15 +309,44 @@ function solveAt(p: Prepared, gloves: GloveSides, ms: number, prev: Partial<Reco
     lean = p.lean[side]![i];
   }
   const goals = wristGoals(now.left?.t ?? null, now.right?.t ?? null, body);
-  for (const side of SIDES) {
-    const c = now[side];
-    if (!c) continue;
-    const sol = solveReach(side, c.t, p.turns[side]![c.i], waist, lean, goals[side], prev[side] ?? null, body);
-    prev[side] = sol.upperDir;
-    arms[side] = sol.frames;
+  const hl = now.left?.t.hand;
+  const hr = now.right?.t.hand;
+  if (hl && hr) separateHands(body, goals, hl, hr, mem);
+  const prevUpper = { ...mem.upper };
+  const solve = () => {
+    for (const side of SIDES) {
+      const c = now[side];
+      if (!c) continue;
+      const sol = solveReach(side, c.t, p.turns[side]![c.i], waist, lean, goals[side], prevUpper[side] ?? null, body);
+      mem.upper[side] = sol.upperDir;
+      arms[side] = sol.frames;
+    }
+  };
+  solve();
+  // Where an arm can't hold its hand exactly as the IMU has it (the wrist at a limit), the hands it
+  // reaches can still meet: move the goals apart by what is left, measured on the solved hands.
+  for (let round = 0; round < SOLVED_ROUNDS && arms.left && arms.right && goals.left && goals.right; round++) {
+    const g = handsGap(body, wristOf(body, "left", arms.left), arms.left.hand, wristOf(body, "right", arms.right), arms.right.hand);
+    if (g.gap >= 0) break;
+    let dir = g.dir;
+    if (mem.apart && (g.gap < -body.hand.radius || dot3(dir, mem.apart) < 0)) dir = mem.apart;
+    mem.apart = dir;
+    const push = (HAND_CLEARANCE - g.gap) / 2;
+    goals.left = [goals.left[0] + dir[0] * push, goals.left[1] + dir[1] * push, goals.left[2] + dir[2] * push];
+    goals.right = [goals.right[0] - dir[0] * push, goals.right[1] - dir[1] * push, goals.right[2] - dir[2] * push];
+    solve();
   }
   return { arms, waist, lean };
 }
+
+/** Rounds of moving the goals apart by the solved hands' remaining overlap. */
+const SOLVED_ROUNDS = 3;
+
+const dot3 = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const normalized = (v: Vec3): Vec3 => {
+  const n = Math.hypot(v[0], v[1], v[2]) || 1;
+  return [v[0] / n, v[1] / n, v[2] / n];
+};
 
 async function solveTrajectory(p: Prepared, gloves: GloveSides, cancelled: () => boolean, body: ReachBody): Promise<Trajectory | null> {
   let start = Infinity;
@@ -281,9 +363,8 @@ async function solveTrajectory(p: Prepared, gloves: GloveSides, cancelled: () =>
   for (const side of SIDES) if (gloves[side] && p.targetsAt[side]) raw[side] = new Float32Array(n * LINKS * 4).fill(NaN);
   const waist = new Float32Array(n);
   const lean = new Float32Array(n);
-  const prev: Partial<Record<ArmSide, Vec3>> = {};
-  for (let k = 0; k < n; k++) {
-    const r = solveAt(p, gloves, start + k * PATH_DT, prev, body);
+  const mem: Memory = { upper: {}, apart: null };
+  const store = (k: number, r: ReturnType<typeof solveAt>) => {
     waist[k] = r.waist;
     lean[k] = r.lean;
     for (const side of SIDES) {
@@ -299,6 +380,9 @@ async function solveTrajectory(p: Prepared, gloves: GloveSides, cancelled: () =>
         for (let c = 0; c < 4; c++) arr[o + c] = q[c] * flip;
       });
     }
+  };
+  for (let k = 0; k < n; k++) {
+    store(k, solveAt(p, gloves, start + k * PATH_DT, mem, body));
     if (k % 400 === 399) {
       await idle();
       if (cancelled()) return null;
@@ -307,6 +391,7 @@ async function solveTrajectory(p: Prepared, gloves: GloveSides, cancelled: () =>
   const arms: Trajectory["arms"] = { left: null, right: null };
   for (const side of SIDES) if (raw[side]) arms[side] = smoothPath(raw[side]!, n);
   const path: Trajectory = { t0: start, n, arms, joints: { left: null, right: null }, waist, lean };
+  if (arms.left && arms.right) handsApartAfterSmoothing(path, body);
   // The robot's own joint angles from the smoothed arms, each moment's nearest the one before, then smoothed too.
   if (body.joints) {
     for (const side of SIDES) {
@@ -372,6 +457,160 @@ function jointsAt(path: Trajectory, side: ArmSide, ms: number): number[] | null 
   if (Number.isNaN(q[k0 * ARM_JOINTS])) return null;
   const b = Number.isNaN(q[k1 * ARM_JOINTS]) ? k0 : k1;
   return Array.from({ length: ARM_JOINTS }, (_, j) => q[k0 * ARM_JOINTS + j] * (1 - u) + q[b * ARM_JOINTS + j] * u);
+}
+
+/**
+ * Smoothing blends neighbouring poses, and two hands apart in each can still
+ * meet in the blend. Wherever they do (at a grid point, or halfway to the
+ * next), each arm swings about its shoulder by the small angle that moves its
+ * hand half the overlap away (the arm keeps its shape), if that stays clear of
+ * the body; both neighbouring grid points are moved, so the path stays
+ * continuous.
+ */
+function handsApartAfterSmoothing(path: Trajectory, body: ReachBody) {
+  const L = path.arms.left!;
+  const R = path.arms.right!;
+  const get = (arr: Float32Array, k: number): ArmFrames | null => {
+    const o = k * LINKS * 4;
+    if (Number.isNaN(arr[o])) return null;
+    const m = (l: number) => quatToMat([arr[o + l * 4], arr[o + l * 4 + 1], arr[o + l * 4 + 2], arr[o + l * 4 + 3]]);
+    return { upper: m(0), fore: m(1), hand: m(2) };
+  };
+  const put = (arr: Float32Array, k: number, f: ArmFrames) => {
+    [f.upper, f.fore, f.hand].forEach((m, l) => {
+      const q = matToQuat(m);
+      const o = (k * LINKS + l) * 4;
+      const sg = q[0] * arr[o] + q[1] * arr[o + 1] + q[2] * arr[o + 2] + q[3] * arr[o + 3] < 0 ? -1 : 1;
+      for (let c = 0; c < 4; c++) arr[o + c] = q[c] * sg;
+    });
+  };
+  const gapAt = (ms: number) => {
+    const l = framesAt(path, "left", ms);
+    const r = framesAt(path, "right", ms);
+    return l && r ? handsGap(body, wristOf(body, "left", l), l.hand, wristOf(body, "right", r), r.hand) : null;
+  };
+  // The rotation (axis x angle) that swings an arm about its shoulder so its wrist moves by `move` (cm, along dir).
+  const swingVec = (side: ArmSide, f: ArmFrames, dir: Vec3, move: number): Vec3 => {
+    const S = shoulderAt(body, side);
+    const W = wristOf(body, side, f);
+    const r: Vec3 = [W[0] - S[0], W[1] - S[1], W[2] - S[2]];
+    const len = Math.hypot(r[0], r[1], r[2]);
+    const ax: Vec3 = [r[1] * dir[2] - r[2] * dir[1], r[2] * dir[0] - r[0] * dir[2], r[0] * dir[1] - r[1] * dir[0]];
+    const an = Math.hypot(ax[0], ax[1], ax[2]);
+    if (an < 1e-6 || len < 1e-6) return [0, 0, 0];
+    const k = move / len / an;
+    return [ax[0] * k, ax[1] * k, ax[2] * k];
+  };
+  const turn = (f: ArmFrames, v: Vec3): ArmFrames => {
+    const a = Math.hypot(v[0], v[1], v[2]);
+    if (a < 1e-9) return f;
+    const Rm = rotationAbout([v[0] / a, v[1] / a, v[2] / a], a);
+    return { upper: mmul(Rm, f.upper), fore: mmul(Rm, f.fore), hand: mmul(Rm, f.hand) };
+  };
+  const n = path.n;
+  /** Per grid point: hands changing sides there part front to back (+1 left in front, -1 right in front); 0 = no. */
+  const crossing = new Int8Array(n);
+  for (let pass = 0; pass < 12; pass++) {
+    // What each grid point needs (the larger of its own and the halfway point's after it).
+    const need = { left: new Float32Array(n * 3), right: new Float32Array(n * 3) };
+    const mag = (v: Float32Array, k: number) => Math.hypot(v[k * 3], v[k * 3 + 1], v[k * 3 + 2]);
+    // Where the hands meet (grid points and halfway points), with the direction that parts them.
+    const hits: { k: number; ks: number[]; gap: number; dir: Vec3; normal: Vec3 }[] = [];
+    for (let k = 0; k < n; k++) {
+      const ms = path.t0 + k * PATH_DT;
+      for (const [at, ks] of [[ms, [k]], [ms + PATH_DT / 2, [k, k + 1]]] as [number, number[]][]) {
+        if (ks.some((kk) => kk >= n)) continue;
+        const g = gapAt(at);
+        if (g && g.gap < 0) hits.push({ k, ks, gap: g.gap, dir: g.dir, normal: g.dir });
+      }
+    }
+    if (!hits.length) return;
+    // Hands changing sides within one meeting (the parting direction reverses) pass one in front of the
+    // other, as a person's do: that whole meeting parts them front to back, the one further forward in front.
+    for (let i = 0; i < hits.length; ) {
+      let j = i;
+      while (j + 1 < hits.length && hits[j + 1].k - hits[j].k <= 3) j++;
+      const ep = hits.slice(i, j + 1);
+      if (ep.some((h) => crossing[h.k] !== 0 || dot3(h.dir, ep[0].dir) < 0)) {
+        let dz = 0;
+        for (const h of ep) {
+          const l = get(L, h.k);
+          const r = get(R, h.k);
+          if (l && r) dz += wristOf(body, "left", l)[2] - wristOf(body, "right", r)[2];
+        }
+        // Decided once per meeting (later passes, with the hands partly apart, would see no reversal).
+        let sign = 0;
+        for (const h of ep) if (crossing[h.k]) sign = crossing[h.k];
+        if (!sign) sign = dz >= 0 ? 1 : -1;
+        for (const h of ep) {
+          h.dir = [0, 0, sign];
+          for (let kk = Math.max(0, h.k - 3); kk <= Math.min(n - 1, h.k + 3); kk++) crossing[kk] = sign;
+        }
+      }
+      i = j + 1;
+    }
+    for (const { ks, gap, dir, normal } of hits) {
+      const g = { gap, dir };
+      // Parting along another direction than the hands' nearest points' takes more (up to 3x).
+      const move = (-g.gap + HAND_CLEARANCE) / 2 / Math.max(1 / 3, Math.abs(dot3(dir, normal)));
+      {
+        for (const kk of ks) {
+          const l = get(L, kk);
+          const r = get(R, kk);
+          if (!l || !r) continue;
+          // Both hands part equally; failing that (an arm would hit the body) one takes the whole move;
+          // failing that, the same angled forward, away from the chest.
+          let pick: [Vec3, Vec3] | null = null;
+          for (const tilt of [0, 0.7, 1.5]) {
+            const d = normalized([g.dir[0], g.dir[1], g.dir[2] + tilt]);
+            const dr = normalized([-g.dir[0], -g.dir[1], -g.dir[2] + tilt]);
+            for (const [ml, mr] of [[move, move], [2 * move, 0], [0, 2 * move]]) {
+              const vl = ml ? swingVec("left", l, d, ml) : ([0, 0, 0] as Vec3);
+              const vr = mr ? swingVec("right", r, dr, mr) : ([0, 0, 0] as Vec3);
+              if (armClear(body, "left", turn(l, vl), path.waist[kk], path.lean[kk], l) && armClear(body, "right", turn(r, vr), path.waist[kk], path.lean[kk], r)) {
+                pick = [vl, vr];
+                break;
+              }
+            }
+            if (pick) break;
+          }
+          if (!pick) continue;
+          if (Math.hypot(...pick[0]) > mag(need.left, kk)) need.left.set(pick[0], kk * 3);
+          if (Math.hypot(...pick[1]) > mag(need.right, kk)) need.right.set(pick[1], kk * 3);
+        }
+      }
+    }
+    // Held over +-3 grid points (the largest nearby), then smoothed: the arms ease out and back.
+    for (const side of SIDES) {
+      const v = need[side];
+      const held = new Float32Array(n * 3);
+      for (let k = 0; k < n; k++) {
+        let best = -1;
+        let bm = 0;
+        for (let j = Math.max(0, k - 3); j <= Math.min(n - 1, k + 3); j++) if (mag(v, j) > bm) [bm, best] = [mag(v, j), j];
+        if (best >= 0) held.set(v.subarray(best * 3, best * 3 + 3), k * 3);
+      }
+      const arr = side === "left" ? L : R;
+      for (let k = 0; k < n; k++) {
+        const acc: Vec3 = [0, 0, 0];
+        let sw = 0;
+        for (let j = -4; j <= 4; j++) {
+          const kk = k + j;
+          if (kk < 0 || kk >= n) continue;
+          const w = Math.exp(-(j * j) / (2 * 1.6 * 1.6));
+          sw += w;
+          for (let c = 0; c < 3; c++) acc[c] += w * held[kk * 3 + c];
+        }
+        const vv: Vec3 = [acc[0] / sw, acc[1] / sw, acc[2] / sw];
+        if (Math.hypot(...vv) < 1e-6) continue;
+        const f = get(arr, k);
+        if (!f) continue;
+        const moved = turn(f, vv);
+        // Kept only if the arm goes no deeper into the body than it was.
+        if (armClear(body, side, moved, path.waist[k], path.lean[k], f)) put(arr, k, moved);
+      }
+    }
+  }
 }
 
 /** Zero-phase Gaussian smoothing of each link's quaternion along the grid (gaps, NaN, are left as they are). */
