@@ -1,34 +1,31 @@
-// Inverse kinematics for the teleoperation panel: turns one glove's IMU
-// rotations into the 7 joint angles of the robot arm on that side.
+// Inverse kinematics for the teleoperation panel: turns the gloves' IMU
+// rotations into the robot arms' poses.
 //
 // What the data gives (per glove, from hand.ts rotations(), i.e. relative to
 // the calibration pose "hand flat, palm down", arm pointing forward):
 //   - the forearm IMU (slot 11): which way the forearm points
 //   - the back-of-hand IMU (slot 10): the hand's full orientation
-// Neither the upper arm nor any position is measured, so the arm is solved
-// with the task setup of dora-openarm-kinematics (frame orientation targets
-// plus a posture prior), in closed form rather than by iterating: exact,
-// deterministic (the same data always gives the same arm, playing or
-// scrubbing) and free of local minima. The data tasks are met exactly:
-//   - forearm direction: the elbow bends by the angle between the upper arm
-//     and the measured forearm, in their common plane;
-//   - hand orientation: the rest of the rotation is split over forearm
-//     rotation, wrist flexion and wrist deviation, within their limits.
-// The one thing the data can't fix, where the elbow is, comes from a reach
-// prior (upperArmPrior): the higher the forearm points, the more the upper
-// arm is raised, in the forearm's own heading. When both palms come out
-// close together they are drawn closer (coupleHands, palmGoal): two hands
-// working on one object, which the robot's shorter arms would otherwise show
-// apart. The robot's body is solid:
-// when that pose would put an arm through the chest, head or lift column, or
-// past the shoulder's range, the elbow is moved (swung around the forearm,
-// or bent more / less) to the nearest pose that clears it, the way a person's
-// elbow goes out to bring a hand across the body. Only if no elbow position
-// clears it is the forearm itself turned away from the body, by the least
-// that does.
+// Neither the upper arm nor any position is measured. The person's elbow
+// comes from a posture prior (upperArmPrior): the upper arm hangs a little
+// forward, as in table and hand work, and lifts as the forearm points up.
+// With adult arm lengths that gives where the person's wrists are.
 //
-// Robot frame: metres or cm alike (only directions are used), y up, the
-// robot faces +z (towards the viewer), its own left arm is on +x.
+// The robot's wrists go to the same places, scaled to its reach about its
+// own shoulders, and the hands keep the IMU's orientation (wristGoals,
+// solveReach); when the two hands work together the robot's palms keep the
+// person's distance apart. Its elbow then follows from the arm's lengths
+// (law of cosines) plus one free swivel, chosen so the hand's orientation
+// stays within the wrist's limits, the arm stays out of the body, and the
+// arm stays near the person's forearm and the moment before. This is the
+// end-effector retargeting of dora-openarm-kinematics (pose targets plus a
+// posture regulariser), solved in closed form plus a one-dimensional search:
+// deterministic and fast.
+//
+// The older solver (solveArm: forearm direction exact, elbow from the prior,
+// swung around the forearm to clear the body) remains the fallback.
+//
+// Robot frame: cm (model space), y up, the robot faces +z (towards the
+// viewer), its own left arm is on +x.
 
 export type Quat = [number, number, number, number]; // w, x, y, z
 export type Vec3 = [number, number, number];
@@ -142,6 +139,7 @@ export function fk(side: ArmSide, q: number[]): ArmFrames {
 }
 
 const DOWN: Vec3 = [0, -1, 0];
+const IDENTITY: Mat3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
 /**
  * The hand link's orientation (relative to the model's rest) in the glove
@@ -389,7 +387,7 @@ export function smoothNeed(count: number, timeMs: (i: number) => number, heading
  * elbow opening again, so the upper arm is raised in front.
  */
 const PRIOR_ELEV = [-90, -60, -20, 10, 45, 90];
-const PRIOR_ELBOW = [10, 25, 60, 75, 40, 30];
+const PRIOR_ELBOW = [10, 25, 55, 80, 105, 130];
 function interp(x: number, xs: number[], ys: number[]) {
   if (x <= xs[0]) return ys[0];
   for (let i = 1; i < xs.length; i++) if (x <= xs[i]) return ys[i - 1] + ((ys[i] - ys[i - 1]) * (x - xs[i - 1])) / (xs[i] - xs[i - 1]);
@@ -465,46 +463,9 @@ const R_FORE = 4.0;
 const R_HAND = 3.8;
 const HAND_LEN = 26;
 
-// ---------------------------------------------------------------- two hands together
+// ---------------------------------------------------------------- arm geometry
 /** The robot's arm (cm, from the model): shoulder to elbow, elbow to wrist pivot, wrist pivot to palm centre. */
 const ROBOT = { upper: 22, fore: 14.1, palm: 17 };
-
-/** Where an arm's palm centre is (model space, cm, upper body's frame) for its solved link frames. */
-export function palmOf(side: ArmSide, f: ArmFrames): Vec3 {
-  const m = side === "left" ? 1 : -1;
-  const S: Vec3 = [MID_X + (LEFT_JOINTS.shoulder[0] - MID_X) * m, LEFT_JOINTS.shoulder[1], LEFT_JOINTS.shoulder[2]];
-  const u = mvec(f.upper, DOWN);
-  const fo = mvec(f.fore, DOWN);
-  const h = mvec(f.hand, DOWN);
-  return [0, 1, 2].map((k) => S[k] + ROBOT.upper * u[k] + ROBOT.fore * fo[k] + ROBOT.palm * h[k]) as Vec3;
-}
-
-/** Two-hand coupling: palms closer than this are taken to be working together. */
-const COUPLE_FULL = 20;
-const COUPLE_NONE = 35;
-const COUPLE_PULL = 0.75;
-/** Closest the two palms are drawn together (they don't overlap). */
-const PALMS_MIN = 8;
-
-/**
- * Palm goals for two hands working together. The robot's arms are shorter
- * than a person's for its shoulder width, so palms that meet in front of the
- * person come out apart on the robot. When the two palms come out close
- * (under 35 cm), the hands are taken to be working on something together and
- * each gets a goal drawn towards the other: 75 % of the way at 20 cm or less,
- * fading out by 35 cm, never closer than 8 cm (so two hands holding a 30 cm
- * box stay ~22 cm apart). Null = no change (farther apart). Only the elbows
- * (the part no sensor measures) move to reach them.
- */
-export function coupleHands(left: Vec3, right: Vec3): [Vec3, Vec3] | null {
-  const d = Math.hypot(left[0] - right[0], left[1] - right[1], left[2] - right[2]);
-  const w = Math.min(1, Math.max(0, (COUPLE_NONE - d) / (COUPLE_NONE - COUPLE_FULL)));
-  if (!w || d <= PALMS_MIN) return null;
-  const keep = Math.max(1 - COUPLE_PULL * w, PALMS_MIN / d);
-  const mid: Vec3 = [(left[0] + right[0]) / 2, (left[1] + right[1]) / 2, (left[2] + right[2]) / 2];
-  const at = (p: Vec3): Vec3 => [mid[0] + (p[0] - mid[0]) * keep, mid[1] + (p[1] - mid[1]) * keep, mid[2] + (p[2] - mid[2]) * keep];
-  return [at(left), at(right)];
-}
 
 function boxDistance(p: Vec3, [lo, hi]: Box): number {
   const dx = Math.max(lo[0] - p[0], 0, p[0] - hi[0]);
@@ -670,16 +631,17 @@ interface Wrist {
 }
 
 /** Forearm and hand frames for a forearm frame fore4, the wrist within its limits. */
-function finishWrist(side: ArmSide, fore4: Mat3, w: Wrist) {
+function finishWrist(side: ArmSide, fore4: Mat3, w: Wrist, limited = true) {
   const s = side === "left" ? 1 : -1;
   if (!w.target) return { fore: fore4, hand: fore4, q5: 0, q6: 0, q7: 0 };
   const e = wristEuler(fore4, w.target);
   // The twist branch nearest the unwrapped one (it moves with the elbow's swivel).
   const expected = w.twist + wrapPi(e.a - wristEuler(w.ref, w.target).a);
   const a = e.a + 2 * Math.PI * Math.round((expected - e.a) / (2 * Math.PI));
-  const q5 = clamp(s * a, LIMITS[4]);
-  const q6 = clamp(-s * e.b, LIMITS[5]);
-  const q7 = clamp(-e.c, LIMITS[6]);
+  const lim = (v: number, r: [number, number]) => (limited ? clamp(v, r) : v);
+  const q5 = lim(s * a, LIMITS[4]);
+  const q6 = lim(-s * e.b, LIMITS[5]);
+  const q7 = lim(-e.c, LIMITS[6]);
   const fore = mmul(fore4, ry(s * q5));
   return { fore, hand: mmul(mmul(fore, rz(-s * q6)), rx(-q7)), q5, q6, q7 };
 }
@@ -758,87 +720,15 @@ function placeElbow(side: ArmSide, f: Vec3, elbow0: number, pref: number, wrist:
   return best!.p;
 }
 
-/** Most the whole arm swings about the shoulder to bring two hands together. */
-const SWING_IN_MAX = 30 * D;
-/** Most the arm is brought forward to clear the chest when reaching across it. */
-const FORWARD_MAX = 30 * D;
-
 /**
- * Two hands together. The arm is solved as usual (smooth in time), then the
- * whole arm swings about the shoulder towards the palm goal, up to 30
- * degrees, the way a person brings a hand in: as far as it can while still
- * clearing the chest, brought forward by the least that does (both by
- * bisection, so they vary continuously with the data and the hands come
- * together without jumping between arm poses). The hand keeps its IMU's
- * orientation; the forearm moves with the arm.
+ * Solve one arm from its targets (relative to the upper body) with the elbow
+ * from the prior: the fallback for solveReach (no wrist goal, or none that
+ * clears the body). `turns` (from TwistUnwrap) picks the hand twist's
+ * branch; 0 = the plain value. `waist` / `lean` = the upper body's turn and
+ * forward lean on the column (for the column's collisions). No IMU at all:
+ * the arm hangs at rest.
  */
-function closeIn(side: ArmSide, p: Pose, wrist: Wrist, goal: Vec3, waist: number, lean: number): Pose {
-  const m = side === "left" ? 1 : -1;
-  const S: Vec3 = [MID_X + (LEFT_JOINTS.shoulder[0] - MID_X) * m, LEFT_JOINTS.shoulder[1], LEFT_JOINTS.shoulder[2]];
-  const solved = (q: Pose) => {
-    const { fore, hand } = finishWrist(side, q.fore4, wrist);
-    return { palm: palmOf(side, { upper: q.upper, fore, hand }), fore, hand };
-  };
-  const clear = (q: Pose) => {
-    const { fore, hand } = solved(q);
-    return penetration(side, q.upper, fore, hand, waist, 0, lean) <= 0;
-  };
-
-  const a = solved(p).palm;
-  const va: Vec3 = [a[0] - S[0], a[1] - S[1], a[2] - S[2]];
-  const vb: Vec3 = [goal[0] - S[0], goal[1] - S[1], goal[2] - S[2]];
-  const ax = cross(va, vb);
-  if (Math.hypot(...ax) > 1e-6) {
-    const axis = norm(ax);
-    const ang = Math.min(SWING_IN_MAX, angleOf(norm(va), norm(vb)));
-    const rotated = (R: Mat3): Pose => ({ upper: mmul(R, p.upper), fore4: mmul(R, p.fore4), elbow: p.elbow });
-    // Swing k (0..1 of the way) with the arm brought forward by f (0..1 of FORWARD_MAX) to clear the chest.
-    const at = (k: number, f: number): Pose | null => {
-      const q = rotated(mmul(rx(-FORWARD_MAX * f), rotationAbout(axis, ang * k)));
-      return shoulderAngles(side, q.upper).q1 < LIMITS[0][0] ? null : q;
-    };
-    const ok = (q: Pose | null) => !!q && clear(q);
-    const canSwing = (k: number) => ok(at(k, 1)) || ok(at(k, 0));
-    // As far as possible towards the goal (bisection; k = 0 is the arm as solved, always clear) ...
-    let k = 1;
-    if (!canSwing(1)) {
-      let lo = 0;
-      let hi = 1;
-      for (let i = 0; i < 8; i++) {
-        const mid = (lo + hi) / 2;
-        if (canSwing(mid)) lo = mid;
-        else hi = mid;
-      }
-      k = lo;
-    }
-    // ... brought forward by the least that clears the chest (bisection).
-    let f = 0;
-    if (!ok(at(k, 0))) {
-      let lo = 0;
-      let hi = 1;
-      for (let i = 0; i < 8; i++) {
-        const mid = (lo + hi) / 2;
-        if (ok(at(k, mid))) hi = mid;
-        else lo = mid;
-      }
-      f = hi;
-    }
-    const swung = at(k, f);
-    if (swung && clear(swung)) p = swung;
-  }
-
-  return p;
-}
-
-/**
- * Solve one arm from its targets (relative to the upper body). `turns` (from
- * TwistUnwrap) picks the hand twist's branch; 0 = the plain value. `waist` /
- * `lean` = the upper body's turn and forward lean on the column (for the
- * column's collisions). `palm` = a goal for the palm centre (coupleHands):
- * the arm swings towards it about the shoulder, up to 30 degrees (closeIn).
- * No IMU at all: the arm hangs at rest.
- */
-export function solveArm(side: ArmSide, t: ArmTargets, turns = 0, waist = 0, lean = 0, palm: Vec3 | null = null): Solution {
+export function solveArm(side: ArmSide, t: ArmTargets, turns = 0, waist = 0, lean = 0): Solution {
   const s = side === "left" ? 1 : -1;
   const base = armBase(side, t);
   if (!base) return { q: REST.slice(), frames: fk(side, REST), foreErrDeg: null, handErrDeg: null, blocked: false };
@@ -879,7 +769,6 @@ export function solveArm(side: ArmSide, t: ArmTargets, turns = 0, waist = 0, lea
   }
   // Nothing clears it (rare: the data points straight into the body): keep the prior pose.
   p ??= { upper: base.upper, fore4: base.fore4, elbow: base.elbow };
-  if (palm) p = closeIn(side, p, wrist, palm, waist, lean);
   const { upper, fore4, elbow } = p;
   const { fore, hand, q5, q6, q7 } = finishWrist(side, fore4, wrist);
   const { q1, q2, q3 } = shoulderAngles(side, upper);
@@ -1001,4 +890,201 @@ export function fingerAngles(side: ArmSide, rotations: (Quat | null)[]): (number
     if (k === 0) return j.map((r, i) => Math.min(THUMB_SWING[i], angleOf(thumbAxis, mvec(r, thumbAxis))));
     return j.map((r, i) => fingerBend(side, r, i)[0]);
   });
+}
+
+// ---------------------------------------------------------------- hands where the person's are
+/**
+ * The person's arm (cm, adult averages): shoulder half-width, upper arm,
+ * forearm. With the measured forearm and the elbow prior it gives where the
+ * person's wrist is; the robot's wrist goes to the same place relative to
+ * its own shoulder, scaled to the robot's reach (so the arm is in the same
+ * posture, within the robot's reach). When the person's two palms are close
+ * (working on something together) the robot's palms keep the person's
+ * distance between them instead (scaled to the robot's size; its shoulders
+ * and hands differ from a person's): fully under 20 cm apart, fading out by
+ * 45 cm. Both are smooth in the data, so the hands never jump.
+ */
+const PERSON = { half: 18, upper: 29, fore: 25, palm: 8 };
+const TOGETHER_FULL = 20;
+const TOGETHER_NONE = 45;
+/** How much the elbow prefers to hang low when the hand's place leaves it free to swivel. */
+const ELBOW_LOW = 0.35;
+
+/**
+ * A robot's arms for placing its wrists (cm, robot-ik axes: y up, +z
+ * forward, its left on +x). `own` = this robot's body, joint limits and
+ * wrist limits are the ones in this file (the Starforge O1); otherwise the
+ * arm is solved free of them and the robot's own retargeting applies its
+ * limits and body (robot-g1.ts). `gap` scales the person's wrist-to-wrist
+ * distance when the hands are together (the robot's size against a
+ * person's).
+ */
+export interface ReachBody {
+  shoulderHalf: number;
+  shoulder: Vec3;
+  upper: number;
+  fore: number;
+  /** Wrist to palm centre. */
+  palm: number;
+  own: boolean;
+  gap: number;
+  /** For a body that isn't `own`: does this arm pose keep clear of that robot's body? */
+  clear?: (side: ArmSide, frames: ArmFrames, waist: number, lean: number) => boolean;
+  /** That robot's own joint angles for an arm pose; `prev` = the previous moment's (continuity). */
+  joints?: (side: ArmSide, frames: ArmFrames, waist: number, lean: number, prev: number[] | null) => number[];
+}
+const shoulderOf = (body: ReachBody, side: ArmSide): Vec3 => [body.shoulder[0] + body.shoulderHalf * (side === "left" ? 1 : -1), body.shoulder[1], body.shoulder[2]];
+/** Starforge O1: from the CAD model (robot.bin, cm). */
+export const O1_REACH: ReachBody = { shoulderHalf: LEFT_JOINTS.shoulder[0] - MID_X, shoulder: [MID_X, LEFT_JOINTS.shoulder[1], LEFT_JOINTS.shoulder[2]], upper: ROBOT.upper, fore: ROBOT.fore, palm: ROBOT.palm, own: true, gap: 1 };
+/**
+ * Unitree G1 (Unitree's URDF, g1_29dof_rev_1_0, in cm): shoulder roll axis
+ * 14.4 cm off the middle, shoulder to elbow 18.5, elbow to the wrist's last
+ * joint 18.4; the Inspire hand's palm centre about 9 cm on. About 80 % of a
+ * person's size.
+ */
+export const G1_REACH: ReachBody = { shoulderHalf: 14.4, shoulder: [0, 0, 0], upper: 18.5, fore: 18.4, palm: 9, own: false, gap: 0.8 };
+
+/** The person's wrist relative to their own shoulder (cm, robot axes); null = no forearm IMU. */
+function personWrist(side: ArmSide, t: ArmTargets): Vec3 | null {
+  if (!t.fore) return null;
+  const u = upperArmPrior(side, t.fore);
+  return [0, 1, 2].map((i) => PERSON.upper * u[i] + PERSON.fore * t.fore![i]) as Vec3;
+}
+
+/** Where each robot wrist goes (upper body's frame, the body's cm) for both arms' targets; null = that arm has no goal. */
+export function wristGoals(left: ArmTargets | null, right: ArmTargets | null, body: ReachBody = O1_REACH): Record<ArmSide, Vec3 | null> {
+  const scale = (body.upper + body.fore) / (PERSON.upper + PERSON.fore);
+  const pw = { left: left && personWrist("left", left), right: right && personWrist("right", right) };
+  const goal = (side: ArmSide): Vec3 | null => {
+    const w = pw[side];
+    if (!w) return null;
+    const S = shoulderOf(body, side);
+    return [S[0] + scale * w[0], S[1] + scale * w[1], S[2] + scale * w[2]];
+  };
+  const out = { left: goal("left"), right: goal("right") };
+  if (!out.left || !out.right) return out;
+  // Hands together: the robot's palms as far apart as the person's (scaled to the robot's size).
+  // Each robot hand is its own length, so the wrists are placed for that: wrist gap = palm gap - the hands' difference.
+  const hl = mvec(left!.hand ?? IDENTITY, DOWN);
+  const hr = mvec(right!.hand ?? IDENTITY, DOWN);
+  const l: Vec3 = [0, 1, 2].map((i) => (i === 0 ? PERSON.half : 0) + pw.left![i] + PERSON.palm * hl[i]) as Vec3;
+  const r: Vec3 = [0, 1, 2].map((i) => (i === 0 ? -PERSON.half : 0) + pw.right![i] + PERSON.palm * hr[i]) as Vec3;
+  const gap = Math.hypot(l[0] - r[0], l[1] - r[1], l[2] - r[2]);
+  const w = Math.min(1, Math.max(0, (TOGETHER_NONE - gap) / (TOGETHER_NONE - TOGETHER_FULL)));
+  if (!w) return out;
+  const mid: Vec3 = [0, 1, 2].map((i) => (out.left![i] + out.right![i]) / 2) as Vec3;
+  const half: Vec3 = [0, 1, 2].map((i) => ((out.left![i] - out.right![i]) * (1 - w) + ((l[i] - r[i]) * body.gap - body.palm * (hl[i] - hr[i])) * w) / 2) as Vec3;
+  return { left: [mid[0] + half[0], mid[1] + half[1], mid[2] + half[2]], right: [mid[0] - half[0], mid[1] - half[1], mid[2] - half[2]] };
+}
+
+/** Swivel search: step, how much hand error (deg) a degree of swivel away from the preferred one is worth, continuity. */
+const REACH_STEP = 12 * D;
+const REACH_HAND_DEG = 4;
+const REACH_SWIVEL = 50 * D;
+const REACH_KEEP = 20 * D;
+/** Goal moved forward (cm) when the hand itself, where the goal puts it, would be in the body. */
+const REACH_FORWARD = [4, 8, 12, 18, 26];
+
+export interface ReachSolution extends Solution {
+  /** Upper-arm direction, for the next moment's continuity (solveReach `prevUpper`). */
+  upperDir: Vec3;
+}
+
+/**
+ * Solve one arm of `body` so its wrist is at `goal` (wristGoals) with the
+ * hand as the IMU has it. The elbow angle follows from the shoulder-wrist distance (law
+ * of cosines). The one free choice, how the elbow swivels about the
+ * shoulder-wrist line, is searched all the way round: the swivel that keeps
+ * the hand's orientation within the wrist's limits, stays out of the body
+ * and within the shoulder's range, and is nearest both the person's forearm
+ * direction (with the elbow a little low) and the previous moment's arm
+ * (`prevUpper`, so the arm never flips between two equally good poses). If
+ * the hand itself would be in the body, the goal moves forward by the least
+ * that clears it. Goals out of reach put the wrist as near as it gets. Only
+ * if nothing clears is the arm solved without a goal (solveArm).
+ */
+export function solveReach(side: ArmSide, t: ArmTargets, turns = 0, waist = 0, lean = 0, goal: Vec3 | null = null, prevUpper: Vec3 | null = null, body: ReachBody = O1_REACH): ReachSolution {
+  const plain = (): ReachSolution => {
+    const sol = solveArm(side, t, turns, waist, lean);
+    return { ...sol, upperDir: mvec(sol.frames.upper, DOWN) };
+  };
+  if (!goal || !t.fore || !t.hand) return plain();
+  const base = armBase(side, t)!;
+  const a0 = wristEuler(base.fore4, t.hand).a;
+  const wrist: Wrist = { target: t.hand, twist: a0 + 2 * Math.PI * turns, ref: base.fore4 };
+  const S = shoulderOf(body, side);
+  const a = body.upper;
+  const b = body.fore;
+  const dMin = Math.sqrt(a * a + b * b + 2 * a * b * Math.cos(ELBOW_MAX)) + 0.01;
+  const dMax = a + b - 0.01;
+  const handErr = (hand: Mat3) => Math.hypot(...logMat(mmul(t.hand!, mT(hand)))) / D;
+
+  const attempt = (g: Vec3): ReachSolution | null => {
+    let v: Vec3 = [g[0] - S[0], g[1] - S[1], g[2] - S[2]];
+    const d = Math.min(dMax, Math.max(dMin, Math.hypot(v[0], v[1], v[2])));
+    const n = norm(v);
+    v = [n[0] * d, n[1] * d, n[2] * d];
+    const elbow = Math.acos(Math.max(-1, Math.min(1, (d * d - a * a - b * b) / (2 * a * b))));
+    const alpha = Math.acos(Math.max(-1, Math.min(1, (a * a + d * d - b * b) / (2 * a * d))));
+    // Swivel 0: the elbow away from the forearm's direction, a little low (the person's arm).
+    const pg: Vec3 = [t.fore![0], t.fore![1] + ELBOW_LOW, t.fore![2]];
+    let off: Vec3 = [-(pg[0] - n[0] * dot(pg, n)), -(pg[1] - n[1] * dot(pg, n)), -(pg[2] - n[2] * dot(pg, n))];
+    if (Math.hypot(off[0], off[1], off[2]) < 1e-6) off = cross(n, [1, 0, 0]);
+    const e1 = norm(off);
+    const e2 = cross(n, e1);
+    const at = (phi: number) => {
+      const c = Math.cos(phi);
+      const sn = Math.sin(phi);
+      const r: Vec3 = [e1[0] * c + e2[0] * sn, e1[1] * c + e2[1] * sn, e1[2] * c + e2[2] * sn];
+      const u = norm([n[0] * Math.cos(alpha) + r[0] * Math.sin(alpha), n[1] * Math.cos(alpha) + r[1] * Math.sin(alpha), n[2] * Math.cos(alpha) + r[2] * Math.sin(alpha)]);
+      const fo = norm([v[0] - u[0] * a, v[1] - u[1] * a, v[2] - u[2] * a]);
+      const upper = upperFrame(fo, u);
+      const fore4 = mmul(upper, rx(-elbow));
+      const w = finishWrist(side, fore4, wrist, body.own);
+      const err = handErr(w.hand);
+      const keep = prevUpper ? angleOf(u, prevUpper) / REACH_KEEP : 0;
+      const cost = (err / REACH_HAND_DEG) ** 2 + (wrapPi(phi) / REACH_SWIVEL) ** 2 + keep * keep;
+      return { phi, u, upper, fore4, elbow, w, err, cost };
+    };
+    type C = ReturnType<typeof at>;
+    const clear = (c: C) =>
+      body.own
+        ? shoulderAngles(side, c.upper).q1 >= LIMITS[0][0] && penetration(side, c.upper, c.w.fore, c.w.hand, waist, 0, lean) <= 0
+        : !body.clear || body.clear(side, { upper: c.upper, fore: c.w.fore, hand: c.w.hand }, waist, lean);
+    const all: C[] = [];
+    for (let phi = -Math.PI; phi < Math.PI - 1e-9; phi += REACH_STEP) all.push(at(phi));
+    all.sort((x, y) => x.cost - y.cost);
+    const best = all.find(clear);
+    if (!best) return null;
+    // Refine within one step either side (golden section on the cost); kept only if it is still clear.
+    let lo = best.phi - REACH_STEP;
+    let hi = best.phi + REACH_STEP;
+    let pick = best;
+    for (let i = 0; i < 6; i++) {
+      const m1 = at(lo + (hi - lo) * 0.382);
+      const m2 = at(lo + (hi - lo) * 0.618);
+      if (m1.cost < pick.cost) pick = m1;
+      if (m2.cost < pick.cost) pick = m2;
+      if (m1.cost <= m2.cost) hi = lo + (hi - lo) * 0.618;
+      else lo = lo + (hi - lo) * 0.382;
+    }
+    if (pick !== best && !clear(pick)) pick = best;
+    const { q1, q2, q3 } = shoulderAngles(side, pick.upper);
+    return {
+      q: [q1, q2, q3, pick.elbow, pick.w.q5, pick.w.q6, pick.w.q7],
+      frames: { upper: pick.upper, fore: pick.w.fore, hand: pick.w.hand },
+      foreErrDeg: angleOf(mvec(pick.w.fore, DOWN), t.fore!) / D,
+      handErrDeg: pick.err,
+      blocked: false,
+      upperDir: pick.u,
+    };
+  };
+
+  const first = attempt(goal);
+  if (first) return first;
+  for (const dz of REACH_FORWARD) {
+    const r = attempt([goal[0], goal[1], goal[2] + dz]);
+    if (r) return r;
+  }
+  return plain();
 }

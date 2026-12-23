@@ -124,31 +124,34 @@ function RobotCanvas({ model, gloves, clock, view, resetKey }: { model: RobotMod
     if (ready) robotRef.current?.setView(view);
   }, [view, resetKey, ready]);
 
-  // Body heading and twist continuity: one pass per set of gloves, in slices.
+  // Body heading, twist continuity and the solved arm path: one pass per set of gloves
+  // and robot (the path is solved for this robot's proportions and body), in slices.
   useEffect(() => {
+    const robot = robotRef.current;
+    if (!ready || !robot) return;
     let cancelled = false;
-    prepare(gloves, () => cancelled)
+    prepare(gloves, () => cancelled, robot.reachBody())
       .then((p) => !cancelled && p && setPreparedFor({ gloves, p }))
       .catch((e: unknown) => !cancelled && setErr(e instanceof Error ? e.message : String(e)));
     return () => {
       cancelled = true;
     };
-  }, [gloves]);
+  }, [gloves, ready]);
 
-  // Pose on every clock tick where a glove sample changes.
+  // Pose on every clock tick (the arms are interpolated along the solved path, so they move smoothly at any frame rate).
   useEffect(() => {
     if (!ready || !prepared) return;
-    const last: Record<ArmSide, number> = { left: -2, right: -2 };
+    let lastMs = NaN;
     let lastUi = 0;
     const update = (force = false) => {
       const robot = robotRef.current;
       if (!robot) return;
+      const ms = clock.state.timeMs;
+      if (!force && ms === lastMs) return;
+      lastMs = ms;
       const idx = { left: -1, right: -1 } as Record<ArmSide, number>;
-      for (const side of SIDES) idx[side] = gloves[side]?.indexAt(clock.state.timeMs) ?? -1;
-      if (!force && idx.left === last.left && idx.right === last.right) return;
-      last.left = idx.left;
-      last.right = idx.right;
-      const m = momentAt(prepared, gloves, idx);
+      for (const side of SIDES) idx[side] = gloves[side]?.indexAt(ms) ?? -1;
+      const m = momentAt(prepared, gloves, idx, ms);
       const st = m.status;
       robot.pose(m);
       const now = performance.now();

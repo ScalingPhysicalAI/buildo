@@ -26,7 +26,7 @@ import type * as T from "three";
 import { withBase } from "@/lib/base-path";
 
 import { G1Retarget, type G1File, parseG1, rpyMat } from "./robot-g1";
-import { type ArmSide, FINGER_NAMES, fingerAngles, fingerJoints, matToQuat } from "./robot-ik";
+import { type ArmSide, FINGER_NAMES, fingerAngles, fingerJoints, G1_REACH, matToQuat, O1_REACH, type ReachBody } from "./robot-ik";
 import type { Moment } from "./robot-motion";
 
 type Three = typeof import("three");
@@ -126,6 +126,17 @@ export class Robot3D {
     r.setColors(colors);
     controls.addEventListener("change", () => r.render());
     return r;
+  }
+
+  /** How the arm motion places this robot's wrists (its proportions; for the G1, its own body). */
+  reachBody(): ReachBody {
+    const g1 = this.g1;
+    if (!g1) return O1_REACH;
+    return {
+      ...G1_REACH,
+      clear: (side, frames, waist, lean) => g1.retarget.clearOf(side, frames, waist, lean),
+      joints: (side, frames, waist, lean, prev) => g1.retarget.arm(side, frames, waist, lean, prev),
+    };
   }
 
   private lights() {
@@ -320,7 +331,7 @@ export class Robot3D {
     const { retarget, joints } = this.g1!;
     const fingers = { left: [], right: [] } as Record<ArmSide, (number[] | null)[]>;
     for (const side of SIDES) fingers[side] = m.rotations[side] ? fingerAngles(side, m.rotations[side]!) : [];
-    const q = retarget.pose({ waist: m.waist, lean: m.lean, arms: m.arms, fingers });
+    const q = retarget.pose({ waist: m.waist, lean: m.lean, arms: m.arms, joints: m.joints, fingers });
     const set = (j: G1SceneJoint, v: number) => {
       j.group.quaternion.setFromAxisAngle(j.axis, v);
       for (const f of j.followers) set(f.j, v * f.mul + f.off);

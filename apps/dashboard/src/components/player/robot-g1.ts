@@ -94,20 +94,31 @@ function boxDistance(p: Vec3, [lo, hi]: Box): number {
   return -Math.min(p[0] - lo[0], hi[0] - p[0], p[1] - lo[1], hi[1] - p[1], p[2] - lo[2], hi[2] - p[2]);
 }
 
-/** Of several joint sets giving the same rotation, each angle wrapped into range, the one least outside the limits. */
-function pick(cands: number[][], lims: [number, number][]): number[] {
+/**
+ * Of several joint sets giving the same rotation, each angle wrapped into
+ * range, the one least outside the limits; among those equally inside, the
+ * one nearest `prev` (the previous moment's angles), so the arm never flips
+ * between two equivalent solutions.
+ */
+function pick(cands: number[][], lims: [number, number][], prev: number[] | null = null): number[] {
   const over = (x: number, [lo, hi]: [number, number]) => Math.max(lo - x, 0, x - hi);
   let best = cands[0];
-  let bestOver = Infinity;
+  let bestKey = [Infinity, Infinity];
   for (const cand of cands) {
     const s = cand.map((v, i) => {
       let w = v;
-      for (const k of [-2, -1, 1, 2]) if (over(v + k * 2 * Math.PI, lims[i]) < over(w, lims[i])) w = v + k * 2 * Math.PI;
+      for (const k of [-2, -1, 1, 2]) {
+        const x = v + k * 2 * Math.PI;
+        const o = over(x, lims[i]);
+        const ow = over(w, lims[i]);
+        if (o < ow - 1e-9 || (o <= ow + 1e-9 && prev && Math.abs(x - prev[i]) < Math.abs(w - prev[i]))) w = x;
+      }
       return w;
     });
     const o = s.reduce((acc, v, i) => acc + over(v, lims[i]), 0);
-    if (o < bestOver - 1e-9) {
-      bestOver = o;
+    const dist = prev ? s.reduce((acc, v, i) => acc + (v - prev[i]) ** 2, 0) : 0;
+    if (o < bestKey[0] - 1e-9 || (o <= bestKey[0] + 1e-9 && dist < bestKey[1])) {
+      bestKey = [o, dist];
       best = s;
     }
   }
@@ -210,7 +221,7 @@ export class G1Retarget {
   }
 
   /** The G1 arm joints that reach the given link orientations (robot-ik frames), shoulder rolled out by `outward`. */
-  private solve(a: ArmChain, f: ArmFrames, outward: number): number[] {
+  private solve(a: ArmChain, f: ArmFrames, outward: number, prev: number[] | null = null): number[] {
     const j = a.joints;
     const lim = (i: number) => j[i].limit ?? [-Math.PI, Math.PI];
     const U = mmul(toUrdf(f.upper), a.rest.upper);
@@ -224,7 +235,7 @@ export class G1Retarget {
     const y1 = Math.atan2(m[2], m[8]);
     const y3 = Math.atan2(m[3], m[4]);
     // Both Euler solutions of the same rotation: the one Unitree's limits allow.
-    const shoulder = pick([[y1, c - b, y3], [y1 + Math.PI, Math.PI - c - b, y3 + Math.PI]], [lim(0), lim(1), lim(2)]);
+    const shoulder = pick([[y1, c - b, y3], [y1 + Math.PI, Math.PI - c - b, y3 + Math.PI]], [lim(0), lim(1), lim(2)], prev && prev.slice(0, 3));
     const q = [...shoulder.map((v, i) => clampTo(v, lim(i))), 0, 0, 0, 0];
     if (outward) {
       // Rolled out to clear the body: the upper arm moves, so the shoulder's yaw (which turns the elbow's
@@ -238,7 +249,7 @@ export class G1Retarget {
       const el = Math.atan2(-d[2], h);
       // Two ways to reach it (yaw half a turn round, elbow mirrored): within the limits, nearest the unrolled yaw.
       const cands = [[yaw, el], [yaw + Math.PI, Math.PI - el]].sort((x, y) => Math.abs(angDiff(x[0], q[2])) - Math.abs(angDiff(y[0], q[2])));
-      const [q3, q4] = pick(cands, [lim(2), lim(3)]);
+      const [q3, q4] = pick(cands, [lim(2), lim(3)], prev && prev.slice(2, 4));
       q[2] = clampTo(q3, lim(2));
       q[3] = clampTo(q4, lim(3));
     }
@@ -256,15 +267,21 @@ export class G1Retarget {
     const p = Math.atan2(w[2], Math.hypot(w[0], w[1]));
     const yw = Math.atan2(-w[1], w[0]);
     // Both Euler solutions of the same rotation: the one Unitree's limits allow.
-    const wrist = pick([[r, p, yw], [r + Math.PI, Math.PI - p, yw + Math.PI]], [lim(4), lim(5), lim(6)]);
+    const wrist = pick([[r, p, yw], [r + Math.PI, Math.PI - p, yw + Math.PI]], [lim(4), lim(5), lim(6)], prev && prev.slice(4, 7));
     wrist.forEach((v, i) => (q[4 + i] = clampTo(v, lim(4 + i))));
     return q;
   }
 
   /** G1 arm joint values for robot-ik's solved arm, kept out of the body. */
-  arm(side: ArmSide, f: ArmFrames, waist: number, lean: number): number[] {
+  /** Whether the arm posed after these link frames (without rolling the shoulder out) keeps clear of the G1's body. */
+  clearOf(side: ArmSide, f: ArmFrames, waist: number, lean: number): boolean {
+    return this.penetration(side, this.solve(this.arms[side], f, 0), waist, lean) <= 0;
+  }
+
+  /** One arm's 7 joint angles for these link frames, clear of the body; `prev` = the previous moment's (continuity). */
+  arm(side: ArmSide, f: ArmFrames, waist: number, lean: number, prev: number[] | null = null): number[] {
     const a = this.arms[side];
-    const q = this.solve(a, f, 0);
+    const q = this.solve(a, f, 0, prev);
     const pen0 = this.penetration(side, q, waist, lean);
     if (pen0 <= 0) return q;
     // Roll the shoulder out by the least that clears the body (search, then refine).
@@ -272,7 +289,7 @@ export class G1Retarget {
     let hi = -1;
     let best = { q, pen: pen0 };
     for (let d = 5 * D; d <= 60 * D + 1e-9; d += 5 * D) {
-      const qd = this.solve(a, f, d);
+      const qd = this.solve(a, f, d, prev);
       const pen = this.penetration(side, qd, waist, lean);
       if (pen <= 0) {
         hi = d;
@@ -284,23 +301,25 @@ export class G1Retarget {
     if (hi < 0) return best.q;
     for (let k = 0; k < 6; k++) {
       const mid = (lo + hi) / 2;
-      if (this.penetration(side, this.solve(a, f, mid), waist, lean) <= 0) hi = mid;
+      if (this.penetration(side, this.solve(a, f, mid, prev), waist, lean) <= 0) hi = mid;
       else lo = mid;
     }
-    return this.solve(a, f, hi);
+    return this.solve(a, f, hi, prev);
   }
 
   /**
-   * The whole pose: waist, both arms, both Inspire hands. `fingers` is
-   * robot-ik's fingerAngles per side (null = straight).
+   * The whole pose: waist, both arms, both Inspire hands. `joints` = the
+   * arms' joint angles already solved along the recording (robot-motion's
+   * path), else they are solved from `arms`. `fingers` is robot-ik's
+   * fingerAngles per side (null = straight).
    */
-  pose(p: { waist: number; lean: number; arms: Record<ArmSide, ArmFrames>; fingers: Record<ArmSide, (number[] | null)[]> }): G1Pose {
+  pose(p: { waist: number; lean: number; arms: Record<ArmSide, ArmFrames>; joints?: Record<ArmSide, number[] | null>; fingers: Record<ArmSide, (number[] | null)[]> }): G1Pose {
     const out: G1Pose = {};
     const lim = (n: string, v: number) => clampTo(v, this.byName.get(n)?.limit ?? [-Math.PI, Math.PI]);
     out.waist_yaw_joint = lim("waist_yaw_joint", p.waist);
     out.waist_pitch_joint = lim("waist_pitch_joint", p.lean);
     for (const side of ["left", "right"] as ArmSide[]) {
-      const q = this.arm(side, p.arms[side], out.waist_yaw_joint, out.waist_pitch_joint);
+      const q = p.joints?.[side] ?? this.arm(side, p.arms[side], out.waist_yaw_joint, out.waist_pitch_joint);
       ARM.forEach((n, i) => (out[`${side}_${n}_joint`] = q[i]));
       const H = side === "left" ? "L" : "R";
       const f = p.fingers[side] ?? [];
