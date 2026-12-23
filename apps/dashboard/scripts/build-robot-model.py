@@ -50,8 +50,17 @@ CENTRE_X = 23.1
 JOINTS_LEFT = {"shoulder": (40.1, 128.2, 17.7), "elbow": (40.6, 106.2, 17.7), "wrist": (40.8, 92.1, 17.7)}
 # The upper body turns about the lift column's centre line; the chest starts at y 93.5.
 WAIST = (CENTRE_X, 93.5, 17.7)
-# Triangles kept per link (the CAD arm and hand parts are very dense).
-BUDGET = {"torso": 45000, "column": 25000, "upper": 12000, "fore": 9000, "hand": 20000, "1": 700, "2": 700, "3": 700}
+# Triangles kept in all, shared out by visible surface: each CAD part is reduced on its own (no welding
+# across parts), so plates keep their flat faces and edges instead of collapsing into dents and slivers.
+TOTAL_TRIS = 200_000
+# Every part keeps at least this many triangles (or all it has); the finger phalanges keep at least 400.
+MIN_PART_TRIS = 48
+MIN_FINGER_TRIS = 400
+# Parts smaller than this (cm, bounding-box diagonal) are screws, nuts and pins: hidden at any viewing
+# distance (2300 of the 2800 parts, 22 % of the triangles, 0.1 % of the surface), so they are left out.
+SMALL_PART = 1.2
+# Quadric decimation aggressiveness (fast-simplification; lower = closer to the original shape).
+AGGRESSION = 5
 FINGERS = ["thumb", "index", "middle", "ring", "pinky"]
 # Left hand: finger lanes (z) and the line the fingers hang on (x).
 LANES = {"index": 21.1, "middle": 18.8, "ring": 16.6, "pinky": 14.1}
@@ -209,25 +218,43 @@ def main(src, out):
         offset += len(b)
         return start
 
+    lo, hi = part_boxes(V, F, part)
+    diag = np.linalg.norm(hi - lo, axis=1)
+    tri = V[F]
+    area = 0.5 * np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1)
+    part_area = np.bincount(part, area, minlength=len(diag))
+    part_link = per_part
+    finger = np.array([str(n).count(".") == 2 for n in part_link])
+    keep_part = (diag >= SMALL_PART) | finger
+    per_area = TOTAL_TRIS / part_area[keep_part].sum()
+    order = np.argsort(part, kind="stable")
+    bounds = np.searchsorted(part[order], np.arange(len(diag) + 1))
+    print(f"parts kept {keep_part.sum()} of {len(diag)}", file=sys.stderr)
+
     for name in names:
-        in_link = link == name
-        total = int(in_link.sum())
         for m in ("silver", "black", "gloss", "acrylic"):
-            sel = in_link & (mat == m)
-            if not sel.any():
+            parts = [g for g in np.unique(part[(link == name) & (mat == m)]) if keep_part[g]]
+            if not parts:
                 continue
-            v, f = compact(V, F[sel])
-            # The link's triangle budget, shared by its materials in proportion.
-            budget = max(200, BUDGET[name.split(".")[-1]] * int(sel.sum()) // total)
-            if len(f) > budget:
-                v, f = fast_simplification.simplify(v.astype(np.float32), f.astype(np.int32), target_reduction=1 - budget / len(f))
-            v = np.asarray(v, np.float32)
-            f = np.asarray(f)
+            vs, fs, nv = [], [], 0
+            for g in parts:
+                v, f = compact(V, F[order[bounds[g]:bounds[g + 1]]])
+                if not len(f):
+                    continue
+                floor = MIN_FINGER_TRIS if finger[g] else MIN_PART_TRIS
+                budget = int(max(floor, part_area[g] * per_area))
+                if len(f) > budget:
+                    v, f = fast_simplification.simplify(v.astype(np.float32), f.astype(np.int32), target_reduction=1 - budget / len(f), agg=AGGRESSION)
+                vs.append(np.asarray(v, np.float32))
+                fs.append(np.asarray(f) + nv)
+                nv += len(v)
+            v = np.concatenate(vs)
+            f = np.concatenate(fs)
             bits = 16 if len(v) < 65536 else 32
             p = put(v.tobytes())
             i = put(f.astype(np.uint16 if bits == 16 else np.uint32).tobytes())
             meta["links"].append({"name": name, "mat": m, "pos": [p, len(v)], "idx": [i, f.size, bits]})
-            print(f"{name:14s} {m:8s} {len(v):7d} verts {len(f):7d} tris", file=sys.stderr)
+            print(f"{name:14s} {m:8s} {len(parts):4d} parts {len(v):7d} verts {len(f):7d} tris", file=sys.stderr)
     js = json.dumps(meta, separators=(",", ":")).encode()
     js += b" " * (-(8 + len(js)) % 4)
     with open(out, "wb") as fh:
