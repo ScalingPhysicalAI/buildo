@@ -15,7 +15,7 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="relative min-h-dvh overflow-hidden">
       <div className="relative mx-auto flex min-h-dvh max-w-6xl flex-col px-4 sm:px-6">
-        <header className="flex items-center gap-3 py-5">
+        <header className="relative z-10 flex items-center gap-3 py-5">
           <Link href="/welcome" aria-label={`${BRAND.name} home`}>
             <BrandLogo size="md" />
           </Link>

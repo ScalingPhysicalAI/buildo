@@ -169,6 +169,15 @@ body {
     border: 1px solid var(--line);
     border-radius: var(--r-2);
   }
+  /* Faint measurement grid behind the app and the public pages. */
+  .grid-bg {
+    background-color: var(--bg);
+    background-image:
+      linear-gradient(color-mix(in srgb, var(--line) 45%, transparent) 1px, transparent 1px),
+      linear-gradient(90deg, color-mix(in srgb, var(--line) 45%, transparent) 1px, transparent 1px);
+    background-size: 48px 48px;
+    background-position: -1px -1px;
+  }
   .input {
     width: 100%;
     background: var(--surface-2);
