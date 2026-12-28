@@ -87,7 +87,9 @@ export function fillMissingImus(track: GloveTrack, cal: Calibration): FilledGlov
     data.set(q, at(i, s));
   };
   for (let i = 0; i < track.count; i++) {
-    const palm = bone(i, PALM) ?? ([1, 0, 0, 0] as Quat);
+    // The bend is relative to the back of the hand: without the palm IMU there's nothing to measure it from.
+    const palm = bone(i, PALM);
+    if (!palm) continue;
     for (let f = 0; f < 5; f++) {
       const inner = 2 * f;
       const outer = inner + 1;

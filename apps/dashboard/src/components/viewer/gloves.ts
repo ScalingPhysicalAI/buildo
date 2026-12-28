@@ -18,8 +18,6 @@ export interface GloveSide {
   track: GloveTrack;
   cal: Calibration;
   scale: FsrScale;
-  /** Where the pressure readings come from: the glove's FSRs, or the estimate (reviewed = from a video review). */
-  tactile: "sensor" | "estimated" | "reviewed";
   span: Span;
   durationMs: number;
   /** Sample index showing at video time `ms` (-1 = none). */
@@ -30,25 +28,47 @@ export interface GloveSide {
 
 export type GloveSides = Partial<Record<Side, GloveSide>>;
 
+/** `value`, once it has stopped changing for `ms`. */
+function useSettled<T>(value: T, ms: number): T {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setSettled(value), ms);
+    return () => clearTimeout(t);
+  }, [value, ms]);
+  return settled;
+}
+
 export function useGloveSides(p: EpisodePlayer): GloveSides {
-  const { manifest, gloves, offsetMs } = p;
-  // Heavy per-track work (calibration, pressure range) only when tracks change.
-  const base = useMemo(() => {
-    const out: Partial<Record<Side, Pick<GloveSide, "track" | "cal" | "scale" | "tactile">>> = {};
+  const { manifest, gloves } = p;
+  // Dragging the glove offset slider would otherwise redo the pressure
+  // estimate, the robot's arm solve and the timeline on every step.
+  const offsetMs = useSettled(p.offsetMs, 250);
+  // Calibration and filled-in IMUs only when the tracks change.
+  const calibrated = useMemo(() => {
+    const out: Partial<Record<Side, { track: GloveTrack; cal: Calibration }>> = {};
     for (const side of ["left", "right"] as Side[]) {
       const sent = gloves[side];
       if (!sent || !manifest) continue;
       const saved = manifest.gloves[side];
-      let track = sent;
-      let cal = appCalibration(track, saved.calibration, saved.bootId) ?? calibrate(track);
-      if (IMU_ESTIMATE) ({ track, cal } = fillMissingImus(track, cal));
-      if (TACTILE_ESTIMATE) {
-        const e = estimateTactile(track, side, cal, manifest.id, (g) => videoTimeOf(g, saved.video, saved.durationMs ?? 0, 0));
-        out[side] = { track: e.track, cal: e.cal, scale: e.scale, tactile: e.reviewed ? "reviewed" : "estimated" };
-      } else out[side] = { track, cal, scale: fsrScale(track, cal.fsrBaseline), tactile: "sensor" };
+      const cal = appCalibration(sent, saved.calibration, saved.bootId) ?? calibrate(sent);
+      out[side] = IMU_ESTIMATE ? fillMissingImus(sent, cal) : { track: sent, cal };
     }
     return out;
   }, [gloves, manifest]);
+  // Reviewed contacts are on the video clock, so the estimate follows the glove offset.
+  const base = useMemo(() => {
+    const out: Partial<Record<Side, Pick<GloveSide, "track" | "cal" | "scale">>> = {};
+    for (const side of ["left", "right"] as Side[]) {
+      const c = calibrated[side];
+      if (!c || !manifest) continue;
+      const { track, cal } = c;
+      const saved = manifest.gloves[side];
+      if (TACTILE_ESTIMATE) {
+        out[side] = estimateTactile(track, side, cal, manifest.id, (g) => videoTimeOf(g, saved.video, saved.durationMs ?? 0, offsetMs));
+      } else out[side] = { track, cal, scale: fsrScale(track, cal.fsrBaseline) };
+    }
+    return out;
+  }, [calibrated, manifest, offsetMs]);
 
   return useMemo(() => {
     const out: GloveSides = {};
@@ -68,11 +88,6 @@ export function useGloveSides(p: EpisodePlayer): GloveSides {
     }
     return out;
   }, [base, manifest, offsetMs]);
-}
-
-/** The gloves that have data, left first. */
-export function sidesList(g: GloveSides): GloveSide[] {
-  return (["left", "right"] as Side[]).map((s) => g[s]).filter((x): x is GloveSide => !!x);
 }
 
 /**

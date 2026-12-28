@@ -187,7 +187,8 @@ function contactsFromMotion(track: GloveTrack, curls: Float32Array, videoMs: Flo
   for (let i = 0; i < n; i++) {
     const c = closure(i).filter((x) => !Number.isNaN(x)).sort((a, b) => b - a);
     const score = c.length ? c.slice(0, 3).reduce((a, b) => a + b, 0) / Math.min(3, c.length) : 0;
-    if (score > 0.25 && slow[i] < 1.5 * usual) open ??= { start: videoMs[i], i0: i };
+    // No hand speed (palm and wrist IMUs missing) leaves the fingers alone to decide.
+    if (score > 0.25 && !(slow[i] >= 1.5 * usual)) open ??= { start: videoMs[i], i0: i };
     else close(i);
   }
   close(n - 1);
@@ -198,8 +199,6 @@ export interface EstimatedGlove {
   track: GloveTrack;
   cal: Calibration;
   scale: FsrScale;
-  /** The contacts come from a person reviewing the video (not only from finger motion). */
-  reviewed: boolean;
 }
 
 /**
@@ -229,8 +228,12 @@ export function estimateTactile(
 
   // Samples are in time order and contacts don't overlap: walk both together.
   const sorted = [...contacts].sort((a, b) => a.start - b.start);
+  // Back-to-back contacts are one continuous hold: no fade where they meet.
+  const joined = (a: Contact | undefined, b: Contact | undefined) => !!a && !!b && b.start - a.end < 50;
   let i = 0;
-  for (const c of sorted) {
+  for (const [k, c] of sorted.entries()) {
+    const fadeIn = !joined(sorted[k - 1], c);
+    const fadeOut = !joined(c, sorted[k + 1]);
     while (i < n && videoMs[i] < c.start) i++;
     const first = i;
     let last = first;
@@ -247,7 +250,7 @@ export function estimateTactile(
     const share = SHARE[c.grip];
     for (let j = first; j < last; j++) {
       const ms = videoMs[j];
-      const ramp = smoothstep(0, 150, Math.min(ms - c.start, c.end - ms));
+      const ramp = Math.min(fadeIn ? smoothstep(0, 150, ms - c.start) : 1, fadeOut ? smoothstep(0, 150, c.end - ms) : 1);
       const closed = span.map((s, f) => (s && !Number.isNaN(curls[j * 5 + f]) ? Math.min(1, Math.max(0, (curls[j * 5 + f] - s.a) / s.w)) : NaN));
       const known = closed.filter((x) => !Number.isNaN(x));
       const handClosed = known.length ? known.reduce((x, y) => x + y, 0) / known.length : 0.5;
@@ -286,6 +289,5 @@ export function estimateTactile(
     cal: { ...cal, fsrBaseline: restRows, fsrMax },
     // One fixed scale for every spot, so the shading compares across fingers and recordings.
     scale: { base: restRows, max: Array.from({ length: FINGERS.length }, () => new Array(FSR_CHANNELS).fill(FSR_FULL - FSR_REST)) },
-    reviewed: !!reviewed,
   };
 }
