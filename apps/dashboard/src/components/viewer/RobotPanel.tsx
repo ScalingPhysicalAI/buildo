@@ -181,12 +181,13 @@ const STATUS_TEXT: Record<ArmStatus, string> = {
   "no-glove": "No glove",
   "no-sample": "No sample",
   "no-imu": "No arm IMU",
-  "no-forearm": "Live · no forearm IMU",
-  "no-hand": "Live · no hand IMU",
+  // The arm is still driven (the IK fills in the missing segment), so it's live.
+  "no-forearm": "Live",
+  "no-hand": "Live",
 };
 
 function ArmLabel({ side, s, className }: { side: ArmSide; s: ArmStatus; className: string }) {
-  const tone = s === "live" ? "text-ok" : s === "no-forearm" || s === "no-hand" ? "text-warn" : "text-white/50";
+  const tone = s === "live" || s === "no-forearm" || s === "no-hand" ? "text-ok" : "text-white/50";
   return (
     <div className={`pointer-events-none absolute top-2 max-w-[46%] font-mono text-[10px] leading-snug ${className}`}>
       <div className="font-medium tracking-wider text-white/75 uppercase">{side} arm</div>

@@ -7,7 +7,7 @@ import type { Side } from "@/server/episode-views";
 
 import type { PlayerClock } from "../player/clock";
 import { fsrLevels, heatColor, IMU_SLOTS, rawQuat } from "../player/glove-data";
-import { drawHand, presentCounts, rotations, type View, VIEW0, VIEW_PALM } from "../player/hand";
+import { drawHand, rotations, type View, VIEW0, VIEW_PALM } from "../player/hand";
 import { type Facing, Hand3D } from "../player/hand3d";
 import { type GloveSide, type GloveSides } from "./gloves";
 import { EmptyNote, Panel, Seg } from "./Panel";
@@ -85,7 +85,7 @@ export function HandTrackingPanel({ clock, gloves, className }: { clock: PlayerC
 function HandCanvas({ g, clock, facing, resetKey, taxels }: { g: GloveSide; clock: PlayerClock; facing: Facing; resetKey: number; taxels: boolean }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const handRef = useRef<Hand3D | null>(null);
-  const [status, setStatus] = useState<{ idx: number; imu: number; fsr: number }>({ idx: -1, imu: 0, fsr: 0 });
+  const [status, setStatus] = useState<{ idx: number }>({ idx: -1 });
   const [err, setErr] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const facingRef = useRef(facing);
@@ -158,8 +158,7 @@ function HandCanvas({ g, clock, facing, resetKey, taxels }: { g: GloveSide; cloc
       const now = performance.now();
       if (force || now - lastUi > 120) {
         lastUi = now;
-        const c = i >= 0 ? presentCounts(g.track, i) : { imu: 0, fsr: 0 };
-        setStatus({ idx: i, ...c });
+        setStatus({ idx: i });
       }
     };
     update(true);
@@ -173,7 +172,7 @@ function HandCanvas({ g, clock, facing, resetKey, taxels }: { g: GloveSide; cloc
     <div ref={wrapRef} className="relative min-h-40 min-w-0">
       <div className="pointer-events-none absolute top-2 left-2.5 font-mono text-[10px] leading-snug text-white/75">
         <div className="font-medium tracking-wider uppercase">{g.side} hand</div>
-        {ready && <div>{status.idx >= 0 ? `${status.imu}/12 IMU` : "No sample"}</div>}
+        {ready && status.idx < 0 && <div>No sample</div>}
       </div>
       {(err || !ready) && (
         <div className="absolute inset-0 flex items-center justify-center text-xs text-muted">{err ? `3D view unavailable: ${err}` : "Loading…"}</div>

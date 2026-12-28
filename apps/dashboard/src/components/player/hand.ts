@@ -155,14 +155,6 @@ export function pressures(track: GloveTrack, i: number, cal: Calibration): (numb
   });
 }
 
-export function presentCounts(track: GloveTrack, i: number) {
-  let imu = 0;
-  let fsr = 0;
-  for (let s = 0; s < 12; s++) if (sampleQuat(track, i, s)) imu++;
-  for (let f = 0; f < 5; f++) if (sampleFsr(track, i, f)) fsr++;
-  return { imu, fsr };
-}
-
 export function rotations(track: GloveTrack, i: number, cal: Calibration): (Quat | null)[] {
   // bone = A * (q * rest^-1) * A^-1, A = the sensor's heading about view-up:
   // the app's own formula (GloveHandView rotations()).
