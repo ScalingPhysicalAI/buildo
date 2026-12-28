@@ -17,6 +17,7 @@ import { DASHBOARD, prisma } from "@/server/db";
 import { HttpError } from "@/server/http";
 import { nextToReview } from "@/server/queries";
 import { DeleteEpisode } from "@/components/episode/DeleteEpisode";
+import { PublicSampleToggle } from "@/components/episode/PublicSampleToggle";
 
 export const metadata = { title: "Episode" };
 
@@ -69,6 +70,8 @@ export default async function EpisodePage({ params }: { params: Promise<{ id: st
         </div>
         <div className="ml-auto flex flex-col items-end gap-2">
           <EpisodeStatus pipeline={pipeline} review={review?.status} />
+          {pick && <Badge tone="info">Public sample</Badge>}
+          {canPublish && <PublicSampleToggle episodeId={id} isPublic={!!pick} />}
           {(BRAND.ownsCollectorApp || superAdmin) && <DeleteEpisode episodeId={id} backHref={superAdmin ? "/episodes" : "/queue"} />}
         </div>
       </div>
