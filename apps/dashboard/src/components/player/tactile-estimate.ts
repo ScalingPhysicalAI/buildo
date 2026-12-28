@@ -40,13 +40,16 @@ const SHARE: Record<Grip, number[]> = {
 
 // How the load spreads over the 6 spots of a fingertip, in channel order
 // [centre, lower left, upper left, tip, lower right, upper right]. A spot
-// that doesn't touch the object is 0: the very tip only presses in a pinch
-// or a fingertip touch, never when the pad wraps round or lies flat.
+// that doesn't touch the object is 0. The very tip leads in a pinch or a
+// fingertip touch; in other grips it joins in only when the finger squeezes
+// hard (TIP_SQUEEZE).
 const WRAPPED = [1, 0.85, 0.35, 0, 0.85, 0.35]; // pad round a handle
 const PADS = [1, 0.35, 0.75, 0, 0.35, 0.75]; // pad on the face of a box
 const TIPS = [0.6, 0, 0.8, 1, 0, 0.8]; // fingertip on an edge or a small thing
 const FLAT = [1, 0.6, 0.5, 0, 0.6, 0.5]; // pad flat on a surface
 const TRIGGER = [0.9, 0, 0.8, 0.3, 0, 0.8]; // index pulling a trigger
+/** How much the tip joins in as the finger squeezes past halfway closed (it presses in when the finger curls hard). */
+const TIP_SQUEEZE: Record<Grip, number> = { power: 0.55, trigger: 0.5, wrap: 0.55, hold: 0.7, pinch: 0, support: 0.35, press: 0.4, touch: 0 };
 /** Below this share of full scale a spot counts as not touching. */
 const TOUCH_MIN = 0.03;
 const UPPER = [false, false, true, true, false, true];
@@ -259,9 +262,10 @@ export function estimateTactile(
         // Curling further rolls the load towards the tip; opening rolls it towards the joint.
         const roll = (cl - 0.5) * 0.25;
         for (let pos = 0; pos < FSR_CHANNELS; pos++) {
-          if (!p[pos]) continue;
+          const weight = pos === 3 ? p[pos] + TIP_SQUEEZE[c.grip] * smoothstep(0.5, 1, cl) : p[pos];
+          if (!weight) continue;
           const lean = pos === 1 || pos === 2 ? -LEAN[f] : pos === 4 || pos === 5 ? LEAN[f] : 0;
-          const v = level * p[pos] * (1 + (UPPER[pos] ? roll : LOWER[pos] ? -roll : 0) + lean);
+          const v = level * weight * (1 + (UPPER[pos] ? roll : LOWER[pos] ? -roll : 0) + lean);
           if (v < TOUCH_MIN) continue;
           const ch = f === 0 ? THUMB_SWAP[pos] : pos;
           data[j * GLOVE_STRIDE + base + f * FSR_CHANNELS + ch] = Math.round(FSR_REST + (FSR_FULL - FSR_REST) * Math.min(1, v));
