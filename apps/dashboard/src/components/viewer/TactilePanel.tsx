@@ -60,15 +60,10 @@ export function TactilePanel({ n, clock, gloves, className }: { n?: number; cloc
       {!sides.length ? (
         <EmptyNote>No glove data in this episode.</EmptyNote>
       ) : (
-        <div className="flex flex-1 flex-col gap-3 p-2.5">
-          <div className="grid content-start gap-3 [@media(min-width:1800px)]:grid-cols-2">
-            {sides.map((s) => (
-              <TactileTable key={s} g={gloves[s]!} clock={clock} />
-            ))}
-          </div>
-          <p className="text-[10.5px] leading-snug text-muted">
-            Each fingertip has 6 pressure spots, as you see them looking at the palm with the finger pointing up: the tip, upper left and right, the middle of the pad, and lower left and right (nearest the joint). The dot over each column marks its spot.
-          </p>
+        <div className="grid flex-1 content-start gap-3 p-2.5 [@media(min-width:1800px)]:grid-cols-2">
+          {sides.map((s) => (
+            <TactileTable key={s} g={gloves[s]!} clock={clock} />
+          ))}
         </div>
       )}
     </Panel>
