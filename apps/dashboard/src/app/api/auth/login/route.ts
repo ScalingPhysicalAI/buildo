@@ -3,7 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 
 import { audit } from "@/server/audit";
-import { createSession, dummyHash, gateFor, hashPassword, readSession, verifyPassword } from "@/server/auth";
+import { createSession, destroySession, dummyHash, gateFor, hashPassword, readSession, verifyPassword } from "@/server/auth";
 import { DASHBOARD, prisma } from "@/server/db";
 import { body, clientIp, handler, HttpError, json } from "@/server/http";
 import { loginThrottled } from "@/server/rate-limit";
@@ -30,6 +30,8 @@ export const POST = handler(async (req: Request) => {
     throw new HttpError(403, "Your account has been disabled. Contact your super admin.");
   }
 
+  // A fresh session token on every sign-in; any token this browser held before is revoked.
+  await destroySession();
   await createSession(staff.id);
   await prisma.staffUser.update({ where: { id: staff.id }, data: { lastLoginAt: new Date() } });
   await audit(staff.id, "auth.login", { ip });

@@ -102,7 +102,10 @@ export async function publicSample(id: string): Promise<PublicSample> {
 
 /** The player's manifest for a sample, with nothing about who recorded it. */
 export function publicManifest(s: PublicSample): EpisodeManifest {
-  return { ...toEpisodeManifest({ ...s, user: { id: "", name: "", email: "" } }, s.manifest), episodeName: null, environment: null };
+  const m = toEpisodeManifest({ ...s, user: { id: "", name: "", email: "" } }, s.manifest);
+  // The public viewer needs none of the device pairing ids, decrypt warnings or board diagnostics.
+  const decrypt = { ...m.decrypt, glassesPair: null, glovesPair: { left: null, right: null }, warnings: [] };
+  return { ...m, episodeName: null, environment: null, decrypt, boardSummary: null, events: m.events.map((e) => ({ ...e, detail: undefined })) };
 }
 
 /** Drops the cached set, so a pick or unpick shows on this instance at once. */

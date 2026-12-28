@@ -26,7 +26,9 @@ export function handler<A extends unknown[]>(fn: (...args: A) => Promise<Respons
     } catch (err) {
       if (err instanceof HttpError) return json({ error: err.message }, { status: err.status });
       if (err instanceof ZodError) return json({ error: err.issues[0]?.message ?? "Invalid input" }, { status: 400 });
-      console.error("[dashboard] unhandled route error", err);
+      // Name, code and message only: a whole Prisma error can carry query values.
+      const e = err as { name?: string; code?: string; message?: string };
+      console.error("[dashboard] unhandled route error", e?.name, e?.code ?? "", String(e?.message ?? err).slice(0, 500));
       return json({ error: "Internal error" }, { status: 500 });
     }
   };

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { audit } from "@/server/audit";
-import { hashPassword, passwordProblem, requireStaffApi, revokeAllSessions, verifyPassword } from "@/server/auth";
+import { createSession, hashPassword, passwordProblem, requireStaffApi, revokeAllSessions, verifyPassword } from "@/server/auth";
 import { prisma } from "@/server/db";
 import { body, clientIp, handler, HttpError, json } from "@/server/http";
 
@@ -16,8 +16,9 @@ export const POST = handler(async (req: Request) => {
   if (problem) throw new HttpError(400, problem);
   if (current === next) throw new HttpError(400, "Pick a new password, not the current one.");
   await prisma.staffUser.update({ where: { id: row.id }, data: { passwordHash: await hashPassword(next), mustChangePassword: false } });
-  // Every other device is signed out; this one stays.
-  await revokeAllSessions(row.id, ctx.session.id);
+  // Every device is signed out; this one gets a fresh session.
+  await revokeAllSessions(row.id);
+  await createSession(row.id);
   await audit(row.id, "auth.password_changed", { ip: clientIp(req) });
   return json({ ok: true });
 });

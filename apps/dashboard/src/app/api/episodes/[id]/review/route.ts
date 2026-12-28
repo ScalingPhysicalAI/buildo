@@ -29,7 +29,7 @@ export const PATCH = handler(async (req: Request, { params }: Ctx) => {
   const status = input.status ?? current?.status ?? "PENDING";
   const note = input.note !== undefined ? input.note || null : (current?.note ?? null);
   if ((status === "REJECTED" || status === "NEEDS_RERECORD") && !note) {
-    throw new HttpError(400, "Say what's wrong in the feedback box first, so the collector knows what to fix.");
+    throw new HttpError(400, "Add a reason first.");
   }
 
   const data = {
