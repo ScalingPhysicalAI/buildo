@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { ClipboardCheck, Info, Keyboard, Loader2, Lock, RefreshCw, ShieldAlert } from "lucide-react";
+import { Keyboard, Loader2, RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { api } from "@/lib/api";
@@ -87,9 +87,8 @@ export function EpisodeWorkspace(p: Props) {
 
   if (error) {
     return (
-      <div className="card flex flex-col items-center px-6 py-16 text-center">
-        <ShieldAlert className="mb-3 size-8 text-bad" />
-        <div className="font-semibold">Couldn&apos;t open this episode</div>
+      <div className="card border-l-[3px] border-l-bad px-6 py-12">
+        <div className="text-sm font-medium">Couldn&apos;t open this episode</div>
         <p className="mt-1 max-w-md text-sm text-muted">{error}</p>
       </div>
     );
@@ -108,23 +107,19 @@ export function EpisodeWorkspace(p: Props) {
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
       <div className="min-w-0 space-y-4">
         {/* Full screen: the dense viewer. Otherwise the player, then every sensor panel below it. */}
-        <div ref={focusRef} data-protected className={isFull ? "h-screen" : "rounded-2xl"}>
+        <div ref={focusRef} data-protected className={isFull ? "h-screen" : "rounded-[var(--r-2)]"}>
           {isFull ? (
             <DenseViewer p={player} v={view} gloves={gloves} barExtra={share} />
           ) : (
-            <div className="overflow-hidden rounded-2xl bg-[#0d0c0a] shadow-card">
+            <div className="overflow-hidden rounded-[var(--r-2)] border border-line bg-stage">
               {!manifest ? (
-                <div className="flex aspect-[4/3] max-h-[62vh] w-full flex-col items-center justify-center gap-3 text-white/70">
-                  <Loader2 className="size-7 animate-spin text-accent-text" />
-                  <div className="text-sm">Loading decrypted recording…</div>
-                  <div className="flex items-center gap-1.5 text-xs text-white/40">
-                    <Lock className="size-3" /> decrypted by the backend pipeline · no keys in this app
-                  </div>
+                <div className="flex aspect-[4/3] max-h-[62vh] w-full items-center justify-center gap-2 text-sm text-white/70">
+                  <Loader2 className="size-4 animate-spin" /> Loading…
                 </div>
               ) : hasVideo ? (
                 <VideoStage clock={clock} stores={stores} layout={layout} overlay={overlay} detections={player.detections} watermark={watermark} />
               ) : (
-                <div className="flex aspect-[16/6] items-center justify-center text-sm text-white/60">This episode has no camera video. Glove data is below.</div>
+                <div className="flex aspect-[16/6] items-center justify-center text-sm text-white/60">No camera video</div>
               )}
               {manifest && (
                 <div className="border-t border-white/5">
@@ -136,10 +131,10 @@ export function EpisodeWorkspace(p: Props) {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <h2 className="font-semibold">Sensor data</h2>
+          <h2 className="text-sm font-semibold">Sensor data</h2>
           {manifest && <GloveSync player={player} />}
-          <button className="ml-auto inline-flex items-center gap-1 text-xs text-muted hover:text-ink" onClick={() => setShowKeys((v) => !v)}>
-            <Keyboard className="size-3.5" /> Shortcuts
+          <button className="ml-auto inline-flex items-center gap-1 text-xs text-muted hover:text-ink" onClick={() => setShowKeys((v) => !v)} aria-expanded={showKeys}>
+            <Keyboard className="size-3.5" strokeWidth={1.5} /> Shortcuts
           </button>
         </div>
         {showKeys && (
@@ -162,19 +157,19 @@ export function EpisodeWorkspace(p: Props) {
         <div className="flex border-b border-line">
           {(
             [
-              ["review", "Review", ClipboardCheck],
-              ["details", "Details", Info],
+              ["review", "Review"],
+              ["details", "Details"],
             ] as const
-          ).map(([k, label, Icon]) => (
+          ).map(([k, label]) => (
             <button
               key={k}
               onClick={() => setTab(k)}
               className={clsx(
-                "flex flex-1 items-center justify-center gap-1.5 border-b-2 py-3 text-sm font-semibold transition",
+                "flex-1 border-b-2 py-2.5 text-[13px] font-medium transition-colors",
                 tab === k ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink"
               )}
             >
-              <Icon className="size-4" /> {label}
+              {label}
             </button>
           ))}
         </div>
@@ -184,7 +179,7 @@ export function EpisodeWorkspace(p: Props) {
             (manifest ? (
               <DetailsPanel m={manifest} />
             ) : (
-              <div className="p-6 text-sm text-muted">Decrypting…</div>
+              <div className="p-6 text-sm text-muted">Loading…</div>
             ))}
         </div>
       </aside>
@@ -203,9 +198,10 @@ function GloveSync({ player }: { player: EpisodePlayer }) {
   const auto = sides.every((s) => !!m.gloves[s].video);
   const { offsetMs, setOffsetMs } = player;
   return (
-    <div className="flex flex-wrap items-center gap-2 text-xs text-muted" title={auto ? "Synced to the video automatically (clock check at start and end)." : "No clock check in this recording: line the gloves up by hand."}>
-      <span className="font-semibold tracking-wider uppercase">{auto ? "Glove fine-tune" : "Glove sync offset"}</span>
-      <input type="range" className="scrub w-40" min={-5000} max={5000} step={20} value={offsetMs} onChange={(e) => setOffsetMs(Number(e.target.value))} />
+    <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+      <span className="label mb-0">Glove offset</span>
+      <span className="font-mono text-[10px] text-faint">{auto ? "AUTO" : "MANUAL"}</span>
+      <input type="range" aria-label="Glove offset" className="scrub w-40" min={-5000} max={5000} step={20} value={offsetMs} onChange={(e) => setOffsetMs(Number(e.target.value))} />
       <span className="w-14 font-mono">
         {offsetMs > 0 ? "+" : ""}
         {offsetMs} ms
@@ -215,7 +211,6 @@ function GloveSync({ player }: { player: EpisodePlayer }) {
           reset
         </button>
       )}
-      <span className="hidden lg:inline">{auto ? "· auto-synced" : "· line up by hand"}</span>
     </div>
   );
 }
@@ -239,19 +234,15 @@ function PreparingState({
   const [msg, setMsg] = useState<string | null>(null);
   const working = status === "PENDING" || status === "PROCESSING";
   return (
-    <div className="card flex flex-col items-center px-6 py-16 text-center">
-      {working ? <Loader2 className="mb-3 size-8 animate-spin text-accent-text" /> : <ShieldAlert className="mb-3 size-8 text-warn" />}
-      <div className="font-semibold">
+    <div className="card px-6 py-12">
+      <div className="flex items-center gap-2 text-sm font-medium">
+        {working && <Loader2 className="size-4 animate-spin text-accent-text" />}
         {working
-          ? `The backend is preparing this recording${progress && progress > 0 && progress < 1 ? ` (${Math.round(progress * 100)}%)` : ""}`
-          : status === "NO_KEY" ? "No device key matches this recording" : "Decryption failed"}
+          ? `Processing${progress && progress > 0 && progress < 1 ? ` · ${Math.round(progress * 100)}%` : ""}`
+          : status === "NO_KEY" ? "No device key for this recording" : "Processing failed"}
       </div>
       <p className="mt-1 max-w-md text-sm text-muted">
-        {working
-          ? "It's decrypted once on the server, then it plays here. Long recordings take a few minutes. This page checks again every few seconds."
-          : status === "NO_KEY"
-            ? "The backend pipeline has no key for the glasses/gloves pair this was recorded with. Add that pair's key to the backend's LOONI_DEVICE_KEYS secret, then retry."
-            : (error ?? "Unknown error")}
+        {working ? "Long recordings take a few minutes." : status === "NO_KEY" ? "The server has no key for this glasses and gloves pair." : (error ?? "Unknown error")}
       </p>
       {superAdmin && (
         <Button
@@ -271,7 +262,7 @@ function PreparingState({
             setBusy(false);
           }}
         >
-          <RefreshCw className="size-4" /> {working ? "Process now" : "Retry decryption"}
+          <RefreshCw className="size-4" /> {working ? "Process now" : "Retry"}
         </Button>
       )}
       {msg && <p className="mt-3 text-xs text-muted">{msg}</p>}

@@ -26,7 +26,7 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
         </header>
         <main className="flex-1 pb-12">{children}</main>
         <footer className="border-t border-line py-5 text-xs text-muted">
-          {BRAND.name}. Only the sample recordings are public; everything else is for signed-in staff, and every access is logged.
+          {BRAND.name}
         </footer>
       </div>
     </div>
@@ -36,11 +36,11 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
 export function StaffButton({ size = "sm" }: { size?: "sm" | "md" }) {
   const cls =
     size === "md"
-      ? "inline-flex h-11 items-center gap-2 rounded-[10px] border border-line-strong bg-surface-2 px-5 text-sm font-semibold text-ink transition hover:border-accent"
-      : "inline-flex h-9 items-center gap-1.5 rounded-lg border border-line-strong bg-surface-2 px-3 text-[13px] font-semibold text-ink transition hover:border-accent";
+      ? "inline-flex h-9 items-center gap-2 rounded-[var(--r-2)] border border-line-strong bg-surface-2 px-4 text-sm font-medium text-ink transition-colors hover:border-accent"
+      : "inline-flex h-8 items-center gap-1.5 rounded-[var(--r-2)] border border-line-strong bg-surface-2 px-3 text-[13px] font-medium text-ink transition-colors hover:border-accent";
   return (
     <Link href="/login" className={cls}>
-      <LogIn className="size-4" /> Staff sign in
+      <LogIn className="size-4" strokeWidth={1.5} /> Staff sign in
     </Link>
   );
 }

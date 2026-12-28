@@ -1,4 +1,3 @@
-import { ArrowRight, AudioLines, Camera, Film, Hand } from "lucide-react";
 import Link from "next/link";
 import { connection } from "next/server";
 
@@ -12,16 +11,13 @@ export const metadata = { title: "Sample recordings" };
 // Public list of the sample recordings (server/samples.ts decides which).
 // Only safe fields reach the page: skill, date, length and which streams it has.
 
+/** "2 CAM · 2 GLOVE · MIC" */
 function streams(s: PublicSample) {
   const m = s.manifest;
   const cams = (["left", "right"] as const).filter((k) => m.video[k].count > 0).length;
   const gloves = (["left", "right"] as const).filter((k) => m.gloves[k].count > 0).length;
   const mic = Object.keys(m.audio ?? {}).length > 0;
-  return [
-    cams ? { icon: Camera, label: cams === 2 ? "Stereo cameras" : "1 camera" } : null,
-    gloves ? { icon: Hand, label: gloves === 2 ? "Both gloves" : "1 glove" } : null,
-    mic ? { icon: AudioLines, label: "Microphone" } : null,
-  ].filter((x) => x !== null);
+  return [cams && `${cams} CAM`, gloves && `${gloves} GLOVE`, mic && "MIC"].filter(Boolean).join(" · ");
 }
 
 export default async function SamplesPage() {
@@ -29,49 +25,46 @@ export default async function SamplesPage() {
   const samples = await publicSamples();
   return (
     <PublicShell>
-      <section className="pt-8 pb-6">
-        <div className="font-mono text-[11px] tracking-[0.2em] text-accent-text uppercase">Public samples</div>
-        <h1 className="mt-2 font-display text-4xl tracking-wide uppercase sm:text-5xl">The data we collect</h1>
-        <p className="mt-3 max-w-2xl text-sm text-muted sm:text-base">
-          Recordings made in the app&apos;s Preview mode, picked by our team. Open one to watch every stream full screen, exactly as our reviewers see
-          it. No sign-in needed, and each one has a link you can share.
-        </p>
+      <section className="pt-8 pb-5">
+        <h1 className="text-[32px] leading-10 font-semibold">Samples</h1>
       </section>
 
       {samples.length === 0 ? (
-        <div className="card flex flex-col items-center gap-2 p-10 text-center">
-          <Film className="size-6 text-muted" />
-          <div className="font-semibold">No samples to show right now</div>
-          <p className="max-w-sm text-sm text-muted">Our team picks a few recordings to show here. Check back soon.</p>
-        </div>
+        <div className="card px-4 py-10 text-sm text-muted">No samples</div>
       ) : (
-        <ol className="grid gap-3">
-          {samples.map((s, i) => (
-            <li key={s.id}>
-              <Link href={`/samples/${s.id}`} className="card group flex flex-col gap-3 p-5 transition hover:border-accent sm:flex-row sm:items-center">
-                <div className="font-display text-3xl leading-none text-accent-text tabular-nums sm:w-10">{String(i + 1).padStart(2, "0")}</div>
-                <div className="min-w-0 flex-1">
-                  <div className="text-xs text-muted">{s.skill.group?.title ?? s.skill.category}</div>
-                  <div className="font-display text-2xl leading-tight tracking-wide uppercase">{s.skill.name}</div>
-                  {s.skill.summary && <p className="mt-0.5 line-clamp-2 text-sm text-muted">{s.skill.summary}</p>}
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
-                    <span className="text-muted">
-                      <When at={s.createdAt} /> · {fmtDuration(s.durationSec ?? s.manifest.durationSec)}
-                    </span>
-                    {streams(s).map(({ icon: Icon, label }) => (
-                      <span key={label} className="inline-flex items-center gap-1 rounded-full border border-line px-2 py-0.5 text-muted">
-                        <Icon className="size-3" /> {label}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-                <span className="inline-flex h-9 shrink-0 items-center gap-1.5 self-start rounded-lg bg-accent px-3 text-[13px] font-semibold text-accent-ink sm:self-center">
-                  Watch full screen <ArrowRight className="size-3.5 transition group-hover:translate-x-0.5" />
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ol>
+        <div className="card overflow-x-auto">
+          <table className="w-full min-w-[640px] text-sm">
+            <thead>
+              <tr className="border-b border-line-strong bg-surface-2 text-left font-mono text-[11px] tracking-wide text-muted uppercase">
+                <th className="w-10 py-2 pl-4 font-medium">#</th>
+                <th className="py-2 font-medium">Skill</th>
+                <th className="py-2 font-medium">Use case</th>
+                <th className="py-2 font-medium">Recorded</th>
+                <th className="py-2 text-right font-medium">Length</th>
+                <th className="py-2 pr-4 text-right font-medium">Streams</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {samples.map((s, i) => (
+                <tr key={s.id} className="group relative transition-colors hover:bg-bg-alt">
+                  <td className="py-2.5 pl-4 font-mono text-[12px] text-faint tabular-nums">{String(i + 1).padStart(2, "0")}</td>
+                  <td className="py-2.5">
+                    <Link href={`/samples/${s.id}`} className="font-medium after:absolute after:inset-0 group-hover:text-accent-text">
+                      {s.skill.name}
+                    </Link>
+                    {s.skill.summary && <div className="line-clamp-1 text-[13px] text-muted">{s.skill.summary}</div>}
+                  </td>
+                  <td className="py-2.5 text-muted">{s.skill.group?.title ?? s.skill.category}</td>
+                  <td className="py-2.5 font-mono text-[12px] text-muted">
+                    <When at={s.createdAt} />
+                  </td>
+                  <td className="py-2.5 text-right font-mono text-[12px] tabular-nums">{fmtDuration(s.durationSec ?? s.manifest.durationSec)}</td>
+                  <td className="py-2.5 pr-4 text-right font-mono text-[11px] text-muted">{streams(s)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </PublicShell>
   );

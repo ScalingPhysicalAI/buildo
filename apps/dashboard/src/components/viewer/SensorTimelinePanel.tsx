@@ -25,7 +25,7 @@ type Row =
 // Every stream of the episode on one time axis, like an NLE's tracks: camera
 // frames (gaps = dropped frames), the hand tracker, each glove's motion and
 // pressure, the microphone and the episode's events. Click or drag to seek.
-export function SensorTimelinePanel({ n, clock, manifest, gloves, className }: { n?: number; clock: PlayerClock; manifest: EpisodeManifest; gloves: GloveSides; className?: string }) {
+export function SensorTimelinePanel({ clock, manifest, gloves, className }: { clock: PlayerClock; manifest: EpisodeManifest; gloves: GloveSides; className?: string }) {
   const dur = useClock(clock, (s) => s.durationMs) || 1;
   const series = useMemo(() => {
     const out: Partial<Record<Side, ActivitySeries>> = {};
@@ -52,12 +52,12 @@ export function SensorTimelinePanel({ n, clock, manifest, gloves, className }: {
       }
       let max = 1;
       a.motion.forEach((x) => !Number.isNaN(x) && (max = Math.max(max, x)));
-      r.push({ kind: "line", label: `${name} IMU`, sub: "12 × quaternion · motion", data: a.motion, color: "var(--info)", max: Math.min(max, 720) });
-      r.push({ kind: "heat", label: `${name} FSR`, sub: "30 taxels · pressure", data: a.pressure });
+      r.push({ kind: "line", label: `${name} IMU`, sub: "°/s", data: a.motion, color: "var(--info)", max: Math.min(max, 720) });
+      r.push({ kind: "heat", label: `${name} FSR`, sub: "pressure", data: a.pressure });
     }
     const audio = manifest.audio;
     const mic = audio && (audio.left ?? audio.right);
-    r.push(mic ? { kind: "span", label: "Microphone", sub: `${mic.rate / 1000} kHz mono`, from: mic.startMs, to: mic.startMs + mic.durationMs } : { kind: "none", label: "Microphone", sub: "not in this recording" });
+    r.push(mic ? { kind: "span", label: "Microphone", sub: `${mic.rate / 1000} kHz mono`, from: mic.startMs, to: mic.startMs + mic.durationMs } : { kind: "none", label: "Microphone", sub: "none" });
     r.push({ kind: "events", label: "Events", sub: `${manifest.events.length}` });
     return r;
   }, [manifest, series]);
@@ -210,7 +210,7 @@ export function SensorTimelinePanel({ n, clock, manifest, gloves, className }: {
   };
 
   return (
-    <Panel id="timeline" n={n} title="Synchronized sensor timeline" hint="every stream, one clock" className={className} bodyClassName="flex flex-col">
+    <Panel id="timeline" title="Timeline" className={className} bodyClassName="flex flex-col">
       <div className="relative min-h-0 flex-1">
         <canvas
           ref={ref}
@@ -236,12 +236,22 @@ export function SensorTimelinePanel({ n, clock, manifest, gloves, className }: {
           </div>
         )}
       </div>
-      <div className="flex shrink-0 flex-wrap gap-x-3 border-t border-line px-3 py-1 text-[10px] text-muted">
-        <span>Camera rows: shade = frames delivered, red = frames missing</span>
-        <span>IMU: mean turning speed</span>
-        <span>FSR: mean pressure</span>
+      <div className="flex shrink-0 flex-wrap gap-x-3 border-t border-line px-2.5 py-1 font-mono text-[10px] text-muted">
+        <Swatch color="var(--accent)">Frames</Swatch>
+        <Swatch color="var(--bad)">Dropped</Swatch>
+        <Swatch color="var(--info)">IMU °/s</Swatch>
+        <Swatch color={heatColor(0.7)}>Pressure</Swatch>
       </div>
     </Panel>
+  );
+}
+
+function Swatch({ color, children }: { color: string; children: React.ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1">
+      <span className="inline-block size-2" style={{ background: color }} />
+      {children}
+    </span>
   );
 }
 

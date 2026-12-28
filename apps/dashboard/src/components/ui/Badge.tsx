@@ -11,9 +11,9 @@ const tones: Record<Tone, string> = {
   accent: "bg-accent-soft text-accent-text",
 };
 
-export function Badge({ tone = "muted", children, className }: { tone?: Tone; children: React.ReactNode; className?: string }) {
+export function Badge({ tone = "muted", children }: { tone?: Tone; children: React.ReactNode }) {
   return (
-    <span className={clsx("inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs font-semibold whitespace-nowrap", tones[tone], className)}>
+    <span className={clsx("inline-flex items-center gap-1 rounded-[var(--r-1)] px-1.5 py-px font-mono text-[11px] font-medium tracking-wide whitespace-nowrap uppercase", tones[tone])}>
       {children}
     </span>
   );

@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { Button } from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { When } from "@/components/ui/When";
 import { requireStaffPage } from "@/server/auth";
@@ -28,7 +29,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   const q = (p: number) => `?${new URLSearchParams({ ...(sp.action ? { action: sp.action } : {}), ...(sp.staff ? { staff: sp.staff } : {}), page: String(p) })}`;
   return (
     <>
-      <PageHeader title="Audit log" subtitle="Append-only record of sign-ins, every recording opened, every review, and every change to admins, teams and collector accounts." />
+      <PageHeader title="Audit log" />
       <form className="card mb-3 flex flex-wrap gap-2 p-3">
         <select name="action" defaultValue={sp.action ?? ""} className="input w-auto">
           <option value="">All actions</option>
@@ -40,7 +41,6 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
           <option value="skill">Skills</option>
           <option value="pipeline.">Pipeline</option>
           <option value="sample.">Public samples</option>
-          <option value="assignment.">Access grants (before teams)</option>
         </select>
         <select name="staff" defaultValue={sp.staff ?? ""} className="input w-auto">
           <option value="">Anyone</option>
@@ -50,17 +50,17 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
             </option>
           ))}
         </select>
-        <button className="rounded-[10px] bg-accent px-4 font-semibold text-accent-ink">Filter</button>
+        <Button variant="primary">Filter</Button>
       </form>
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-line text-left text-xs text-muted">
-              <th className="py-2.5 pl-4 font-semibold">When</th>
-              <th className="py-2.5 font-semibold">Who</th>
-              <th className="py-2.5 font-semibold">Action</th>
-              <th className="py-2.5 font-semibold">Target</th>
-              <th className="py-2.5 pr-4 font-semibold">IP</th>
+            <tr className="border-b border-line-strong bg-surface-2 text-left font-mono text-[11px] tracking-wide text-muted uppercase">
+              <th className="py-2 pl-4 font-medium">When</th>
+              <th className="py-2 font-medium">Who</th>
+              <th className="py-2 font-medium">Action</th>
+              <th className="py-2 font-medium">Target</th>
+              <th className="py-2 pr-4 font-medium">IP</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line font-mono text-xs">
@@ -90,12 +90,12 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
       <div className="mt-3 flex justify-end gap-2 text-sm">
         {page > 1 && (
           <Link className="rounded-md border border-line px-2.5 py-1 hover:border-accent" href={q(page - 1)}>
-            ← Newer
+            Newer
           </Link>
         )}
         {more && (
           <Link className="rounded-md border border-line px-2.5 py-1 hover:border-accent" href={q(page + 1)}>
-            Older →
+            Older
           </Link>
         )}
       </div>

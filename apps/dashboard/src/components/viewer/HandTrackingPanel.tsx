@@ -16,8 +16,8 @@ type Which = "both" | "left" | "right";
 
 // 3D hand per glove (rigged mesh + wireframe, WebGL), posed by its 12 IMUs,
 // with the 30 FSR taxels (5 fingers x 6 channels) on the palm side coloured by
-// pressure and every IMU marked (cyan = sending now, grey = absent).
-export function HandTrackingPanel({ n, clock, gloves, className }: { n?: number; clock: PlayerClock; gloves: GloveSides; className?: string }) {
+// pressure and every IMU marked (green = sending now, grey = absent).
+export function HandTrackingPanel({ clock, gloves, className }: { clock: PlayerClock; gloves: GloveSides; className?: string }) {
   const [which, setWhich] = useState<Which>("both");
   const [facing, setFacing] = useState<Facing>("back");
   const [taxels, setTaxels] = useState(true);
@@ -30,17 +30,13 @@ export function HandTrackingPanel({ n, clock, gloves, className }: { n?: number;
   return (
     <Panel
       id="hands"
-      n={n}
       title="Hand tracking"
-      hint="3D pose + pressure"
       className={className}
       actions={
         <>
-          <Seg value={mode} onChange={setMode} options={[["3d", "3D"], ["classic", "Classic"]]} />
           <Seg value={facing} onChange={setFacing} options={[["back", "Back"], ["palm", "Palm"], ["side", "Side"]]} />
-          <Seg value={taxels ? "on" : "off"} onChange={(v) => setTaxels(v === "on")} options={[["on", "Taxels"], ["off", "Off"]]} />
           <Seg value={which} onChange={setWhich} options={[["both", "Both", !(has.left && has.right)], ["left", "L", !has.left], ["right", "R", !has.right]]} />
-          <button className="rounded-md p-1 text-muted hover:bg-bg-alt hover:text-ink" title="Reset the view" onClick={() => setResetKey((k) => k + 1)}>
+          <button className="shrink-0 rounded-[var(--r-1)] p-1 text-muted hover:bg-bg-alt hover:text-ink" title="Reset the view" aria-label="Reset the view" onClick={() => setResetKey((k) => k + 1)}>
             <RotateCcw className="size-3.5" />
           </button>
         </>
@@ -48,7 +44,7 @@ export function HandTrackingPanel({ n, clock, gloves, className }: { n?: number;
       bodyClassName="flex flex-col"
     >
       {!shown.length ? (
-        <EmptyNote>No glove data in this episode.</EmptyNote>
+        <EmptyNote>No glove data</EmptyNote>
       ) : (
         <>
           <div className={`grid min-h-0 flex-1 ${shown.length === 2 ? "grid-cols-2" : "grid-cols-1"}`}>
@@ -60,18 +56,25 @@ export function HandTrackingPanel({ n, clock, gloves, className }: { n?: number;
               )
             ))}
           </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-t border-line px-3 py-1.5 text-[10px] text-muted">
+          <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-t border-line px-2.5 py-1 font-mono text-[10px] text-muted">
             <span className="inline-flex items-center gap-1">
-              <span className="inline-block h-2 w-14 rounded-full" style={{ background: `linear-gradient(90deg, ${heatColor(0.08)}, ${heatColor(0.5)}, ${heatColor(1)})` }} />
-              Tactile taxels (pressure)
+              <span className="inline-flex">
+                {[0.25, 0.6, 1].map((t) => (
+                  <span key={t} className="inline-block size-2" style={{ background: heatColor(t) }} />
+                ))}
+              </span>
+              Pressure
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="inline-block size-2 rounded-[2px] bg-[#22d3ee]" /> IMU sending
+              <span className="inline-block size-2 bg-ok" /> IMU on
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="inline-block size-2 rounded-[2px] bg-[#4b5057]" /> IMU absent
+              <span className="inline-block size-2 bg-[#5a6068]" /> IMU off
             </span>
-            <span className="ml-auto">drag to orbit · right-drag to pan · scroll to zoom</span>
+            <span className="ml-auto flex items-center gap-1">
+              <Seg value={taxels ? "on" : "off"} onChange={(v) => setTaxels(v === "on")} options={[["on", "Pressure"], ["off", "Off"]]} />
+              <Seg value={mode} onChange={setMode} options={[["3d", "3D"], ["classic", "2D"]]} />
+            </span>
           </div>
         </>
       )}
@@ -169,24 +172,17 @@ function HandCanvas({ g, clock, facing, resetKey, taxels }: { g: GloveSide; cloc
   return (
     <div ref={wrapRef} className="relative min-h-40 min-w-0">
       <div className="pointer-events-none absolute top-2 left-2.5 font-mono text-[10px] leading-snug text-white/75">
-        <div className="font-semibold tracking-wider">{g.side === "left" ? "LEFT" : "RIGHT"} HAND</div>
-        {status.idx >= 0 ? (
-          <div>
-            #{status.idx + 1}/{g.track.count} · {status.imu}/12 IMU · {status.fsr}/5 FSR
-          </div>
-        ) : (
-          <div>no sample at this time</div>
-        )}
+        <div className="font-medium tracking-wider uppercase">{g.side} hand</div>
+        {ready && <div>{status.idx >= 0 ? `${status.imu}/12 IMU` : "No sample"}</div>}
       </div>
-      <div className="pointer-events-none absolute bottom-2 left-2.5 font-mono text-[10px] text-white/55">{g.cal.fromApp ? "app calibration" : "auto calibration"}</div>
       {(err || !ready) && (
-        <div className="absolute inset-0 flex items-center justify-center text-xs text-muted">{err ? `3D view unavailable: ${err}` : "Loading 3D hand…"}</div>
+        <div className="absolute inset-0 flex items-center justify-center text-xs text-muted">{err ? `3D view unavailable: ${err}` : "Loading…"}</div>
       )}
     </div>
   );
 }
 
-/** The original 2D-canvas hand (same pose maths), kept as an alternative view. */
+/** The 2D-canvas hand (same pose maths). */
 function ClassicHand({ g, clock, facing, taxels }: { g: GloveSide; clock: PlayerClock; facing: Facing; taxels: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const viewRef = useRef<View>({ ...(facing === "palm" ? VIEW_PALM : facing === "side" ? { ...VIEW0, yaw: 1.57, pitch: 0.15 } : VIEW0) });
@@ -196,8 +192,8 @@ function ClassicHand({ g, clock, facing, taxels }: { g: GloveSide; clock: Player
     const canvas = ref.current!;
     const ctx = canvas.getContext("2d")!;
     const st = getComputedStyle(document.documentElement);
-    const stage = st.getPropertyValue("--stage").trim() || "#171512";
-    const grid = st.getPropertyValue("--stage-grid").trim() || "#26231d";
+    const stage = st.getPropertyValue("--stage").trim() || "#0e1012";
+    const grid = st.getPropertyValue("--stage-grid").trim() || "#1c2024";
     let last = -2;
     const render = (force = false) => {
       const i = g.indexAt(clock.state.timeMs);
@@ -214,7 +210,7 @@ function ClassicHand({ g, clock, facing, taxels }: { g: GloveSide; clock: Player
       drawHand(ctx, r.width, r.height, { track: g.track, index: i, cal: g.cal, handedness: g.side, view: viewRef.current, stage, grid, taxels: taxels && i >= 0 ? fsrLevels(g.track, i, g.scale) : null });
       ctx.font = "600 10px ui-monospace, monospace";
       ctx.fillStyle = "rgba(255,255,255,.75)";
-      ctx.fillText(`${g.side === "left" ? "LEFT" : "RIGHT"} HAND${i >= 0 ? ` · #${i + 1}/${g.track.count}` : ""}`, 10, 18);
+      ctx.fillText(`${g.side === "left" ? "LEFT" : "RIGHT"} HAND`, 10, 18);
     };
     renderRef.current = render;
     const ro = new ResizeObserver(() => render(true));

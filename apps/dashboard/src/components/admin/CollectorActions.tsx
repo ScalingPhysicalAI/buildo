@@ -57,7 +57,7 @@ export function RemoveFromTeam({ c }: { c: Collector }) {
         <UserMinus className="size-4" /> Remove from my team
       </div>
       <p className="text-sm text-muted">
-        You&apos;ll stop seeing {c.name}&apos;s recordings{c.toReview ? `, including ${c.toReview} still to review` : ""}. A super admin can put them on another team.
+        You&apos;ll stop seeing their recordings{c.toReview ? ` (${c.toReview} to review)` : ""}.
       </p>
       {sure ? (
         <div className="flex gap-2">
@@ -98,12 +98,11 @@ export function CollectorAdminPanel({ c, admins }: { c: Collector; admins: { id:
         <p className="text-sm text-muted">
           {current ? (
             <>
-              On <b className="text-ink">{current.name}</b>&apos;s team. They review all of {c.name.split(" ")[0]}&apos;s recordings.
+              On <b className="text-ink">{current.name}</b>&apos;s team.
             </>
           ) : (
-            <span className="text-warn">Not on any team, so nobody is reviewing these recordings.</span>
-          )}{" "}
-          Moving a collector hands all their recordings, past and future, to the new team.
+            <span className="text-warn">No team: not being reviewed.</span>
+          )}
         </p>
         <div className="flex gap-2">
           <select className="input" value={adminId} onChange={(e) => setAdminId(e.target.value)}>
@@ -131,7 +130,7 @@ export function CollectorAdminPanel({ c, admins }: { c: Collector; admins: { id:
             Save
           </Button>
         </div>
-        {!admins.some((a) => a.active) && <p className="text-xs text-muted">Add an admin first (Admins &amp; teams).</p>}
+        {!admins.some((a) => a.active) && <p className="text-xs text-muted">Add an admin first.</p>}
         <Note msg={team.msg} />
       </div>
 
@@ -142,7 +141,7 @@ export function CollectorAdminPanel({ c, admins }: { c: Collector; admins: { id:
           </div>
           {c.banned ? (
             <>
-              <p className="text-sm text-muted">Banned: they can&apos;t sign in to the app or upload. Their recordings stay with their team.</p>
+              <p className="text-sm text-muted">Banned. Recordings are kept.</p>
               <Button disabled={acct.busy} onClick={() => acct.run(() => api(`/api/collectors/${c.id}`, { method: "PATCH", body: { action: "unban" } }), "Ban lifted.")}>
                 <ShieldCheck className="size-4" /> Lift ban
               </Button>
@@ -150,7 +149,7 @@ export function CollectorAdminPanel({ c, admins }: { c: Collector; admins: { id:
           ) : confirm === "ban" ? (
             <div className="space-y-2">
               <p className="text-sm">
-                Ban {c.name}? They&apos;re signed out of the app immediately and can&apos;t sign in or upload. Recordings already uploaded are kept.
+                Ban {c.name}? They&apos;re signed out and can&apos;t upload. Recordings are kept.
               </p>
               <div className="flex gap-2">
                 <Button
@@ -175,11 +174,12 @@ export function CollectorAdminPanel({ c, admins }: { c: Collector; admins: { id:
             {confirm === "erase" ? (
               <div className="space-y-2">
                 <p className="text-sm">
-                  This permanently deletes {c.name}&apos;s account: their name, email, password, wallet address and ID-photo link are erased, they&apos;re signed out, and
-                  that email can never sign up again. Their recordings (which may show them) and reviews are <b>kept</b> and stay with their team. Past gadget orders
-                  aren&apos;t changed. Type their email to confirm.
+                  Permanently deletes {c.name}&apos;s account: name, email, password, wallet and ID photo. The email can&apos;t sign up again. Recordings and reviews are kept.
                 </p>
-                <input className="input" placeholder={c.email} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
+                <label className="label" htmlFor="erase-confirm">
+                  Type their email to confirm
+                </label>
+                <input id="erase-confirm" className="input" placeholder={c.email} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
                 <div className="flex gap-2">
                   <Button
                     variant="danger"

@@ -22,11 +22,11 @@ export function UploadsBars({ days }: { days: { day: string; count: number }[] }
           {days.map((d, i) => (
             <div key={d.day} className="relative flex h-full flex-1 items-end" onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
               <div
-                className="w-full rounded-t-[4px] transition-opacity"
+                className="w-full rounded-t-[1px] transition-opacity"
                 style={{ height: `${(d.count / max) * 100}%`, minHeight: d.count ? 3 : 0, background: "var(--chart-bar)", opacity: hover === null || hover === i ? 1 : 0.45 }}
               />
               {hover === i && (
-                <div className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1.5 -translate-x-1/2 rounded-md border border-line bg-surface px-2 py-1 text-xs whitespace-nowrap shadow-card">
+                <div className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1.5 -translate-x-1/2 rounded-md border border-line bg-surface px-2 py-1 text-xs whitespace-nowrap shadow-pop">
                   <div className="text-muted">{label(d.day)}</div>
                   <div className="font-semibold">
                     {d.count} episode{d.count === 1 ? "" : "s"}

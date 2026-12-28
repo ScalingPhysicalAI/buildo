@@ -13,19 +13,19 @@ type Item = { href: string; label: string; icon: typeof Film };
 const SUPER_ITEMS: Item[] = [
   { href: "/", label: "Overview", icon: LayoutDashboard },
   { href: "/episodes", label: "Episodes", icon: Film },
-  { href: "/collectors", label: "Data collectors", icon: UserSquare2 },
+  { href: "/collectors", label: "Collectors", icon: UserSquare2 },
   { href: "/team", label: "Admins & teams", icon: Users },
   { href: "/skills", label: "Skills", icon: ListChecks },
   { href: "/audit", label: "Audit log", icon: ScrollText },
-  { href: "/samples", label: "Public samples", icon: Globe },
+  { href: "/samples", label: "Samples", icon: Globe },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 const ADMIN_ITEMS: Item[] = [
   { href: "/queue", label: "Review queue", icon: ClipboardCheck },
   { href: "/collectors", label: "My team", icon: UserSquare2 },
-  { href: "/episodes", label: "All team episodes", icon: Film },
+  { href: "/episodes", label: "Episodes", icon: Film },
   { href: "/skills", label: "Skills", icon: ListChecks },
-  { href: "/samples", label: "Public samples", icon: Globe },
+  { href: "/samples", label: "Samples", icon: Globe },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
@@ -40,13 +40,13 @@ export function Nav({ superAdmin, queueCount, row = false }: { superAdmin: boole
             key={href}
             href={href}
             className={clsx(
-              "flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition",
-              active ? "bg-accent-soft text-ink" : "text-muted hover:bg-bg-alt hover:text-ink"
+              "flex shrink-0 items-center gap-2.5 rounded-[var(--r-2)] border-l-2 px-3 py-1.5 text-[13px] font-medium transition-colors",
+              active ? "border-accent bg-bg-alt text-ink" : "border-transparent text-muted hover:bg-bg-alt hover:text-ink"
             )}
           >
-            <Icon className={clsx("size-4", active && "text-accent-text")} />
+            <Icon className="size-4" strokeWidth={1.5} />
             <span className="flex-1">{label}</span>
-            {href === "/queue" && queueCount > 0 && <span className="rounded-full bg-accent px-1.5 text-[11px] font-bold text-accent-ink">{queueCount}</span>}
+            {href === "/queue" && queueCount > 0 && <span className="font-mono text-[11px] text-accent-text tabular-nums">{queueCount}</span>}
           </Link>
         );
       })}
@@ -63,8 +63,9 @@ export function SignOut() {
         router.replace("/login");
         router.refresh();
       }}
-      className="rounded-md p-1.5 text-muted transition hover:bg-bg-alt hover:text-ink"
+      className="rounded-[var(--r-2)] p-1.5 text-muted transition-colors hover:bg-bg-alt hover:text-ink"
       title="Sign out"
+      aria-label="Sign out"
     >
       <LogOut className="size-4" />
     </button>

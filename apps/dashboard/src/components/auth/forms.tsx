@@ -22,7 +22,7 @@ function useGo() {
 }
 
 function ErrorText({ error }: { error: string | null }) {
-  return error ? <p className="rounded-lg bg-bad-soft px-3 py-2 text-sm text-bad">{error}</p> : null;
+  return error ? <p className="rounded-[var(--r-2)] bg-bad-soft px-3 py-2 text-sm text-bad">{error}</p> : null;
 }
 
 export function LoginForm() {
@@ -59,7 +59,6 @@ export function LoginForm() {
       <Button variant="primary" className="w-full" loading={busy} type="submit">
         Sign in
       </Button>
-      <p className="text-xs text-muted">No self sign-up. Ask a super admin for an account.</p>
     </form>
   );
 }
@@ -94,20 +93,20 @@ export function ChangePasswordForm({ stayOnPage = false }: { stayOnPage?: boolea
       }}
     >
       <div>
-        <label className="label">Current password</label>
-        <input className="input" type="password" autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} />
+        <label className="label" htmlFor="current-password">Current password</label>
+        <input id="current-password" className="input" type="password" autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} />
       </div>
       <div>
-        <label className="label">New password</label>
-        <input className="input" type="password" autoComplete="new-password" required minLength={12} value={next} onChange={(e) => setNext(e.target.value)} />
-        <p className="mt-1 text-xs text-muted">At least 12 characters, letters and numbers. A passphrase works well.</p>
+        <label className="label" htmlFor="new-password">New password</label>
+        <input id="new-password" className="input" type="password" autoComplete="new-password" required minLength={12} value={next} onChange={(e) => setNext(e.target.value)} />
+        <p className="mt-1 text-xs text-muted">12+ characters, letters and numbers</p>
       </div>
       <div>
-        <label className="label">Confirm new password</label>
-        <input className="input" type="password" autoComplete="new-password" required value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+        <label className="label" htmlFor="confirm-password">Confirm new password</label>
+        <input id="confirm-password" className="input" type="password" autoComplete="new-password" required value={confirm} onChange={(e) => setConfirm(e.target.value)} />
       </div>
       <ErrorText error={error} />
-      {done && stayOnPage && <p className="rounded-lg bg-ok-soft px-3 py-2 text-sm text-ok">Password changed. Your other sessions were signed out.</p>}
+      {done && stayOnPage && <p className="rounded-[var(--r-2)] bg-ok-soft px-3 py-2 text-sm text-ok">Password changed. Your other sessions were signed out.</p>}
       <Button variant="primary" className="w-full" loading={busy} type="submit">
         Change password
       </Button>

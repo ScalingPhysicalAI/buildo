@@ -1,17 +1,16 @@
-import { ShieldCheck } from "lucide-react";
-
 import { BrandLogo } from "@/components/BrandLogo";
 import { Nav, SignOut } from "@/components/shell/Nav";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Avatar } from "@/components/ui/Avatar";
-import { isSuper, ROLE_LABEL } from "@/server/access";
+import { isSuper, ROLE_LABEL, visibleCollectorIds } from "@/server/access";
 import { requireStaffPage } from "@/server/auth";
-import { queueSummary } from "@/server/queries";
+import { countToReview } from "@/server/queries";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { staff } = await requireStaffPage();
   // Admins: episodes from their team still to review (super admins have no queue).
-  const queueCount = isSuper(staff) ? 0 : (await queueSummary(staff)).toReview;
+  const team = isSuper(staff) ? "all" : await visibleCollectorIds(staff);
+  const queueCount = team === "all" ? 0 : await countToReview(team);
   return (
     <div className="flex min-h-dvh">
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-line bg-surface-2 px-3 py-4 md:flex">
@@ -21,21 +20,18 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <Nav superAdmin={isSuper(staff)} queueCount={queueCount} />
         <div className="mt-auto space-y-3 px-1">
           <ThemeToggle />
-          <div className="flex items-center gap-2.5 rounded-xl border border-line bg-surface p-2">
-            <Avatar name={staff.name} size={30} />
+          <div className="flex items-center gap-2.5 border-t border-line pt-3">
+            <Avatar name={staff.name} size={28} />
             <div className="min-w-0 flex-1">
-              <div className="truncate text-sm font-semibold">{staff.name}</div>
-              <div className="flex items-center gap-1 text-[11px] text-muted">
-                {isSuper(staff) && <ShieldCheck className="size-3 text-accent-text" />}
-                {ROLE_LABEL[staff.role]}
-              </div>
+              <div className="truncate text-[13px] font-medium">{staff.name}</div>
+              <div className="font-mono text-[11px] text-muted">{ROLE_LABEL[staff.role]}</div>
             </div>
             <SignOut />
           </div>
         </div>
       </aside>
       <div className="min-w-0 flex-1">
-        <header className="sticky top-0 z-20 border-b border-line bg-bg/85 px-4 pt-2.5 pb-2 backdrop-blur md:hidden">
+        <header className="sticky top-0 z-20 border-b border-line bg-surface-2 px-4 pt-2.5 pb-2 md:hidden">
           <div className="mb-2 flex items-center justify-between">
             <BrandLogo size="sm" />
             <div className="flex items-center gap-2">

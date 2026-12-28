@@ -56,29 +56,20 @@ export function SkillsManager({ groups }: { groups: GroupRow[] }) {
     }
   };
 
-  const move = (g: GroupRow, i: number, dir: -1 | 1) => {
-    const a = g.skills[i];
-    const b = g.skills[i + dir];
-    if (!a || !b) return;
-    void run(
-      () => Promise.all([api(`/api/skills/${a.id}`, { method: "PATCH", body: { sortOrder: i + dir } }), api(`/api/skills/${b.id}`, { method: "PATCH", body: { sortOrder: i } })]),
-      () => "Order saved."
-    );
+  // Renumbers the whole list 0..n-1: swapping only the two stored values
+  // misorders a list whose stored orders have gaps or ties.
+  const reorder = (ids: string[], i: number, dir: -1 | 1, path: (id: string) => string) => {
+    if (!ids[i] || !ids[i + dir]) return;
+    const next = [...ids];
+    [next[i], next[i + dir]] = [next[i + dir], next[i]];
+    void run(() => Promise.all(next.map((id, k) => api(path(id), { method: "PATCH", body: { sortOrder: k } }))), () => "Order saved.");
   };
-  const moveGroup = (i: number, dir: -1 | 1) => {
-    const a = groups[i];
-    const b = groups[i + dir];
-    if (!a || !b) return;
-    void run(
-      () =>
-        Promise.all([api(`/api/skill-groups/${a.id}`, { method: "PATCH", body: { sortOrder: i + dir } }), api(`/api/skill-groups/${b.id}`, { method: "PATCH", body: { sortOrder: i } })]),
-      () => "Order saved."
-    );
-  };
+  const move = (g: GroupRow, i: number, dir: -1 | 1) => reorder(g.skills.map((x) => x.id), i, dir, (id) => `/api/skills/${id}`);
+  const moveGroup = (i: number, dir: -1 | 1) => reorder(groups.map((x) => x.id), i, dir, (id) => `/api/skill-groups/${id}`);
 
   return (
     <div className="space-y-4">
-      {msg && <div className={clsx("rounded-lg px-4 py-2.5 text-sm", msg.ok ? "bg-ok-soft text-ok" : "bg-bad-soft text-bad")}>{msg.text}</div>}
+      {msg && <div className={clsx("rounded-[var(--r-2)] px-4 py-2.5 text-sm", msg.ok ? "bg-ok-soft text-ok" : "bg-bad-soft text-bad")}>{msg.text}</div>}
 
       {groups.map((g, gi) => (
         <section key={g.id} className={clsx("card overflow-hidden", !g.active && "opacity-60")}>
@@ -98,7 +89,7 @@ export function SkillsManager({ groups }: { groups: GroupRow[] }) {
                   <div className="flex items-center gap-2">
                     <span className="font-semibold">{g.title}</span>
                     {!g.active && <Badge>hidden in app</Badge>}
-                    {g.active && !g.skills.some((s) => s.active) && <Badge tone="warn">not shown: no live skills</Badge>}
+                    {g.active && !g.skills.some((s) => s.active) && <Badge tone="warn">Hidden: no live skills</Badge>}
                   </div>
                   <div className="text-xs text-muted">{g.description}</div>
                 </div>
@@ -161,7 +152,7 @@ export function SkillsManager({ groups }: { groups: GroupRow[] }) {
                 </li>
               )
             )}
-            {!g.skills.length && <li className="px-5 py-4 text-sm text-muted">No skills yet. Add one to show this group in the app.</li>}
+            {!g.skills.length && <li className="px-5 py-4 text-sm text-muted">No skills yet</li>}
             {addingTo === g.id && (
               <li className="bg-bg-alt/40 px-5 py-4">
                 <SkillForm
@@ -173,7 +164,7 @@ export function SkillsManager({ groups }: { groups: GroupRow[] }) {
                     if (
                       await run(
                         () => api("/api/skills", { body: v }),
-                        () => "Skill added; it's live in the app."
+                        () => "Skill added."
                       )
                     )
                       setAddingTo(null);
@@ -189,7 +180,7 @@ export function SkillsManager({ groups }: { groups: GroupRow[] }) {
         <div className="mb-3 font-semibold">New group</div>
         <GroupForm
           busy={busy}
-          onSubmit={(v) => run(() => api("/api/skill-groups", { body: v }), () => "Group added. Add a skill to it to show it in the app.")}
+          onSubmit={(v) => run(() => api("/api/skill-groups", { body: v }), () => "Group added.")}
         />
       </section>
     </div>
@@ -230,7 +221,7 @@ function GroupForm({
         <input className={input} required minLength={2} maxLength={60} placeholder="Kitchen" value={v.title} onChange={(e) => setV({ ...v, title: e.target.value })} />
       </label>
       <label className="min-w-64 flex-1 text-xs text-muted">
-        Description (shown under the title in the app)
+        Description
         <input className={input} required minLength={2} maxLength={160} placeholder="Collect data for kitchen tasks" value={v.description} onChange={(e) => setV({ ...v, description: e.target.value })} />
       </label>
       <Button type="submit" size="md" variant="primary" loading={busy}>
@@ -293,11 +284,11 @@ function SkillForm({
         </label>
       </div>
       <label className="text-xs text-muted md:col-span-2">
-        Summary (one line, shown in the list)
+        Summary
         <input className={input} required minLength={2} maxLength={200} placeholder="Rinse and load plates and cups into a dishwasher." value={v.summary} onChange={(e) => setV({ ...v, summary: e.target.value })} />
       </label>
       <label className="text-xs text-muted md:col-span-2">
-        Instructions (shown before recording)
+        Instructions
         <textarea
           className={clsx(input, "min-h-28")}
           required

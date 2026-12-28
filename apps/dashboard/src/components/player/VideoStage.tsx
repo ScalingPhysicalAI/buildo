@@ -17,7 +17,6 @@ interface Props {
   detections: Record<Side, Map<number, [number, number, number]>>;
   watermark: string;
   /** Focus (full-screen) view: shorter, so the glove view fits underneath. */
-  compact?: boolean;
   /** Fill the parent's height (viewer grid panels); frames are letterboxed. */
   fill?: boolean;
 }
@@ -25,12 +24,12 @@ interface Props {
 // Draws the current frame of each visible camera on a canvas, every clock
 // tick. Frames decode lazily (see FrameStore); upcoming frames are
 // prefetched in proportion to the playback rate so 5x stays smooth.
-export function VideoStage({ clock, stores, layout, overlay, detections, watermark, compact = false, fill = false }: Props) {
+export function VideoStage({ clock, stores, layout, overlay, detections, watermark, fill = false }: Props) {
   const sides: Side[] = layout === "both" ? ["left", "right"] : [layout];
   return (
     <div className={`grid gap-1 bg-black ${sides.length === 2 ? "grid-cols-2" : "grid-cols-1"} ${fill ? "h-full" : ""}`}>
       {sides.map((side) => (
-        <SideCanvas key={side} side={side} clock={clock} store={stores[side]} overlay={overlay} detections={detections[side]} watermark={watermark} compact={compact} fill={fill} />
+        <SideCanvas key={side} side={side} clock={clock} store={stores[side]} overlay={overlay} detections={detections[side]} watermark={watermark} fill={fill} />
       ))}
     </div>
   );
@@ -43,7 +42,6 @@ function SideCanvas({
   overlay,
   detections,
   watermark,
-  compact,
   fill,
 }: {
   side: Side;
@@ -52,7 +50,6 @@ function SideCanvas({
   overlay: boolean;
   detections: Map<number, [number, number, number]>;
   watermark: string;
-  compact: boolean;
   fill: boolean;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -80,7 +77,7 @@ function SideCanvas({
       if (!W || !H) return;
       const { timeMs, rate, playing } = clock.state;
       if (!store || !store.count) {
-        ctx.fillStyle = "#0d0c0a";
+        ctx.fillStyle = "#0e1012"; // --stage
         ctx.fillRect(0, 0, W, H);
         ctx.fillStyle = "rgba(255,255,255,.45)";
         ctx.font = `${Math.round(H / 22)}px system-ui`;
@@ -187,7 +184,7 @@ function SideCanvas({
   return (
     <canvas
       ref={ref}
-      className={`block w-full select-none ${fill ? "h-full min-h-0" : compact ? "max-h-[50vh]" : "max-h-[62vh]"}`}
+      className={`block w-full select-none ${fill ? "h-full min-h-0" : "max-h-[62vh]"}`}
       style={fill ? undefined : { aspectRatio: aspect }}
       onContextMenu={(e) => e.preventDefault()}
       aria-label={`${side} camera`}

@@ -1,8 +1,9 @@
-import { Film, Search } from "lucide-react";
+import { Search } from "lucide-react";
 
 import { EpisodesTable } from "@/components/episodes/EpisodesTable";
 import { Pager } from "@/components/episodes/Pager";
 import { toRows } from "@/components/episodes/toRows";
+import { Button } from "@/components/ui/Button";
 import { Empty } from "@/components/ui/Empty";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { REVIEW_LABEL, REVIEW_STATUSES, type ReviewStatus } from "@/lib/review";
@@ -31,10 +32,7 @@ export default async function EpisodesPage({ searchParams }: { searchParams: SP 
 
   return (
     <>
-      <PageHeader
-        title={superAdmin ? "Episodes" : "All team episodes"}
-        subtitle={superAdmin ? "Every uploaded recording. Open one to play and review it." : "Everything your team has recorded, reviewed or not."}
-      />
+      <PageHeader title="Episodes" />
       <form className={`card mb-3 grid gap-2 p-3 sm:grid-cols-2 ${superAdmin ? "lg:grid-cols-[1fr_auto_auto_auto_auto_auto]" : "lg:grid-cols-[1fr_auto_auto_auto_auto]"}`}>
         <label className="relative">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" />
@@ -75,7 +73,7 @@ export default async function EpisodesPage({ searchParams }: { searchParams: SP 
             </option>
           ))}
         </select>
-        <button className="rounded-[10px] bg-accent px-4 font-semibold text-accent-ink">Filter</button>
+        <Button variant="primary">Filter</Button>
       </form>
       {list.rows.length ? (
         <>
@@ -84,9 +82,7 @@ export default async function EpisodesPage({ searchParams }: { searchParams: SP 
         </>
       ) : (
         <div className="card">
-          <Empty icon={Film} title={filtered ? "No episodes match" : "No recordings yet"}>
-            {filtered ? "Try clearing the filters." : superAdmin ? "Uploads from the app appear here once they finish." : "Recordings from collectors on your team appear here."}
-          </Empty>
+          <Empty title={filtered ? "No episodes match the filters" : "No episodes yet"} />
         </div>
       )}
     </>

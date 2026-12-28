@@ -43,7 +43,6 @@ export function rawFsr(track: GloveTrack, i: number, finger: number): number[] |
 }
 
 export const sampleTime = (track: GloveTrack, i: number) => track.data[i * GLOVE_STRIDE];
-export const sampleSeq = (track: GloveTrack, i: number) => track.data[i * GLOVE_STRIDE + GLOVE_STRIDE - 1];
 
 const RAD = 180 / Math.PI;
 
@@ -71,20 +70,6 @@ export function angularSpeed(track: GloveTrack, i: number, slot: number): number
   const dt = sampleTime(track, b) - sampleTime(track, a);
   if (!qa || !qb || dt <= 0) return null;
   return (angleBetween(qa, qb) / dt) * 1000;
-}
-
-/** Share (0..1) of the recording's samples in which each IMU slot was sending. */
-export function imuCoverage(track: GloveTrack): number[] {
-  const n = new Array(IMU_SLOTS.length).fill(0);
-  for (let i = 0; i < track.count; i++) for (let s = 0; s < n.length; s++) if (!Number.isNaN(track.data[i * GLOVE_STRIDE + 1 + s * 4])) n[s]++;
-  return n.map((x) => (track.count ? x / track.count : 0));
-}
-
-/** Share (0..1) of samples in which each finger's FSR board was sending. */
-export function fsrCoverage(track: GloveTrack): number[] {
-  const n = new Array(FINGERS.length).fill(0);
-  for (let i = 0; i < track.count; i++) for (let f = 0; f < n.length; f++) if (!Number.isNaN(track.data[i * GLOVE_STRIDE + 49 + f * FSR_CHANNELS])) n[f]++;
-  return n.map((x) => (track.count ? x / track.count : 0));
 }
 
 /** First present sample of every slot (the rest pose the table measures against). */
@@ -231,22 +216,16 @@ export function activitySeries(track: GloveTrack, buckets: number, durationMs: n
   return { motion, pressure, fingers, imuPresent };
 }
 
-/** Sample rate actually seen (Hz), median of the gaps. */
-export function sampleRateHz(track: GloveTrack): number | null {
-  if (track.count < 3) return null;
-  const step = Math.max(1, Math.floor(track.count / 2000));
-  const gaps: number[] = [];
-  for (let i = step; i < track.count; i += step) {
-    const dt = (sampleTime(track, i) - sampleTime(track, i - step)) / step;
-    if (dt > 0) gaps.push(dt);
-  }
-  if (!gaps.length) return null;
-  gaps.sort((a, b) => a - b);
-  return 1000 / gaps[Math.floor(gaps.length / 2)];
-}
-
 /** Sequential heat ramp for pressure (one hue, dark -> bright on the dark stage). */
 export function heatColor(t: number, alpha = 1): string {
   const k = Math.max(0, Math.min(1, t));
-  return `hsla(${Math.round(32 - 18 * k)}, ${Math.round(55 + 40 * k)}%, ${Math.round(16 + 46 * k)}%, ${alpha})`;
+  // Dim sand -> the accent sand -> pale sand.
+  const [a, b, u] = k < 0.6 ? [HEAT[0], HEAT[1], k / 0.6] : [HEAT[1], HEAT[2], (k - 0.6) / 0.4];
+  const [r, g, bl] = a.map((v, i) => Math.round(v + (b[i] - v) * u));
+  return alpha === 1 ? `rgb(${r}, ${g}, ${bl})` : `rgba(${r}, ${g}, ${bl}, ${alpha})`;
 }
+const HEAT = [
+  [74, 62, 42],
+  [201, 169, 120],
+  [244, 227, 193],
+];

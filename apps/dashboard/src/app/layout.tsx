@@ -1,16 +1,15 @@
 import { withBase } from "@/lib/base-path";
 import { BRAND } from "@/lib/brand";
 import type { Metadata } from "next";
-import { Barlow, Bebas_Neue, Space_Mono } from "next/font/google";
+import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import { Suspense } from "react";
 
 import { NavTracker } from "@/components/nav/NavTracker";
 
 import "./globals.css";
 
-const barlow = Barlow({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-barlow" });
-const bebas = Bebas_Neue({ subsets: ["latin"], weight: "400", variable: "--font-bebas" });
-const spaceMono = Space_Mono({ subsets: ["latin"], weight: ["400", "700"], variable: "--font-space-mono" });
+const plexSans = IBM_Plex_Sans({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-plex-sans" });
+const plexMono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-plex-mono" });
 
 export const metadata: Metadata = {
   title: { default: BRAND.name, template: `%s · ${BRAND.name}` },
@@ -26,7 +25,7 @@ const themeScript = BRAND.darkOnly
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning data-brand={BRAND.id} className={`${barlow.variable} ${bebas.variable} ${spaceMono.variable}`}>
+    <html lang="en" suppressHydrationWarning data-brand={BRAND.id} className={`${plexSans.variable} ${plexMono.variable}`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

@@ -11,16 +11,14 @@ export const metadata = { title: "Sign in" };
 export default async function LoginPage() {
   if (gateFor(await readSession()) === "ok") redirect("/");
   return (
-    <AuthShell title="Sign in" subtitle="Review recordings from your data collectors.">
+    <AuthShell title="Sign in">
       <Suspense>
         <LoginForm />
       </Suspense>
-      <p className="mt-5 border-t border-line pt-4 text-center text-xs text-muted">
-        Not staff?{" "}
-        <Link href="/samples" className="font-semibold text-accent-text hover:underline">
-          See the data we collect
-        </Link>{" "}
-        · no sign-in needed
+      <p className="mt-4 border-t border-line pt-3 text-xs">
+        <Link href="/samples" className="text-accent-text hover:underline">
+          Public samples
+        </Link>
       </p>
     </AuthShell>
   );

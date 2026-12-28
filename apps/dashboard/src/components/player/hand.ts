@@ -62,7 +62,6 @@ const Q = {
   },
 };
 
-export const FINGER_NAMES = ["Thumb", "Index", "Middle", "Ring", "Pinky"];
 const PALM_SLOT = 10;
 const WRIST_SLOT = 11;
 
@@ -431,4 +430,3 @@ function drawTaxel(ctx: CanvasRenderingContext2D, sc: Screen, r0: number, heat: 
   }
 }
 
-export const PRESSURE_COLOR = paint(PRESSURE);

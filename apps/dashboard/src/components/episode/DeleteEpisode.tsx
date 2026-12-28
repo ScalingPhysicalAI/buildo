@@ -25,11 +25,10 @@ export function DeleteEpisode({ episodeId, backHref }: { episodeId: string; back
   }
   return (
     <div className="card w-full max-w-md space-y-2 p-4">
-      <p className="text-sm">
-        Deletes this recording&apos;s video and glove data from storage for good, and the episode leaves every list. The deletion and your reason are
-        kept in the audit log, and the collector can record the skill again. Why is it being deleted?
-      </p>
-      <textarea className="input min-h-[70px] w-full" value={reason} maxLength={500} placeholder="e.g. hands out of frame the whole time" onChange={(e) => setReason(e.target.value)} />
+      <label className="block text-sm" htmlFor="delete-reason">
+        Permanently deletes the video and glove data. Reason (logged):
+      </label>
+      <textarea id="delete-reason" className="input min-h-[70px] w-full" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
       {error && <p className="text-sm text-bad">{error}</p>}
       <div className="flex gap-2">
         <Button

@@ -1,96 +1,104 @@
 @import "tailwindcss";
 
-/* Looni palette (default brand; same family as apps/mobile/src/theme): warm sand + brand gold,
-   a light "paper" theme and a dark "hero" theme. Components use the semantic
-   tokens below via Tailwind (bg-surface, text-muted, border-line, ...). */
+/* One visual system for both brands: neutral surfaces, 1px lines, small
+   radii, IBM Plex Sans for text and IBM Plex Mono for numbers and labels.
+   Colour is for data and state; the brand colour is the accent only.
+   Components use the semantic tokens via Tailwind (bg-surface, text-muted,
+   border-line, ...). */
+
+/* Looni, light (default brand): warm neutral paper, gold accent. */
 :root {
-  --bg: #faf4e6;
-  --bg-alt: #f0e6d2;
+  --bg: #f5f4f1;
+  --bg-alt: #eceae5;
   --surface: #ffffff;
-  --surface-2: #fffdf8;
-  --text: #1a1712;
-  --muted: #6b655b;
-  --line: rgba(138, 111, 74, 0.16);
-  --line-strong: rgba(138, 111, 74, 0.32);
-  --accent: #b4850f;
+  --surface-2: #faf9f7;
+  --text: #1a1a18;
+  --muted: #5f5d57;
+  --faint: #7c7a73;
+  --line: #e2e0da;
+  --line-strong: #cbc8c0;
+  --accent: #d4a017;
   --accent-ink: #1a1712;
-  --accent-soft: #f4e4b8;
+  --accent-soft: #f6ebc9;
   /* Gold as text (links, active labels): --accent is too light to read on white. */
-  --accent-text: #7d6008;
+  --accent-text: #7a5c05;
   --sand: #b89c72;
   /* Status colours: every text/soft-background pair meets WCAG AA (4.5:1). */
   --ok: #1e7a3c;
   --ok-soft: #e8f4ec;
   --bad: #b42318;
   --bad-soft: #fdecea;
-  --warn: #a15c07;
+  --warn: #9a5a06;
   --warn-soft: #fcf0dc;
   --info: #1d5fb8;
   --info-soft: #e8f0fb;
-  --stage: #f1f0ec;
-  --stage-grid: #e1e0d9;
-  --chart-bar: #b4850f;
-  --shadow: 0 1px 2px rgba(26, 23, 18, 0.06), 0 8px 24px -12px rgba(26, 23, 18, 0.18);
+  /* Video and 3D always sit on a dark stage, in every theme. */
+  --stage: #0e1012;
+  --stage-grid: #1c2024;
+  --chart-bar: #d4a017;
+  --r-1: 2px;
+  --r-2: 4px;
+  --r-3: 6px;
+  --pop: 0 8px 24px rgba(0, 0, 0, 0.18);
   color-scheme: light;
 }
 
+/* Looni, dark. */
 [data-theme="dark"] {
-  --bg: #141210;
-  --bg-alt: #1c1a16;
-  --surface: #1f1d18;
-  --surface-2: #262318;
-  --text: #f0ead9;
-  --muted: #a79a82;
-  --line: rgba(226, 192, 68, 0.14);
-  --line-strong: rgba(226, 192, 68, 0.3);
+  --bg: #121211;
+  --bg-alt: #232321;
+  --surface: #1a1a19;
+  --surface-2: #161615;
+  --text: #edebe6;
+  --muted: #a6a39c;
+  --faint: #85827b;
+  --line: #2c2b29;
+  --line-strong: #3a3936;
   --accent: #e2c044;
   --accent-ink: #1a1712;
-  --accent-soft: #2a2416;
+  --accent-soft: rgba(226, 192, 68, 0.12);
   --accent-text: #e2c044;
   --sand: #c9a227;
-  --ok: #3ddc73;
-  --ok-soft: #16301f;
-  --bad: #f2605b;
-  --bad-soft: #3a1a1a;
-  --warn: #fb923c;
-  --warn-soft: #3a2414;
-  --info: #7aa2ff;
-  --info-soft: #18223a;
-  --stage: #171512;
-  --stage-grid: #26231d;
+  --ok: #4cc38a;
+  --ok-soft: rgba(76, 195, 138, 0.12);
+  --bad: #f2655e;
+  --bad-soft: rgba(242, 101, 94, 0.12);
+  --warn: #e5a93d;
+  --warn-soft: rgba(229, 169, 61, 0.12);
+  --info: #6ea8f5;
+  --info-soft: rgba(110, 168, 245, 0.12);
   --chart-bar: #b8921f;
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px -16px rgba(0, 0, 0, 0.7);
+  --pop: 0 8px 24px rgba(0, 0, 0, 0.45);
   color-scheme: dark;
 }
 
-/* Starforge Dashboard (DASHBOARD_BRAND=starforge): the developer portal's look,
-   near-black panels with sand accents, Bebas display / Barlow body / Space
-   Mono technical. Dark only (the portal has no light theme). */
+/* Starforge Dashboard (DASHBOARD_BRAND=starforge): graphite, sand accent. Dark only. */
 [data-brand="starforge"],
 [data-brand="starforge"][data-theme="dark"] {
-  --bg: #050505;
-  --bg-alt: #0d0a06;
-  --surface: #0a0805;
-  --surface-2: #120e08;
-  --text: #e8e2d6;
-  --muted: #9a8e7c;
-  --line: rgba(184, 156, 114, 0.18);
-  --line-strong: rgba(184, 156, 114, 0.35);
-  --accent: #d4b98a;
-  --accent-ink: #050505;
-  --accent-soft: #1e170e;
-  --accent-text: #d4b98a;
+  --bg: #0b0c0e;
+  --bg-alt: #16181b;
+  --surface: #121416;
+  --surface-2: #0f1113;
+  --text: #e6e8eb;
+  --muted: #a0a8b0;
+  --faint: #80888f;
+  --line: #24282d;
+  --line-strong: #343940;
+  --accent: #c9a978;
+  --accent-ink: #0b0c0e;
+  --accent-soft: rgba(201, 169, 120, 0.12);
+  --accent-text: #c9a978;
   --sand: #b89c72;
-  --stage: #0a0805;
-  --stage-grid: #1c160e;
-  --chart-bar: #b89c72;
-  /* Status tints in the sand family: the default dark ones read as muddy grey-brown here. */
-  --warn: #e9a45b;
-  --warn-soft: rgba(233, 164, 91, 0.1);
-  --ok-soft: rgba(61, 220, 115, 0.1);
-  --bad-soft: rgba(242, 96, 91, 0.1);
-  --info-soft: rgba(122, 162, 255, 0.1);
-  --shadow: 0 0 0 1px rgba(184, 156, 114, 0.06), 0 12px 40px -16px rgba(0, 0, 0, 0.9);
+  --ok: #4cc38a;
+  --ok-soft: rgba(76, 195, 138, 0.12);
+  --bad: #f2655e;
+  --bad-soft: rgba(242, 101, 94, 0.12);
+  --warn: #e5a93d;
+  --warn-soft: rgba(229, 169, 61, 0.12);
+  --info: #6ea8f5;
+  --info-soft: rgba(110, 168, 245, 0.12);
+  --chart-bar: #c9a978;
+  --pop: 0 8px 24px rgba(0, 0, 0, 0.45);
   color-scheme: dark;
 }
 
@@ -101,6 +109,7 @@
   --color-surface-2: var(--surface-2);
   --color-ink: var(--text);
   --color-muted: var(--muted);
+  --color-faint: var(--faint);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
   --color-accent: var(--accent);
@@ -116,10 +125,19 @@
   --color-warn-soft: var(--warn-soft);
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
-  --font-sans: var(--font-barlow), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-bebas), var(--font-barlow), ui-sans-serif, sans-serif;
-  --font-mono: var(--font-space-mono), ui-monospace, monospace;
-  --shadow-card: var(--shadow);
+  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+  --shadow-pop: var(--pop);
+  /* Small radii everywhere: 2px cells, 4px controls and panels, 6px popovers. */
+  --radius-sm: 2px;
+  --radius: 2px;
+  --radius-md: 4px;
+  --radius-lg: 4px;
+  --radius-xl: 4px;
+  --radius-2xl: 6px;
+  --shadow-lg: var(--pop);
+  --shadow-xl: var(--pop);
+  --shadow-2xl: var(--pop);
 }
 
 html,
@@ -137,6 +155,11 @@ body {
   background: var(--accent-soft);
 }
 
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
 /* Shared primitives. In the components layer so Tailwind utilities on the
    same element (pl-9, py-0, border-accent, ...) override them. */
 @layer components {
@@ -144,27 +167,40 @@ body {
   .card {
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--r-2);
   }
   .input {
     width: 100%;
     background: var(--surface-2);
     border: 1px solid var(--line-strong);
-    border-radius: 10px;
-    padding: 0.55rem 0.75rem;
-    font-size: 0.925rem;
+    border-radius: var(--r-2);
+    padding: 0.45rem 0.65rem;
+    font-size: 0.875rem;
     color: var(--text);
     outline: none;
-    transition: border-color 0.15s, box-shadow 0.15s;
+    transition: border-color 0.15s;
   }
   .input:focus {
     border-color: var(--accent);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
   }
+  /* Compact select/input for toolbars inside panels. */
+  .input-sm {
+    background: var(--bg-alt);
+    border: 1px solid var(--line);
+    border-radius: var(--r-1);
+    padding: 0.1rem 0.25rem;
+    font-size: 11px;
+    color: var(--text);
+  }
+  /* The one label style: field labels, section headings, panel titles, column heads. */
   .label {
     display: block;
-    font-size: 0.8125rem;
-    font-weight: 600;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 16px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
     color: var(--muted);
     margin-bottom: 0.35rem;
   }
@@ -172,8 +208,7 @@ body {
     font-family: var(--font-mono);
     font-size: 0.7rem;
     border: 1px solid var(--line-strong);
-    border-bottom-width: 2px;
-    border-radius: 5px;
+    border-radius: var(--r-1);
     padding: 0 0.3rem;
     color: var(--muted);
   }
@@ -187,16 +222,15 @@ input[type="range"].scrub {
 }
 input[type="range"].scrub::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 14px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
   border-radius: 999px;
   background: var(--accent);
   margin-top: -5px;
   border: 2px solid var(--surface);
 }
 input[type="range"].scrub::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: 99px;
+  height: 2px;
   background: var(--line-strong);
 }
 
@@ -210,7 +244,7 @@ input[type="range"].scrub::-webkit-slider-runnable-track {
   }
 }
 .pulse-dot {
-  animation: pulse-dot 1.2s ease-in-out infinite;
+  animation: pulse-dot 2s ease-in-out infinite;
 }
 
 /* Recording protection (components/player/capture-guard.ts): while the window
@@ -234,7 +268,7 @@ html[data-shield] [data-protected]::after {
   padding: 1.5rem;
   text-align: center;
   font-size: 0.875rem;
-  color: #a79a82;
+  color: #a0a8b0;
   background: #000;
   border-radius: inherit;
 }

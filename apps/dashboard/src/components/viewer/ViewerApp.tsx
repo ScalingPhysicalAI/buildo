@@ -1,6 +1,6 @@
 "use client";
 
-import { ClipboardCheck, Loader2, Maximize, Minimize, ShieldAlert } from "lucide-react";
+import { Loader2, Maximize, Minimize } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
@@ -86,26 +86,27 @@ export function ViewerApp({
       ) : (
         <BackLink href="/episodes" label="Episodes" iconClassName="size-3.5" className="inline-flex items-center gap-1 text-xs text-muted hover:text-ink" />
       )}
-      <div className="font-display text-sm tracking-[0.18em] text-accent-text uppercase">
-        {BRAND.name} · {sample ? "Sample" : "Viewer"}
-      </div>
       <div className="min-w-0">
-        <span className="font-display text-lg leading-none tracking-wide uppercase">{title}</span>
-        <span className="ml-2 text-xs text-muted">{subtitle}</span>
+        <span className="text-sm font-semibold">{title}</span>
+        <span className="ml-2 font-mono text-[11px] text-muted">{subtitle}</span>
       </div>
       <div className="ml-auto flex items-center gap-1.5">
         {!sample && (
           <Link
             href={`/episodes/${episodeId}`}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-xs font-semibold hover:bg-bg-alt"
-            title="Review this episode and see its details"
+            className="inline-flex h-8 items-center rounded-[var(--r-2)] border border-line bg-surface px-2.5 text-xs font-medium hover:bg-bg-alt"
           >
-            <ClipboardCheck className="size-3.5" /> Review &amp; details
+            Review
           </Link>
         )}
         <ShareButton episodeId={episodeId} clock={clock} sample={sample} publicSample={publicSample} />
-        <button className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-xs font-semibold hover:bg-bg-alt" onClick={fullscreen} title="Full screen (F)">
-          {isFull ? <Minimize className="size-3.5" /> : <Maximize className="size-3.5" />} {isFull ? "Exit full screen" : "Full screen"}
+        <button
+          className="inline-flex size-8 items-center justify-center rounded-[var(--r-2)] border border-line bg-surface hover:bg-bg-alt"
+          onClick={fullscreen}
+          title={isFull ? "Exit full screen (F)" : "Full screen (F)"}
+          aria-label={isFull ? "Exit full screen" : "Full screen"}
+        >
+          {isFull ? <Minimize className="size-3.5" /> : <Maximize className="size-3.5" />}
         </button>
       </div>
     </header>
@@ -117,9 +118,11 @@ export function ViewerApp({
       <div className="flex h-dvh flex-col">
         {header}
         <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
-          {working ? <Loader2 className="size-7 animate-spin text-accent-text" /> : <ShieldAlert className="size-7 text-warn" />}
-          <div className="font-semibold">{working ? "The backend is still preparing this recording" : "This recording can't be shown"}</div>
-          <p className="max-w-md text-sm text-muted">{player.error ?? (working ? "This page checks again every few seconds." : (player.preparing?.error ?? player.preparing?.status))}</p>
+          <div className="flex items-center gap-2 text-sm font-medium">
+            {working && <Loader2 className="size-4 animate-spin text-accent-text" />}
+            {working ? "Processing…" : "This recording can't be shown"}
+          </div>
+          {!working && <p className="max-w-md text-sm text-muted">{player.error ?? player.preparing?.error ?? player.preparing?.status}</p>}
         </div>
       </div>
     );
@@ -131,7 +134,7 @@ export function ViewerApp({
         <div className="flex h-full flex-col">
           {header}
           <div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted">
-            <Loader2 className="size-5 animate-spin text-accent-text" /> {sample ? "Loading recording…" : "Loading decrypted recording…"}
+            <Loader2 className="size-4 animate-spin" /> Loading…
           </div>
         </div>
       ) : (

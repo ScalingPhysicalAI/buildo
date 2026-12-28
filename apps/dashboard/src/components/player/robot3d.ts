@@ -388,5 +388,6 @@ export class Robot3D {
       else mat?.dispose();
     });
     this.renderer.dispose();
+    this.renderer.forceContextLoss();
   }
 }

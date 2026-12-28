@@ -1,7 +1,6 @@
 "use client";
 
 import clsx from "clsx";
-import { Star } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -71,17 +70,17 @@ export function ReviewPanel({ episodeId, initial, nextId }: { episodeId: string;
 
       <div>
         <label className="label" htmlFor="review-note">
-          Reason / feedback
+          Reason
         </label>
         <textarea
           id="review-note"
           className="input min-h-24 text-sm"
-          placeholder="e.g. right glove drops out at 0:42; re-record with the cable seated."
+          placeholder="What's wrong, and when"
           value={note}
           onChange={(e) => setNote(e.target.value)}
           onKeyDown={(e) => e.stopPropagation()}
         />
-        <p className="mt-1 text-xs text-muted">Required to reject or ask for a re-record. {BRAND.ownsCollectorApp ? "The collector sees it in the app when you ask for a re-record." : "Seen by admins only."}</p>
+        <p className="mt-1 text-xs text-muted">Needed to reject or re-record{BRAND.ownsCollectorApp ? ". The collector sees it." : "."}</p>
       </div>
 
       <div>
@@ -90,12 +89,12 @@ export function ReviewPanel({ episodeId, initial, nextId }: { episodeId: string;
           {DECIDED.map((s) => (
             <button
               key={s}
-              disabled={busy}
+              disabled={busy || (s !== "APPROVED" && !note.trim())}
               onClick={() => save({ status: s, note: note.trim() || null }, DONE_MESSAGE[s] ?? "Saved.")}
               className={clsx(
-                "rounded-lg border px-2 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60",
+                "rounded-[var(--r-2)] border px-2 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40",
                 VERDICT_STYLE[s],
-                r.status === s && "ring-2 ring-current"
+                r.status === s && "border-current"
               )}
             >
               {VERB[s]}
@@ -105,7 +104,7 @@ export function ReviewPanel({ episodeId, initial, nextId }: { episodeId: string;
         <div className="mt-2 flex flex-wrap gap-2">
           {note.trim() !== (r.note ?? "") && (
             <Button size="sm" loading={busy} onClick={() => save({ note: note.trim() || null }, "Feedback saved.")}>
-              Save feedback only
+              Save reason
             </Button>
           )}
           {decided && (
@@ -117,23 +116,29 @@ export function ReviewPanel({ episodeId, initial, nextId }: { episodeId: string;
       </div>
 
       <div>
-        <div className="label">Data quality (optional)</div>
-        <div className="flex gap-1">
+        <div className="label">Quality</div>
+        <div className="inline-flex rounded-[var(--r-2)] border border-line p-px font-mono text-[12px]" role="group" aria-label="Quality, 1 to 5">
           {[1, 2, 3, 4, 5].map((n) => (
-            <button key={n} disabled={busy} onClick={() => save({ qualityScore: r.qualityScore === n ? null : n }, "Quality saved.")} title={`${n} / 5`}>
-              <Star className={clsx("size-6 transition", (r.qualityScore ?? 0) >= n ? "fill-accent text-accent-text" : "text-line-strong hover:text-accent-text")} />
+            <button
+              key={n}
+              disabled={busy}
+              aria-pressed={r.qualityScore === n}
+              onClick={() => save({ qualityScore: r.qualityScore === n ? null : n }, "Quality saved.")}
+              className={clsx("w-8 rounded-[var(--r-1)] py-1 transition-colors", r.qualityScore === n ? "bg-accent text-accent-ink" : "text-muted hover:bg-bg-alt hover:text-ink")}
+            >
+              {n}
             </button>
           ))}
         </div>
       </div>
 
-      {msg && <p className={clsx("rounded-lg px-3 py-2 text-xs", msg.ok ? "bg-ok-soft text-ok" : "bg-bad-soft text-bad")}>{msg.text}</p>}
+      {msg && <p className={clsx("rounded-[var(--r-2)] px-3 py-2 text-xs", msg.ok ? "bg-ok-soft text-ok" : "bg-bad-soft text-bad")}>{msg.text}</p>}
       {decided && nextId !== undefined && (
         <Link
           href={nextId ? `/episodes/${nextId}` : "/queue"}
-          className="flex h-10 items-center justify-center rounded-[10px] bg-accent text-sm font-semibold text-accent-ink hover:brightness-105"
+          className="flex h-9 items-center justify-center rounded-[var(--r-2)] bg-accent text-sm font-medium text-accent-ink"
         >
-          {nextId ? "Next in queue →" : "Queue done: back to queue"}
+          {nextId ? "Next in queue" : "Back to queue"}
         </Link>
       )}
     </div>

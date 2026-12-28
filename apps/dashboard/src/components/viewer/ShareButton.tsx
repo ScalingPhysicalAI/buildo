@@ -9,6 +9,8 @@ import { api } from "@/lib/api";
 import { withBase } from "@/lib/base-path";
 import { fmtClock } from "@/lib/format";
 
+import { Badge } from "../ui/Badge";
+
 import type { PlayerClock } from "../player/clock";
 
 /**
@@ -85,7 +87,6 @@ export function ShareButton({
           setCopied(false);
           setOpen((o) => !o);
         }}
-        title="Share a link to the full-screen viewer"
       >
         <Link2 className="size-3.5" /> Share
       </button>
@@ -93,14 +94,12 @@ export function ShareButton({
         // In the player bar (dark) it opens upwards, over the video: below it the
         // player's rounded box would clip it.
         <div
-          className={`absolute right-0 z-50 w-80 rounded-xl border border-line bg-surface p-3 text-ink shadow-2xl ${dark ? "bottom-full mb-2" : "top-full mt-2"}`}
+          className={`absolute right-0 z-50 w-80 rounded-[var(--r-3)] border border-line bg-surface p-3 text-ink shadow-pop ${dark ? "bottom-full mb-2" : "top-full mt-2"}`}
         >
-          <div className="text-sm font-semibold">Link to the full-screen viewer</div>
-          <p className="mt-0.5 text-xs text-muted">
-            {sample
-              ? "A public sample: anyone with this link can watch it, no sign-in needed. It stays open while it is one of the latest samples."
-              : "Opens for signed-in staff who already have access to this episode. Every open is logged."}
-          </p>
+          <div className="flex items-baseline justify-between gap-2">
+            <div className="text-sm font-medium">Share link</div>
+            <div className="font-mono text-[10px] text-faint uppercase">{sample ? "Public" : "Staff only · logged"}</div>
+          </div>
           <label className="mt-2.5 flex items-center gap-2 text-xs">
             <input type="checkbox" checked={atTime} onChange={(e) => setAtTime(e.target.checked)} />
             Start at {fmtClock(t)}
@@ -108,7 +107,7 @@ export function ShareButton({
           <div className="mt-2 flex gap-1.5">
             <input readOnly className="input min-w-0 flex-1 py-1.5 font-mono text-[11px]" value={link()} onFocus={(e) => e.target.select()} />
             <button
-              className="inline-flex items-center gap-1 rounded-lg bg-accent px-2.5 text-xs font-semibold text-accent-ink"
+              className="inline-flex items-center gap-1 rounded-[var(--r-2)] bg-accent px-2.5 text-xs font-medium text-accent-ink"
               onClick={async () => {
                 await navigator.clipboard.writeText(link()).catch(() => undefined);
                 setCopied(true);
@@ -120,19 +119,14 @@ export function ShareButton({
           {publicSample && (
             <div className="mt-3 border-t border-line pt-3">
               <div className="flex items-center justify-between gap-2">
-                <div className="text-sm font-semibold">Public samples page</div>
-                {isPublic && <span className="rounded bg-info-soft px-1.5 py-0.5 text-[11px] font-semibold text-info">Public</span>}
+                <div className="text-sm font-medium">Samples page</div>
+                <Badge tone={isPublic ? "info" : "muted"}>{isPublic ? "Public" : "Private"}</Badge>
               </div>
-              <p className="mt-0.5 text-xs text-muted">
-                {isPublic
-                  ? "Anyone can watch this recording on the public samples page, no sign-in needed (up to 5 newest picks are shown)."
-                  : "Only signed-in staff can watch it. Make it public to show it on the samples page, where anyone can watch it without signing in."}
-              </p>
               {isPublic && (
                 <div className="mt-2 flex gap-1.5">
                   <input readOnly className="input min-w-0 flex-1 py-1.5 font-mono text-[11px]" value={publicLink()} onFocus={(e) => e.target.select()} aria-label="Public link" />
                   <button
-                    className="inline-flex items-center gap-1 rounded-lg border border-line-strong px-2.5 text-xs font-semibold"
+                    className="inline-flex items-center gap-1 rounded-[var(--r-2)] border border-line-strong px-2.5 text-xs font-medium"
                     onClick={async () => {
                       await navigator.clipboard?.writeText(publicLink()).catch(() => undefined);
                       setPubCopied(true);
@@ -147,7 +141,7 @@ export function ShareButton({
                 onClick={togglePublic}
                 disabled={busy}
               >
-                {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Globe className="size-3.5" />} {isPublic ? "Make private again" : "Make public"}
+                {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Globe className="size-3.5" />} {isPublic ? "Make private" : "Make public"}
               </button>
               {pubError && <p className="mt-1.5 text-xs text-bad">{pubError}</p>}
             </div>

@@ -1,4 +1,3 @@
-import { ClipboardCheck } from "lucide-react";
 import { redirect } from "next/navigation";
 
 import { EpisodesTable } from "@/components/episodes/EpisodesTable";
@@ -25,10 +24,10 @@ export default async function QueuePage({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <PageHeader title={`Hi, ${staff.name.split(" ")[0]}`} subtitle="Recordings from your team waiting for your verdict, oldest first." />
+      <PageHeader title="Review queue" subtitle="Oldest first" />
       <div className="mb-4 grid grid-cols-3 gap-3">
         <Stat label="To review" value={summary.toReview} />
-        <Stat label="You reviewed" value={summary.mineThisWeek} hint="last 7 days" />
+        <Stat label="You reviewed" value={summary.mineThisWeek} hint="7d" />
         <Stat label="Team" value={teamSize} hint={teamSize === 1 ? "collector" : "collectors"} />
       </div>
       {list.rows.length ? (
@@ -38,11 +37,7 @@ export default async function QueuePage({ searchParams }: { searchParams: Promis
         </>
       ) : (
         <div className="card">
-          <Empty icon={ClipboardCheck} title={teamSize ? "All caught up" : "You don't have a team yet"}>
-            {teamSize
-              ? "Nothing from your team is waiting for review. New uploads show up here automatically."
-              : "A super admin puts data collectors on your team. Their recordings then show up here for you to review."}
-          </Empty>
+          <Empty title={teamSize ? "Nothing to review" : "No collectors on your team yet"} />
         </div>
       )}
     </>

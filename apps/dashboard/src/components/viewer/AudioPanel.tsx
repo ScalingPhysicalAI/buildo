@@ -1,6 +1,6 @@
 "use client";
 
-import { Captions, Loader2, Mic, Volume2, VolumeX } from "lucide-react";
+import { Captions, Loader2, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { withBase } from "@/lib/base-path";
@@ -15,7 +15,7 @@ import { EmptyNote, Panel, Seg } from "./Panel";
 // (the format the glasses send on their RTSP audio track and the device
 // team's laptop client records). Audio follows the player clock: play,
 // pause, seek and speed all apply; it re-syncs if it drifts.
-export function AudioPanel({ n, api, clock, manifest, className }: { n?: number; api: string; clock: PlayerClock; manifest: EpisodeManifest; className?: string }) {
+export function AudioPanel({ api, clock, manifest, className }: { api: string; clock: PlayerClock; manifest: EpisodeManifest; className?: string }) {
   const audio = manifest.audio ?? {};
   const avail = (["left", "right"] as Side[]).filter((s) => audio[s]);
   const [side, setSide] = useState<Side>(avail[0] ?? "left");
@@ -24,9 +24,7 @@ export function AudioPanel({ n, api, clock, manifest, className }: { n?: number;
   return (
     <Panel
       id="audio"
-      n={n}
       title="Microphone"
-      hint={info ? `${info.rate / 1000} kHz mono · speech to text` : "speech to text"}
       className={className}
       bodyClassName="flex flex-col"
       actions={
@@ -34,26 +32,20 @@ export function AudioPanel({ n, api, clock, manifest, className }: { n?: number;
           <>
             {avail.length > 1 && <Seg value={side} onChange={setSide} options={avail.map((s) => [s, s === "left" ? "L" : "R"] as [Side, string])} />}
             <button
-              className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${on ? "bg-accent text-accent-ink" : "text-muted hover:text-ink"}`}
+              className={`inline-flex shrink-0 items-center rounded-[var(--r-1)] p-1 ${on ? "bg-accent text-accent-ink" : "text-muted hover:text-ink"}`}
               onClick={() => setOn((v) => !v)}
-              title={on ? "Mute" : "Listen along with the video"}
+              title={on ? "Audio off" : "Audio on"}
+              aria-label={on ? "Audio off" : "Audio on"}
+              aria-pressed={on}
             >
-              {on ? <Volume2 className="size-3.5" /> : <VolumeX className="size-3.5" />} {on ? "Listening" : "Listen"}
+              {on ? <Volume2 className="size-3.5" /> : <VolumeX className="size-3.5" />}
             </button>
           </>
         )
       }
     >
       {!info ? (
-        <EmptyNote>
-          <span
-            className="flex max-w-xs flex-col items-center gap-1"
-            title="Audio is only there when the glasses stream a microphone track (16 kHz mono PCM) and the app recorded it."
-          >
-            <Mic className="size-4 opacity-60" />
-            No microphone track in this recording.
-          </span>
-        </EmptyNote>
+        <EmptyNote>No microphone track</EmptyNote>
       ) : (
         <AudioTrack key={side} api={api} episodeId={manifest.id} side={side} info={info} clock={clock} on={on} />
       )}
@@ -226,9 +218,6 @@ function AudioTrack({
         }}
         aria-label="Microphone waveform; click to seek"
       />
-      <div className="mt-1 font-mono text-[10px] text-muted">
-        {side} glasses mic · {buf.duration.toFixed(1)} s · starts at {(info.startMs / 1000).toFixed(2)} s on the video clock
-      </div>
       <Transcript api={api} episodeId={episodeId} side={side} buf={buf} startMs={info.startMs} clock={clock} />
     </div>
   );
@@ -238,13 +227,32 @@ function AudioTrack({
 
 type Chunk = { start: number; end: number | null; text: string };
 
+/**
+ * Whisper sometimes loops: the same line over and over, or one phrase
+ * repeated inside a line. Drops the repeats.
+ */
+function dropRepeats(chunks: Chunk[]): Chunk[] {
+  const out: Chunk[] = [];
+  const recent: string[] = [];
+  for (const c of chunks) {
+    const parts = c.text.split(/(?<=[.!?])\s+/).filter((x, i, a) => x && a.indexOf(x) === i);
+    const text = parts.join(" ").trim();
+    const norm = text.toLowerCase();
+    if (!text || recent.includes(norm)) continue;
+    recent.push(norm);
+    if (recent.length > 3) recent.shift();
+    out.push({ ...c, text });
+  }
+  return out;
+}
+
 const MODELS = [
   ["onnx-community/whisper-tiny", "Fast", "~40 MB"],
   ["onnx-community/whisper-base", "Balanced", "~75 MB"],
   ["onnx-community/whisper-small", "Accurate", "~250 MB"],
 ] as const;
 const LANGUAGES: [string, string][] = [
-  ["auto", "Auto-detect (mixed is fine)"],
+  ["auto", "Auto-detect"],
   ["en", "English"],
   ["hi", "Hindi"],
   ["mr", "Marathi"],
@@ -281,7 +289,6 @@ function Transcript({ api, episodeId, side, buf, startMs, clock }: { api: string
   const key = `${BRAND.storage}-transcript-v3-${episodeId}-${side}-${task}`;
   // Staff save transcripts for everyone; the public sample page only reads them.
   const canSave = api.startsWith("/api/episodes/");
-  const [saved, setSaved] = useState<"server" | "browser" | null>(null);
   const [chunks, setChunks] = useState<Chunk[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
@@ -299,18 +306,16 @@ function Transcript({ api, episodeId, side, buf, startMs, clock }: { api: string
       local = null;
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- restore a saved transcript
-    setChunks(local);
-    setSaved(local ? "browser" : null);
+    setChunks(local && dropRepeats(local));
     const ac = new AbortController();
     fetch(withBase(`${api}/transcript/${side}?task=${task}`), { cache: "no-store", signal: ac.signal })
       .then((r) => (r.ok ? r.json() : null))
       .then((d: { transcript: { chunks: Chunk[]; model: string; language: string } | null } | null) => {
         const t = d?.transcript;
         if (!t || ac.signal.aborted) return;
-        setChunks(t.chunks);
+        setChunks(dropRepeats(t.chunks));
         setModel(t.model);
         setLanguage(t.language);
-        setSaved("server");
       })
       .catch(() => undefined);
     return () => ac.abort();
@@ -335,14 +340,13 @@ function Transcript({ api, episodeId, side, buf, startMs, clock }: { api: string
           const [l, t] = [...files.values()].reduce((a, [x, y]) => [a[0] + x, a[1] + y], [0, 0]);
           setProgress(t ? l / t : null);
         } else if (m.type === "done") {
-          const made = m.chunks ?? [];
+          const made = dropRepeats(m.chunks ?? []);
           setChunks(made);
           setBusy(null);
           setProgress(null);
           w.terminate();
           try {
             localStorage.setItem(key, JSON.stringify(made));
-            setSaved("browser");
           } catch {
             // Browser storage full: the server copy below still saves it.
           }
@@ -353,10 +357,9 @@ function Transcript({ api, episodeId, side, buf, startMs, clock }: { api: string
               body: JSON.stringify({ task, language, model, chunks: made }),
             })
               .then((r) => {
-                if (r.ok) setSaved("server");
-                else setError(`Made, but couldn't be saved for others (${r.status}); it's kept in this browser.`);
+                if (!r.ok) setError(`Couldn't save the transcript (${r.status}). It's kept in this browser.`);
               })
-              .catch(() => setError("Made, but couldn't be saved for others (no connection); it's kept in this browser."));
+              .catch(() => setError("Couldn't save the transcript (no connection). It's kept in this browser."));
           }
         } else if (m.type === "error") {
           setError(m.message ?? "Transcription failed");
@@ -382,81 +385,64 @@ function Transcript({ api, episodeId, side, buf, startMs, clock }: { api: string
     listRef.current?.querySelector(`[data-i="${cur}"]`)?.scrollIntoView({ block: "nearest" });
   }, [cur]);
 
+  if (!canSave && !chunks?.length) return null;
   return (
     <div className="mt-2 flex min-h-0 flex-1 flex-col border-t border-line pt-2">
       <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-        <span className="font-semibold tracking-wider text-muted uppercase">Subtitles</span>
-        <select className="rounded-md border border-line bg-bg-alt px-1 py-0.5" value={task} onChange={(e) => setTask(e.target.value as "translate" | "transcribe")} disabled={!!busy} aria-label="Output text">
-          <option value="translate">English text</option>
-          <option value="transcribe">As spoken</option>
-        </select>
-        <select className="rounded-md border border-line bg-bg-alt px-1 py-0.5" value={language} onChange={(e) => setLanguage(e.target.value)} disabled={!!busy} aria-label="Spoken language">
-          {LANGUAGES.map(([v, l]) => (
-            <option key={v} value={v}>
-              {l}
-            </option>
-          ))}
-        </select>
-        <select className="rounded-md border border-line bg-bg-alt px-1 py-0.5" value={model} onChange={(e) => setModel(e.target.value)} disabled={!!busy} aria-label="Speech model">
-          {MODELS.map(([v, l, size]) => (
-            <option key={v} value={v}>
-              {l} ({size}, once)
-            </option>
-          ))}
-        </select>
-        <button
-          className="ml-auto inline-flex items-center gap-1 rounded-md bg-accent px-2 py-0.5 font-semibold text-accent-ink disabled:opacity-50"
-          onClick={run}
-          disabled={!!busy}
-          title="Free: OpenAI's open-source Whisper model runs in this browser. The audio never leaves this computer."
-        >
-          {busy ? <Loader2 className="size-3 animate-spin" /> : <Captions className="size-3.5" />} {chunks ? "Transcribe again" : "Transcribe"}
-        </button>
+        <span className="label">Transcript</span>
+        {canSave && (
+          <>
+            <select className="input-sm" value={task} onChange={(e) => setTask(e.target.value as "translate" | "transcribe")} disabled={!!busy} aria-label="Output text">
+              <option value="translate">English</option>
+              <option value="transcribe">As spoken</option>
+            </select>
+            <select className="input-sm" value={language} onChange={(e) => setLanguage(e.target.value)} disabled={!!busy} aria-label="Spoken language">
+              {LANGUAGES.map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
+            </select>
+            <select className="input-sm" value={model} onChange={(e) => setModel(e.target.value)} disabled={!!busy} aria-label="Speech model">
+              {MODELS.map(([v, l, size]) => (
+                <option key={v} value={v}>
+                  {l} · {size.replace("~", "")}
+                </option>
+              ))}
+            </select>
+            <button className="ml-auto inline-flex items-center gap-1 rounded-[var(--r-2)] bg-accent px-2 py-0.5 font-medium text-accent-ink disabled:opacity-50" onClick={run} disabled={!!busy}>
+              {busy ? <Loader2 className="size-3 animate-spin" /> : <Captions className="size-3.5" />} {chunks ? "Re-run" : "Transcribe"}
+            </button>
+          </>
+        )}
       </div>
       {busy && (
-        <div className="mt-1.5 text-[11px] text-muted">
+        <div className="mt-1.5 font-mono text-[11px] text-muted">
           {busy}
           {progress !== null && ` ${Math.round(progress * 100)}%`}
           {progress !== null && (
-            <div className="mt-1 h-1 overflow-hidden rounded-full bg-bg-alt">
+            <div className="mt-1 h-0.5 overflow-hidden bg-bg-alt">
               <div className="h-full bg-accent" style={{ width: `${Math.round(progress * 100)}%` }} />
             </div>
           )}
         </div>
       )}
       {error && <div className="mt-1.5 text-[11px] text-bad">{error}</div>}
-      {chunks && !busy && saved && (
-        <div className="mt-1 text-[11px] text-muted">
-          {saved === "server" ? `Saved: opens instantly for everyone (${MODELS.find(([v]) => v === model)?.[1] ?? "custom"} model).` : "Saved in this browser."}
-        </div>
-      )}
       {chunks && (
-        <>
-          {/* The current line, like a subtitle. */}
-          <div className="mt-2 flex min-h-12 items-center justify-center rounded-md bg-black/70 px-3 py-2 text-center text-[15px] leading-snug font-medium text-white">
-            {cur >= 0 ? chunks[cur].text : <span className="text-white/40">…</span>}
-          </div>
-          <div ref={listRef} className="mt-2 min-h-0 flex-1 space-y-0.5 overflow-y-auto text-[12px]">
-            {!chunks.length && <div className="text-muted">No speech found.</div>}
-            {chunks.map((c, i) => (
-              <button
-                key={i}
-                data-i={i}
-                onClick={() => clock.seek(startMs + c.start * 1000)}
-                className={`flex w-full gap-2 rounded px-1.5 py-0.5 text-left ${i === cur ? "bg-accent-soft text-ink" : "text-muted hover:bg-bg-alt hover:text-ink"}`}
-              >
-                <span className="w-11 shrink-0 font-mono text-[10.5px]">{fmtClock(startMs + c.start * 1000)}</span>
-                <span>{c.text}</span>
-              </button>
-            ))}
-          </div>
-        </>
-      )}
-      {!chunks && !busy && (
-        <p className="mt-1.5 text-[10.5px] text-muted">
-          Converts the speech in this recording to subtitles with Whisper, free and open source, running in this browser: the audio never leaves this computer. The first run downloads the
-          model.
-        </p>
+        <div ref={listRef} className="mt-2 min-h-0 flex-1 space-y-px overflow-y-auto text-[12px]">
+          {!chunks.length && <div className="text-muted">No speech</div>}
+          {chunks.map((c, i) => (
+            <button
+              key={i}
+              data-i={i}
+              onClick={() => clock.seek(startMs + c.start * 1000)}
+              className={`flex w-full gap-2 rounded-[var(--r-1)] px-1.5 py-0.5 text-left ${i === cur ? "bg-accent-soft text-ink" : "text-muted hover:bg-bg-alt hover:text-ink"}`}
+            >
+              <span className="w-11 shrink-0 font-mono text-[10.5px] tabular-nums">{fmtClock(startMs + c.start * 1000)}</span>
+              <span>{c.text}</span>
+            </button>
+          ))}
+        </div>
       )}
     </div>
   );

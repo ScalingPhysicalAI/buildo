@@ -5,6 +5,7 @@ import { When } from "@/components/ui/When";
 import type { ReviewStatus } from "@/lib/review";
 
 import { Avatar } from "../ui/Avatar";
+import { Badge } from "../ui/Badge";
 import { EpisodeStatus, type PipelineStatus } from "../ui/EpisodeStatus";
 
 export interface EpisodeRow {
@@ -26,49 +27,44 @@ export function EpisodesTable({ rows, hideCollector, hideReviewer }: { rows: Epi
     <div className="card overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
-          <tr className="border-b border-line text-left text-xs text-muted">
-            <th className="py-2.5 pl-4 font-semibold">Episode</th>
-            {!hideCollector && <th className="py-2.5 font-semibold">Collector</th>}
-            <th className="py-2.5 font-semibold">Length</th>
-            <th className="py-2.5 font-semibold">Status</th>
-            {!hideReviewer && <th className="py-2.5 font-semibold">Reviewed by</th>}
-            <th className="py-2.5 pr-4 text-right font-semibold">Uploaded</th>
+          <tr className="border-b border-line-strong bg-surface-2 text-left font-mono text-[11px] tracking-wide text-muted uppercase">
+            <th className="py-2 pl-4 font-medium">Episode</th>
+            {!hideCollector && <th className="py-2 font-medium">Collector</th>}
+            <th className="py-2 font-medium">Length</th>
+            <th className="py-2 font-medium">Status</th>
+            {!hideReviewer && <th className="py-2 font-medium">Reviewed by</th>}
+            <th className="py-2 pr-4 text-right font-medium">Uploaded</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-line">
           {rows.map((r) => (
-            <tr key={r.id} className="group transition hover:bg-bg-alt/50">
-              <td className="py-3 pl-4">
-                {/* The name opens the full-screen viewer; review and details are one click away. */}
-                <Link href={`/view/${r.id}`} className="font-semibold group-hover:text-accent-text hover:underline" title="Open full screen">
+            <tr key={r.id} className="transition-colors hover:bg-bg-alt">
+              <td className="py-2 pl-4">
+                <Link href={`/episodes/${r.id}`} className="font-medium hover:text-accent-text">
                   {r.skill.name}
                 </Link>
-                <div className="flex items-center gap-2 text-xs text-muted">
-                  <span className="font-mono">{r.id.slice(-8)}</span>
-                  <span>{r.skill.category}</span>
-                  {r.preview && <span className="rounded bg-info-soft px-1 text-[10px] font-semibold text-info">PREVIEW</span>}
-                  <Link href={`/episodes/${r.id}`} className="font-semibold text-accent-text hover:underline">
-                    Review &amp; details
-                  </Link>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-[11px] text-faint">{r.id.slice(-8)}</span>
+                  {r.preview && <Badge tone="info">Preview</Badge>}
                 </div>
               </td>
               {!hideCollector && (
-                <td className="py-3">
+                <td className="py-2">
                   <Link href={`/collectors/${r.user.id}`} className="flex items-center gap-2 hover:text-accent-text">
                     <Avatar name={r.user.name} size={24} />
                     <span className="truncate">{r.user.name}</span>
                   </Link>
                 </td>
               )}
-              <td className="py-3 whitespace-nowrap">
+              <td className="py-2 font-mono text-[12px] whitespace-nowrap tabular-nums">
                 {fmtDuration(r.durationSec)}
-                <div className="text-xs text-muted">{fmtBytes(r.sizeBytes)}</div>
+                <div className="text-[11px] text-muted">{fmtBytes(r.sizeBytes)}</div>
               </td>
-              <td className="py-3">
+              <td className="py-2">
                 <EpisodeStatus pipeline={r.pipeline} review={r.status} />
               </td>
-              {!hideReviewer && <td className="py-3 text-muted">{r.reviewer?.name ?? "—"}</td>}
-              <td className="py-3 pr-4 text-right whitespace-nowrap text-muted"><When at={r.createdAt} relative /></td>
+              {!hideReviewer && <td className="py-2 text-muted">{r.reviewer?.name ?? "—"}</td>}
+              <td className="py-2 pr-4 text-right font-mono text-[12px] whitespace-nowrap text-muted"><When at={r.createdAt} relative /></td>
             </tr>
           ))}
         </tbody>

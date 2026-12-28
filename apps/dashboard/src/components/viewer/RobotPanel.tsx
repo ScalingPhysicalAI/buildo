@@ -19,7 +19,7 @@ import { EmptyNote, Panel, Seg } from "./Panel";
 
 const SIDES: ArmSide[] = ["left", "right"];
 
-export function RobotPanel({ n, clock, gloves, className }: { n?: number; clock: PlayerClock; gloves: GloveSides; className?: string }) {
+export function RobotPanel({ clock, gloves, className }: { clock: PlayerClock; gloves: GloveSides; className?: string }) {
   const [model, setModel] = useState<RobotModel>("o1");
   const [view, setView] = useState<RobotView>("angled");
   const [resetKey, setResetKey] = useState(0);
@@ -27,19 +27,12 @@ export function RobotPanel({ n, clock, gloves, className }: { n?: number; clock:
   return (
     <Panel
       id="robot"
-      n={n}
       title="Robot teleoperation"
-      hint="arms by IK from the gloves"
-      info={
-        model === "g1"
-          ? "Unitree G1 with Inspire five-finger hands. Hands follow the glove IMUs; shoulders, elbows and the waist are estimated by IK (there are no sensors on the upper arm or body), within the G1's own joint limits, and the arms never pass through its body. Each Inspire finger has one motor, so it shows the finger's overall bend."
-          : "Hands and fingers follow the glove IMUs. Shoulders, elbows and the waist are estimated by IK (there are no sensors on the upper arm or body); the arms never pass through the robot's body."
-      }
       className={className}
       actions={
         <>
           <Seg value={view} onChange={setView} options={[["front", "Front"], ["angled", "Angled"], ["side", "Side"]]} />
-          <button className="rounded-md p-1 text-muted hover:bg-bg-alt hover:text-ink" title="Reset the view" onClick={() => setResetKey((k) => k + 1)}>
+          <button className="shrink-0 rounded-[var(--r-1)] p-1 text-muted hover:bg-bg-alt hover:text-ink" title="Reset the view" aria-label="Reset the view" onClick={() => setResetKey((k) => k + 1)}>
             <RotateCcw className="size-3.5" />
           </button>
         </>
@@ -47,16 +40,14 @@ export function RobotPanel({ n, clock, gloves, className }: { n?: number; clock:
       bodyClassName="flex flex-col"
     >
       {!has ? (
-        <EmptyNote>No glove data in this episode, so there is nothing to drive the robot with.</EmptyNote>
+        <EmptyNote>No glove data</EmptyNote>
       ) : (
-        <>
-          <div className="relative flex min-h-0 flex-1 flex-col">
-            <RobotCanvas key={model} model={model} gloves={gloves} clock={clock} view={view} resetKey={resetKey} />
-            <div className="absolute bottom-2 left-2">
-              <Seg value={model} onChange={setModel} options={[["o1", "Starforge O1"], ["g1", "Unitree G1"]]} />
-            </div>
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          <RobotCanvas key={model} model={model} gloves={gloves} clock={clock} view={view} resetKey={resetKey} />
+          <div className="absolute bottom-2 left-2">
+            <Seg value={model} onChange={setModel} options={[["o1", "Starforge O1"], ["g1", "Unitree G1"]]} />
           </div>
-        </>
+        </div>
       )}
     </Panel>
   );
@@ -178,7 +169,7 @@ function RobotCanvas({ model, gloves, clock, view, resetKey }: { model: RobotMod
       )}
       {(err || !ready || !prepared) && (
         <div className="absolute inset-0 flex items-center justify-center text-xs text-muted">
-          {err ? `3D view unavailable: ${err}` : !ready ? `Loading the ${model === "g1" ? "Unitree G1" : "Starforge O1"}…` : "Preparing the arm motion…"}
+          {err ? `3D view unavailable: ${err}` : "Loading…"}
         </div>
       )}
     </div>
@@ -187,19 +178,19 @@ function RobotCanvas({ model, gloves, clock, view, resetKey }: { model: RobotMod
 
 const STATUS_TEXT: Record<ArmStatus, string> = {
   live: "Live",
-  "no-glove": "No glove recorded",
-  "no-sample": "No glove data at this moment",
-  "no-imu": "Arm sensors not sending",
-  "no-forearm": "Live · forearm sensor not sending",
-  "no-hand": "Live · hand sensor not sending",
+  "no-glove": "No glove",
+  "no-sample": "No sample",
+  "no-imu": "No arm IMU",
+  "no-forearm": "Live · no forearm IMU",
+  "no-hand": "Live · no hand IMU",
 };
 
 function ArmLabel({ side, s, className }: { side: ArmSide; s: ArmStatus; className: string }) {
-  const live = s === "live" || s === "no-forearm" || s === "no-hand";
+  const tone = s === "live" ? "text-ok" : s === "no-forearm" || s === "no-hand" ? "text-warn" : "text-white/50";
   return (
     <div className={`pointer-events-none absolute top-2 max-w-[46%] font-mono text-[10px] leading-snug ${className}`}>
-      <div className="font-semibold tracking-wider text-white/75">{side === "left" ? "LEFT ARM" : "RIGHT ARM"}</div>
-      <div className={live ? "text-[#4ade80]" : "text-white/50"}>{STATUS_TEXT[s]}</div>
+      <div className="font-medium tracking-wider text-white/75 uppercase">{side} arm</div>
+      <div className={tone}>{STATUS_TEXT[s]}</div>
     </div>
   );
 }

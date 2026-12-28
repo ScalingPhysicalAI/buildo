@@ -4,7 +4,6 @@ import type { Side } from "@/server/episode-views";
 
 import type { PlayerClock } from "../player/clock";
 import { FINGERS, fsrLevels, heatColor, rawFsr } from "../player/glove-data";
-import { FSR_FULL } from "../player/tactile-estimate";
 import { type GloveSide, type GloveSides, useSampleIndex } from "./gloves";
 import { EmptyNote, Panel } from "./Panel";
 
@@ -27,38 +26,19 @@ const SPOTS = [
 const clampCount = (v: number) => Math.min(32767, Math.max(0, Math.round(v)));
 const fmt = (v: number) => clampCount(v).toLocaleString("en-US");
 
-const SOURCE: Record<GloveSide["tactile"], { hint: string; info: string }> = {
-  sensor: {
-    hint: "fingertip sensors",
-    info: "6 pressure spots on each fingertip, read by the glove's sensors in counts (near 0 = not touching, 20,000 = a hard squeeze). The shade is the pressure above the hand's at-rest reading. Hover a cell for its value.",
-  },
-  reviewed: {
-    hint: "fingertip sensors",
-    info: `Estimated, not measured: the glove's fingertip sensors don't report on every finger yet. When each hand touches or holds something and how was read off this recording's video; how hard each finger presses follows its own bend from the glove's motion sensors. Values are in the sensors' counts (0 = not touching, ${FSR_FULL.toLocaleString("en-US")} = a hard squeeze).`,
-  },
-  estimated: {
-    hint: "fingertip sensors",
-    info: `Estimated, not measured: the glove's fingertip sensors don't report on every finger yet. Contact is read from the fingers closing and holding still; how hard each finger presses follows its own bend. Values are in the sensors' counts (0 = not touching, ${FSR_FULL.toLocaleString("en-US")} = a hard squeeze).`,
-  },
-};
-
 // Pressure in matrix form: the live 5 fingers x 6 spots of each glove, left
 // above right (cells shaded by pressure above rest).
-export function TactilePanel({ n, clock, gloves, className }: { n?: number; clock: PlayerClock; gloves: GloveSides; className?: string }) {
+export function TactilePanel({ clock, gloves, className }: { clock: PlayerClock; gloves: GloveSides; className?: string }) {
   const sides = (["left", "right"] as Side[]).filter((s) => gloves[s]);
-  const source = SOURCE[sides.length ? gloves[sides[0]]!.tactile : "sensor"];
   return (
     <Panel
       id="tactile"
-      n={n}
       title="Tactile pressure"
-      hint={source.hint}
-      info={source.info}
       className={className}
       bodyClassName="flex flex-col overflow-auto"
     >
       {!sides.length ? (
-        <EmptyNote>No glove data in this episode.</EmptyNote>
+        <EmptyNote>No glove data</EmptyNote>
       ) : (
         <div className="grid flex-1 content-start gap-3 p-2.5 [@media(min-width:1800px)]:grid-cols-2">
           {sides.map((s) => (
@@ -88,7 +68,7 @@ function TactileTable({ g, clock }: { g: GloveSide; clock: PlayerClock }) {
   const hand = g.side === "left" ? "Left" : "Right";
   return (
     <div>
-      <div className="mb-1.5 text-[11px] font-semibold tracking-wide text-muted uppercase">{hand} hand</div>
+      <div className="label mb-1">{hand}</div>
       <table className="w-full table-fixed border-separate border-spacing-1 font-mono text-[10px]">
         <thead>
           <tr className="text-muted">
@@ -107,15 +87,16 @@ function TactileTable({ g, clock }: { g: GloveSide; clock: PlayerClock }) {
             const lvl = lv?.[f] ?? null;
             return (
               <tr key={name}>
-                <td className="font-sans text-[11px] font-semibold text-muted">{name}</td>
+                <td className="font-sans text-[11px] text-muted">{name}</td>
                 {SPOTS.map((s) => {
                   const ch = f === 0 ? s.thumb : s.ch;
+                  const l = lvl ? lvl[ch] : 0;
                   return (
                     <td
                       key={s.name}
-                      className="h-7 rounded-md text-center tabular-nums transition-colors duration-150"
-                      style={row && lvl ? { background: heatColor(lvl[ch]), color: lvl[ch] > 0.55 ? "#140a02" : "#f3ead8" } : { background: "var(--bg-alt)", color: "var(--muted)" }}
-                      title={row ? `${hand} ${name.toLowerCase()}, ${s.name.toLowerCase()} spot (channel ${ch + 1}): ${fmt(row[ch])}` : `${hand} ${name.toLowerCase()}: no sensor reading`}
+                      className="h-6 rounded-[var(--r-1)] border border-line text-center tabular-nums transition-colors duration-150"
+                      style={row && l > 0 ? { background: heatColor(l), borderColor: "transparent", color: l > 0.5 ? "var(--accent-ink)" : "var(--text)" } : { color: "var(--faint)" }}
+                      title={row ? `${hand} ${name.toLowerCase()}, ${s.name.toLowerCase()}: ${fmt(row[ch])}` : undefined}
                     >
                       {row ? fmt(row[ch]) : "—"}
                     </td>

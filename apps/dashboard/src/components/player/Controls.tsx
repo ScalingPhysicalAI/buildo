@@ -49,8 +49,8 @@ export function Controls({
       <button className={btn} onClick={() => stepFrame(-1)} title="Previous frame (,)">
         <ChevronLeft className="size-4" />
       </button>
-      <button className="inline-flex size-10 items-center justify-center rounded-full bg-accent text-accent-ink transition hover:brightness-110" onClick={() => clock.toggle()} title="Play / pause (space)">
-        {playing ? <Pause className="size-5" /> : <Play className="size-5 translate-x-px" />}
+      <button className="inline-flex size-8 items-center justify-center rounded-[var(--r-2)] bg-accent text-accent-ink" onClick={() => clock.toggle()} title="Play / pause (space)" aria-label={playing ? "Pause" : "Play"}>
+        {playing ? <Pause className="size-4" /> : <Play className="size-4 translate-x-px" />}
       </button>
       <button className={btn} onClick={() => stepFrame(1)} title="Next frame (.)">
         <ChevronRight className="size-4" />
@@ -61,7 +61,7 @@ export function Controls({
       <span className="ml-2 font-mono text-xs text-white/85 tabular-nums">
         {fmtClock(t)} <span className="text-white/45">/ {fmtClock(dur)}</span>
       </span>
-      {stalled && <span className="ml-2 text-xs text-accent-text">buffering…</span>}
+      {stalled && <span className="ml-2 font-mono text-xs text-accent-text">buffering</span>}
 
       <div className="ml-auto flex items-center gap-1">
         <div className="relative">
@@ -73,14 +73,14 @@ export function Controls({
             {rate}×
           </button>
           {speedOpen && (
-            <div className="absolute right-0 bottom-10 z-30 w-56 rounded-xl border border-white/10 bg-[#1b1915] p-3 shadow-2xl" onMouseLeave={() => setSpeedOpen(false)}>
-              <div className="mb-2 text-[11px] font-semibold tracking-wider text-white/50 uppercase">Speed</div>
+            <div className="absolute right-0 bottom-10 z-30 w-56 rounded-[var(--r-3)] border border-line bg-surface p-3 text-ink shadow-pop" onMouseLeave={() => setSpeedOpen(false)}>
+              <div className="label">Speed</div>
               <div className="grid grid-cols-5 gap-1">
                 {SPEEDS.map((s) => (
                   <button
                     key={s}
                     onClick={() => clock.setRate(s)}
-                    className={clsx("rounded-md py-1 font-mono text-xs", rate === s ? "bg-accent text-accent-ink" : "bg-white/5 hover:bg-white/15")}
+                    className={clsx("rounded-[var(--r-1)] py-1 font-mono text-xs", rate === s ? "bg-accent text-accent-ink" : "bg-bg-alt hover:bg-line")}
                   >
                     {s}
                   </button>
@@ -96,7 +96,7 @@ export function Controls({
                 onChange={(e) => clock.setRate(Number(e.target.value))}
                 aria-label="Fine speed"
               />
-              <div className="mt-1 flex justify-between text-[10px] text-white/45">
+              <div className="mt-1 flex justify-between font-mono text-[10px] text-muted">
                 <span>{MIN_RATE}×</span>
                 <span>{MAX_RATE}×</span>
               </div>
@@ -120,7 +120,7 @@ export function Controls({
           <Repeat className="size-4" />
           {loopStart !== null && !loop && <span className="absolute mt-6 text-[9px] text-info">A</span>}
         </button>
-        <button className={clsx(btn, overlay && "text-accent-text")} onClick={() => setOverlay(!overlay)} title="Hand-tracker overlay (O)">
+        <button className={clsx(btn, overlay && "text-accent-text")} onClick={() => setOverlay(!overlay)} title="Hand-tracker overlay (O)" aria-label="Hand-tracker overlay">
           <Crosshair className="size-4" />
         </button>
         <div className="mx-1 flex rounded-md bg-white/5 p-0.5 text-[11px] font-semibold">
@@ -136,7 +136,7 @@ export function Controls({
             </button>
           ))}
         </div>
-        <button className={btn} onClick={onFullscreen} title="Fullscreen (F)">
+        <button className={btn} onClick={onFullscreen} title="Full screen (F)" aria-label="Full screen">
           <Maximize className="size-4" />
         </button>
       </div>

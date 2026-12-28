@@ -20,13 +20,10 @@ export default async function TeamPage() {
 
   return (
     <>
-      <PageHeader
-        title="Admins & teams"
-        subtitle="Add admins and give each one a team of data collectors. An admin sees and reviews only their own team's recordings."
-      />
+      <PageHeader title="Admins & teams" />
       <TeamManager
         supers={supers.map((s) => (s.id === me.id ? `${s.name} (you)` : s.name))}
-        collectors={collectors.map((c) => ({ id: c.id, name: c.name, email: c.deletedAt ? "account deleted" : c.email, episodes: c.episodes, teamId: c.team?.id ?? null, teamName: c.team?.name ?? null }))}
+        collectors={collectors.map((c) => ({ id: c.id, name: c.name, email: c.deletedAt ? "deleted" : c.email, episodes: c.episodes, teamId: c.team?.id ?? null, teamName: c.team?.name ?? null }))}
         admins={admins.map((s) => ({
           id: s.id,
           name: s.name,

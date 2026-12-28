@@ -1,5 +1,3 @@
-import { Layers, ListChecks } from "lucide-react";
-
 import { SkillsManager } from "@/components/admin/SkillsManager";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Stat } from "@/components/ui/Stat";
@@ -23,13 +21,10 @@ export default async function SkillsPage() {
 
   return (
     <>
-      <PageHeader
-        title="Skills"
-        subtitle="What collectors see on the app's Skills tab. Changes show up in the app the next time it opens the Skills tab."
-      />
+      <PageHeader title="Skills" subtitle="Shown in the app's Skills tab" />
       <div className="mb-4 grid grid-cols-2 gap-3">
-        <Stat label="Groups" value={groups.filter((g) => g.active).length} icon={Layers} />
-        <Stat label="Skills live" value={skills.filter((s) => s.active).length} icon={ListChecks} />
+        <Stat label="Groups" value={groups.filter((g) => g.active).length} />
+        <Stat label="Skills live" value={skills.filter((s) => s.active).length} />
       </div>
       <SkillsManager
         groups={groups.map((g) => ({

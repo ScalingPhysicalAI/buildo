@@ -129,14 +129,13 @@ export function TeamManager({ admins, collectors, supers }: { admins: AdminRow[]
 function TempPassword({ email, password, onClose }: { email: string; password: string; onClose: () => void }) {
   const [copied, setCopied] = useState(false);
   return (
-    <div className="card mb-4 border-accent p-4">
+    <div className="card mb-4 border-l-[3px] border-l-accent p-4">
       <div className="flex items-start gap-3">
-        <KeyRound className="mt-0.5 size-5 text-accent-text" />
         <div className="min-w-0 flex-1">
-          <div className="font-semibold">Temporary password for {email}</div>
-          <p className="text-sm text-muted">Shown once. Hand it over in person or over a secure channel; they set their own password at first sign-in.</p>
+          <div className="text-sm font-medium">Temporary password for {email}</div>
+          <p className="text-sm text-muted">Shown once. They change it at first sign-in.</p>
           <div className="mt-2 flex items-center gap-2">
-            <code className="rounded-lg bg-bg-alt px-3 py-1.5 font-mono text-sm">{password}</code>
+            <code className="rounded-[var(--r-2)] bg-bg-alt px-3 py-1.5 font-mono text-sm">{password}</code>
             <Button
               size="sm"
               onClick={async () => {
@@ -158,7 +157,7 @@ function TempPassword({ email, password, onClose }: { email: string; password: s
 
 function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4 pt-[8vh] backdrop-blur-sm" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/60 p-4 pt-[8vh]" onMouseDown={onClose}>
       <div className={clsx("card w-full p-5", wide ? "max-w-3xl" : "max-w-md")} onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-modal aria-label={title}>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold">{title}</h2>
@@ -193,16 +192,15 @@ function CreateDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
           }
         }}
       >
-        <p className="text-sm text-muted">An admin reviews the recordings of the data collectors on their team. You pick the team next.</p>
         <div>
-          <label className="label">Full name</label>
-          <input className="input" required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+          <label className="label" htmlFor="admin-name">Full name</label>
+          <input id="admin-name" className="input" required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
         </div>
         <div>
-          <label className="label">Work email</label>
-          <input className="input" type="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
+          <label className="label" htmlFor="admin-email">Work email</label>
+          <input id="admin-email" className="input" type="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
         </div>
-        {error && <p className="rounded-lg bg-bad-soft px-3 py-2 text-sm text-bad">{error}</p>}
+        {error && <p className="rounded-[var(--r-2)] bg-bad-soft px-3 py-2 text-sm text-bad">{error}</p>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={onClose}>
             Cancel
@@ -294,10 +292,10 @@ function ManageDialog({
                     </label>
                   </li>
                 ))}
-                {!shown.length && <li className="px-3 py-4 text-center text-sm text-muted">No collectors. People appear here after they record with the app.</li>}
+                {!shown.length && <li className="px-3 py-4 text-sm text-muted">No collectors</li>}
               </ul>
               <div className="mt-2 flex items-center justify-between gap-2">
-                <span className="text-xs text-muted">{stealing > 0 ? `${stealing} will move here from another team, with all their recordings.` : "A collector is on one team at a time."}</span>
+                <span className="text-xs text-muted">{stealing > 0 ? `${stealing} will move from another team` : ""}</span>
                 <Button
                   variant="primary"
                   loading={busy}
@@ -309,7 +307,7 @@ function ManageDialog({
                           method: "PATCH",
                           body: { add: [...picked].filter((id) => !s.collectorIds.includes(id)), remove: s.collectorIds.filter((id) => !picked.has(id)) },
                         }),
-                      `Team saved: ${picked.size} collector(s).`
+                      `Team saved: ${picked.size} ${picked.size === 1 ? "collector" : "collectors"}.`
                     )
                   }
                 >
@@ -333,7 +331,7 @@ function ManageDialog({
                   run(async () => {
                     const r = await api<{ temporaryPassword: string }>(`/api/staff/${s.id}`, { method: "PATCH", body: { resetPassword: true } });
                     onTempPassword(r.temporaryPassword);
-                  }, "New temporary password issued (top of the page).")
+                  }, "New temporary password issued.")
                 }
               >
                 <KeyRound className="size-3.5" /> Reset password
@@ -354,7 +352,7 @@ function ManageDialog({
               <div className="space-y-2 text-sm">
                 <p>
                   Disable {s.name}? They&apos;re signed out at once.
-                  {s.collectorIds.length > 0 && ` Their ${s.collectorIds.length} collector(s) and their recordings go to:`}
+                  {s.collectorIds.length > 0 && ` Move their ${s.collectorIds.length} ${s.collectorIds.length === 1 ? "collector" : "collectors"} to:`}
                 </p>
                 {s.collectorIds.length > 0 && (
                   <select className="input h-9 py-0 text-sm" value={moveTo} onChange={(e) => setMoveTo(e.target.value)}>

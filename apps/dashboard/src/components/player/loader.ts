@@ -1,7 +1,7 @@
 "use client";
 
 import { BASE_PATH, withBase } from "@/lib/base-path";
-import type { EpisodeManifest, Side } from "@/server/episode-views";
+import type { Side } from "@/server/episode-views";
 
 import { FrameStore } from "./frames";
 
@@ -155,4 +155,3 @@ export function gloveIndexAt(track: GloveTrack, ms: number): number {
   return lo;
 }
 
-export type Manifest = EpisodeManifest;

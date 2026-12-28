@@ -2,6 +2,7 @@ import { Suspense } from "react";
 
 import { ChangePasswordForm } from "@/components/auth/forms";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { BRAND } from "@/lib/brand";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { When } from "@/components/ui/When";
 import { ROLE_LABEL } from "@/server/access";
@@ -30,10 +31,14 @@ export default async function SettingsPage() {
             <dd>{staff.email}</dd>
             <dt className="text-muted">Role</dt>
             <dd>{ROLE_LABEL[staff.role]}</dd>
-            <dt className="text-muted">Theme</dt>
-            <dd>
-              <ThemeToggle />
-            </dd>
+            {!BRAND.darkOnly && (
+              <>
+                <dt className="text-muted">Theme</dt>
+                <dd>
+                  <ThemeToggle />
+                </dd>
+              </>
+            )}
           </dl>
           <h3 className="label mt-6">Signed-in devices</h3>
           <ul className="space-y-1.5 text-sm">

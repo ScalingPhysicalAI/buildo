@@ -36,8 +36,8 @@ const SEGMENTS: string[][] = FINGERS.map((f) =>
   f === "thumb" ? ["thumb-metacarpal", "thumb-phalanx-proximal", "thumb-phalanx-distal"] : [`${f}-phalanx-proximal`, `${f}-phalanx-intermediate`, `${f}-phalanx-distal`]
 );
 
-const IMU_ON = 0x22d3ee;
-const IMU_OFF = 0x5a6068;
+const IMU_ON = 0x4cc38a; // --ok
+const IMU_OFF = 0x5a6068; // matches the legend swatch
 const SHELL = 0x7d8691;
 const HARDWARE = 0x2c3036;
 const PAD_IDLE = 0x50555c;
@@ -392,7 +392,7 @@ export class Hand3D {
         p.mat.emissive.set(0x000000);
         continue;
       }
-      p.mat.color.setStyle(heatColor(0.08 + 0.92 * Math.max(...p.channels.map((c) => lv[c] ?? 0))).replace(/hsla\((.*),\s*[\d.]+\)$/, "hsl($1)"));
+      p.mat.color.setStyle(heatColor(0.08 + 0.92 * Math.max(...p.channels.map((c) => lv[c] ?? 0))));
       p.mat.emissive.copy(p.mat.color).multiplyScalar(0.55); // glow: readable from any angle
     }
     // IMU chips: cyan while sending.
@@ -422,5 +422,6 @@ export class Hand3D {
       else mat?.dispose();
     });
     this.renderer.dispose();
+    this.renderer.forceContextLoss();
   }
 }

@@ -1,4 +1,3 @@
-import { Film } from "lucide-react";
 
 import { BackLink } from "@/components/nav/BackLink";
 import { notFound } from "next/navigation";
@@ -56,14 +55,14 @@ export default async function CollectorPage({ params, searchParams }: { params: 
     <>
       <BackLink href="/collectors" label={superAdmin ? "Collectors" : "My team"} className="mb-4 inline-flex items-center gap-1 text-sm text-muted hover:text-ink" />
       <div className="mb-6 flex flex-wrap items-center gap-4">
-        <Avatar name={user.name} size={56} />
+        <Avatar name={user.name} size={40} />
         <div>
-          <h1 className="flex items-center gap-2 font-display text-[38px] leading-none tracking-wide">
+          <h1 className="flex items-center gap-2 text-xl leading-7 font-semibold">
             {user.name}
             {c.deleted ? <Badge>Deleted</Badge> : c.banned ? <Badge tone="bad">Banned</Badge> : null}
           </h1>
-          <p className="text-sm text-muted">
-            {c.deleted ? "account deleted" : user.email} · joined <When at={user.createdAt} />
+          <p className="font-mono text-[12px] text-muted">
+            {c.deleted ? "deleted" : user.email} · joined <When at={user.createdAt} />
             {superAdmin && <> · {team ? `${team.staff.name}'s team` : <span className="text-warn">no team</span>}</>}
           </p>
         </div>
@@ -79,7 +78,7 @@ export default async function CollectorPage({ params, searchParams }: { params: 
           {skills.length > 0 && (
             <div className="flex flex-wrap gap-1">
               {skills.map((s) => (
-                <span key={s.skillId} className="rounded-md bg-bg-alt px-1.5 py-0.5 text-xs">
+                <span key={s.skillId} className="rounded-[var(--r-1)] bg-bg-alt px-1.5 py-0.5 text-xs">
                   {nameOf.get(s.skillId)} <span className="text-muted">×{s._count}</span>
                 </span>
               ))}
@@ -92,9 +91,7 @@ export default async function CollectorPage({ params, searchParams }: { params: 
             </>
           ) : (
             <div className="card">
-              <Empty icon={Film} title="No recordings yet">
-                Uploads from {user.name.split(" ")[0]}&apos;s app appear here.
-              </Empty>
+              <Empty title="No episodes yet" />
             </div>
           )}
         </div>
