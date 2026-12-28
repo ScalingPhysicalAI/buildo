@@ -166,15 +166,13 @@ export async function listEpisodes(staff: Staff, f: EpisodeFilters) {
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   // A page past the end (old link, filter changed) shows the last page, not "no recordings".
   const page = Math.min(pages, Math.max(1, f.page ?? 1));
-  const [rows] = await Promise.all([
-    prisma.skillCollectionSession.findMany({
-      where,
-      orderBy: { createdAt: f.oldestFirst ? "asc" : "desc" },
-      skip: (page - 1) * PAGE_SIZE,
-      take: PAGE_SIZE,
-      include: { user: { select: { id: true, name: true, email: true } }, skill: { select: { slug: true, name: true, category: true } } },
-    }),
-  ]);
+  const rows = await prisma.skillCollectionSession.findMany({
+    where,
+    orderBy: { createdAt: f.oldestFirst ? "asc" : "desc" },
+    skip: (page - 1) * PAGE_SIZE,
+    take: PAGE_SIZE,
+    include: { user: { select: { id: true, name: true, email: true } }, skill: { select: { slug: true, name: true, category: true } } },
+  });
   const [reviews, pipeline] = await Promise.all([reviewsFor(rows.map((r) => r.id)), artifactsFor(rows.map((r) => r.id))]);
   return {
     total,
@@ -199,6 +197,22 @@ export async function countToReview(collectorIds: string[]): Promise<number> {
       AND s."userId" = ANY(${collectorIds})
       AND (r."status" IS NULL OR r."status" = 'PENDING')`;
   return Number(row?.n ?? 0);
+}
+
+/** The oldest episode from these collectors still waiting for a verdict, other than `except`. */
+export async function nextToReview(collectorIds: string[], except: string): Promise<string | null> {
+  if (!collectorIds.length) return null;
+  const [row] = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT s."id"
+    FROM "SkillCollectionSession" s
+    LEFT JOIN "EpisodeReview" r ON r."collectionId" = s."id" AND r."dashboard" = ${DASHBOARD}::"Dashboard"
+    WHERE s."videoUrl" IS NOT NULL
+      AND s."userId" = ANY(${collectorIds})
+      AND s."id" <> ${except}
+      AND (r."status" IS NULL OR r."status" = 'PENDING')
+    ORDER BY s."createdAt" ASC
+    LIMIT 1`;
+  return row?.id ?? null;
 }
 
 /** Approved episodes whose data still exists (a deleted episode keeps its review row). */

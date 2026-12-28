@@ -49,3 +49,17 @@ export async function audit(
     console.error("[dashboard] audit write failed", action, err);
   }
 }
+
+/** audit(), unless the same person logged the same action on the same target in the last `withinMs` (a page refresh). */
+export async function auditOnce(
+  staffId: string,
+  action: AuditAction,
+  opts: { targetType?: string; targetId: string; detail?: Prisma.InputJsonValue },
+  withinMs = 10 * 60_000
+) {
+  const seen = await prisma.staffAuditLog.findFirst({
+    where: { staffId, action, targetId: opts.targetId, createdAt: { gte: new Date(Date.now() - withinMs) } },
+    select: { id: true },
+  });
+  if (!seen) await audit(staffId, action, opts);
+}
