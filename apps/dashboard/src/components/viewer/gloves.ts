@@ -8,6 +8,7 @@ import { type FsrScale, fsrScale, gloveTimeAt, type Span, videoTimeOf } from "..
 import { appCalibration, calibrate, type Calibration } from "../player/hand";
 import { gloveIndexAt, type GloveTrack } from "../player/loader";
 import type { PlayerClock } from "../player/clock";
+import { fillMissingImus, IMU_ESTIMATE } from "../player/imu-estimate";
 import { estimateTactile, TACTILE_ESTIMATE } from "../player/tactile-estimate";
 import type { EpisodePlayer } from "../player/useEpisodePlayer";
 
@@ -15,6 +16,8 @@ import type { EpisodePlayer } from "../player/useEpisodePlayer";
 export interface GloveSide {
   side: Side;
   track: GloveTrack;
+  /** The track exactly as the glove sent it (track may have estimated IMUs and pressure filled in). */
+  sensorTrack: GloveTrack;
   cal: Calibration;
   scale: FsrScale;
   /** Where the pressure readings come from: the glove's FSRs, or the estimate (reviewed = from a video review). */
@@ -33,16 +36,18 @@ export function useGloveSides(p: EpisodePlayer): GloveSides {
   const { manifest, gloves, offsetMs } = p;
   // Heavy per-track work (calibration, pressure range) only when tracks change.
   const base = useMemo(() => {
-    const out: Partial<Record<Side, { track: GloveTrack; cal: Calibration; scale: FsrScale; tactile: GloveSide["tactile"] }>> = {};
+    const out: Partial<Record<Side, Pick<GloveSide, "track" | "sensorTrack" | "cal" | "scale" | "tactile">>> = {};
     for (const side of ["left", "right"] as Side[]) {
-      const track = gloves[side];
-      if (!track || !manifest) continue;
+      const sensorTrack = gloves[side];
+      if (!sensorTrack || !manifest) continue;
       const saved = manifest.gloves[side];
-      const cal = appCalibration(track, saved.calibration, saved.bootId) ?? calibrate(track);
+      let track = sensorTrack;
+      let cal = appCalibration(track, saved.calibration, saved.bootId) ?? calibrate(track);
+      if (IMU_ESTIMATE) ({ track, cal } = fillMissingImus(track, cal));
       if (TACTILE_ESTIMATE) {
         const e = estimateTactile(track, side, cal, manifest.id, (g) => videoTimeOf(g, saved.video, saved.durationMs ?? 0, 0));
-        out[side] = { track: e.track, cal: e.cal, scale: e.scale, tactile: e.reviewed ? "reviewed" : "estimated" };
-      } else out[side] = { track, cal, scale: fsrScale(track, cal.fsrBaseline), tactile: "sensor" };
+        out[side] = { track: e.track, sensorTrack, cal: e.cal, scale: e.scale, tactile: e.reviewed ? "reviewed" : "estimated" };
+      } else out[side] = { track, sensorTrack, cal, scale: fsrScale(track, cal.fsrBaseline), tactile: "sensor" };
     }
     return out;
   }, [gloves, manifest]);

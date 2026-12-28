@@ -45,13 +45,17 @@ const deg = (v: number) => `${v >= 0 ? " " : ""}${v.toFixed(1)}°`;
 function ImuTable({ g, clock, mode }: { g: GloveSide; clock: PlayerClock; mode: Mode }) {
   const i = useSampleIndex(clock, g, 10);
   const rest = useMemo(() => restQuats(g.track), [g.track]);
-  const cover = useMemo(() => imuCoverage(g.track), [g.track]);
+  const cover = useMemo(() => imuCoverage(g.sensorTrack), [g.sensorTrack]);
+  const filled = useMemo(() => imuCoverage(g.track), [g.track]);
   const recorded = cover.filter((c) => c > 0).length;
+  const estimated = IMU_SLOTS.filter((_, s) => !cover[s] && filled[s]);
+  const missing = IMU_SLOTS.filter((_, s) => !filled[s]);
   return (
     <>
     <div className="border-b border-line px-2 py-1 text-[10.5px] text-muted">
       <span className="font-semibold text-ink">{recorded}/12 IMUs</span> sent data in this recording
-      {recorded < 12 && <> · never sent: {IMU_SLOTS.filter((_, s) => !cover[s]).join(", ")}</>}
+      {missing.length > 0 && <> · never sent: {missing.join(", ")}</>}
+      {estimated.length > 0 && <> · not sent, estimated from the other sensor on the same finger: {estimated.join(", ")}</>}
     </div>
     <table className="w-full border-collapse font-mono text-[10.5px] tabular-nums">
       <thead className="sticky top-0 bg-surface text-muted">
@@ -79,14 +83,20 @@ function ImuTable({ g, clock, mode }: { g: GloveSide; clock: PlayerClock; mode: 
       <tbody>
         {IMU_SLOTS.map((name, s) => {
           const q = i >= 0 ? rawQuat(g.track, i, s) : null;
+          const est = !!q && !rawQuat(g.sensorTrack, i, s);
           const e = q ? euler(q) : null;
           const sp = q ? angularSpeed(g.track, i, s) : null;
           return (
             <tr key={name} className={`border-b border-line/60 text-right [&>td]:px-1.5 [&>td]:py-[3px] ${s === 10 ? "border-t border-line-strong" : ""}`}>
               <td className="text-left text-muted">{s}</td>
               <td className="text-left font-sans text-[11px] whitespace-nowrap">
-                <span className={`mr-1.5 inline-block size-1.5 rounded-full ${q ? "bg-ok" : "bg-muted/40"}`} />
+                <span className={`mr-1.5 inline-block size-1.5 rounded-full ${est ? "bg-accent" : q ? "bg-ok" : "bg-muted/40"}`} />
                 {name}
+                {est && (
+                  <span className="ml-1.5 text-[9.5px] text-accent-text" title="Not sent by the glove: worked out from the other sensor on this finger">
+                    estimated
+                  </span>
+                )}
               </td>
               {!q ? (
                 <td colSpan={mode === "quat" ? 6 : 5} className="text-center text-muted">
