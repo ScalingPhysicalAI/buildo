@@ -95,7 +95,7 @@ function TactileTable({ g, clock }: { g: GloveSide; clock: PlayerClock }) {
                     <td
                       key={s.name}
                       className="h-6 rounded-[var(--r-1)] border border-line text-center tabular-nums transition-colors duration-150"
-                      style={row && l > 0 ? { background: heatColor(l), borderColor: "transparent", color: l > 0.5 ? "var(--accent-ink)" : "var(--text)" } : { color: "var(--faint)" }}
+                      style={row && l > 0 ? { background: heatColor(l), borderColor: "transparent", color: l > 0.5 ? "#1a1712" : "#f3ead8" } : { color: "var(--faint)" }}
                       title={row ? `${hand} ${name.toLowerCase()}, ${s.name.toLowerCase()}: ${fmt(row[ch])}` : undefined}
                     >
                       {row ? fmt(row[ch]) : "—"}

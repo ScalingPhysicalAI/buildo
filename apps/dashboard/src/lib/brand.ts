@@ -53,7 +53,7 @@ const BRANDS: Record<BrandId, Brand> = {
     appName: "the data collection app",
     storage: "starforge",
     cookie: "starforge_staff",
-    darkOnly: true,
+    darkOnly: false,
     ownsCollectorApp: false,
   },
 };

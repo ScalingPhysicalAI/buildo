@@ -10,7 +10,9 @@ export function BrandLogo({ size = "md", subtitle }: { size?: "sm" | "md" | "lg"
     const h = size === "lg" ? 40 : size === "md" ? 30 : 24;
     return (
       <div className="flex items-center gap-2.5">
-        <Image src={withBase(BRAND.wordmark)} alt="Starforge" width={Math.round((h * 855) / 292)} height={h} priority unoptimized />
+        {/* Cream lettering on dark, dark lettering on light. */}
+        <Image src={withBase(BRAND.wordmark)} alt="Starforge" width={Math.round((h * 855) / 292)} height={h} priority unoptimized className="dark-only" />
+        <Image src={withBase(BRAND.wordmark.replace(".png", "-dark.png"))} alt="Starforge" width={Math.round((h * 855) / 292)} height={h} priority unoptimized className="light-only" />
         <div className="leading-none">
           <div className="font-mono text-[10px] tracking-wider text-faint">/dashboard</div>
           {subtitle && <div className="mt-1 text-xs text-muted">{subtitle}</div>}

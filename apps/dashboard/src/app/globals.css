@@ -72,34 +72,28 @@
   color-scheme: dark;
 }
 
-/* Starforge Dashboard (DASHBOARD_BRAND=starforge): graphite, sand accent. Dark only. */
-[data-brand="starforge"],
-[data-brand="starforge"][data-theme="dark"] {
-  --bg: #0b0c0e;
-  --bg-alt: #16181b;
-  --surface: #121416;
-  --surface-2: #0f1113;
-  --text: #e6e8eb;
-  --muted: #a0a8b0;
-  --faint: #80888f;
-  --line: #24282d;
-  --line-strong: #343940;
+/* Starforge Dashboard (DASHBOARD_BRAND=starforge): the same light and dark
+   neutrals as above, with Starforge's sand accent instead of the gold. */
+[data-brand="starforge"] {
   --accent: #c9a978;
-  --accent-ink: #0b0c0e;
+  --accent-ink: #1a1712;
+  --accent-soft: #f1e8d9;
+  --accent-text: #7d5f32;
+  --sand: #b89c72;
+  --chart-bar: #b89062;
+}
+[data-brand="starforge"][data-theme="dark"] {
+  --accent: #c9a978;
+  --accent-ink: #121211;
   --accent-soft: rgba(201, 169, 120, 0.12);
   --accent-text: #c9a978;
-  --sand: #b89c72;
-  --ok: #4cc38a;
-  --ok-soft: rgba(76, 195, 138, 0.12);
-  --bad: #f2655e;
-  --bad-soft: rgba(242, 101, 94, 0.12);
-  --warn: #e5a93d;
-  --warn-soft: rgba(229, 169, 61, 0.12);
-  --info: #6ea8f5;
-  --info-soft: rgba(110, 168, 245, 0.12);
   --chart-bar: #c9a978;
-  --pop: 0 8px 24px rgba(0, 0, 0, 0.45);
-  color-scheme: dark;
+}
+
+/* A logo with a variant per theme (the Starforge wordmark has light lettering). */
+[data-theme="dark"] .light-only,
+:root:not([data-theme="dark"]) .dark-only {
+  display: none;
 }
 
 @theme inline {
@@ -110,6 +104,7 @@
   --color-ink: var(--text);
   --color-muted: var(--muted);
   --color-faint: var(--faint);
+  --color-stage: var(--stage);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
   --color-accent: var(--accent);

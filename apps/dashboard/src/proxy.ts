@@ -68,5 +68,5 @@ export const config = {
   // Static files the public pages need too: the brand marks, the 3D glove
   // model and the speech-to-text runtime (none of them is private).
   // "/" on its own: with a basePath, the pattern below does not match the bare root.
-  matcher: ["/", "/((?!_next/static|_next/image|favicon.ico|looni-mark.png|starforge-mark.svg|starforge-wordmark.png|models/|ort/|landing/).*)"],
+  matcher: ["/", "/((?!_next/static|_next/image|favicon.ico|looni-mark.png|starforge-mark.svg|starforge-wordmark.png|starforge-wordmark-dark.png|models/|ort/|landing/).*)"],
 };

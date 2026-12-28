@@ -123,7 +123,7 @@ export function DenseViewer({ p, v, gloves, header, barExtra }: { p: EpisodePlay
           {p.manifest && <WorkflowPanel manifest={p.manifest} className={clsx(cell, "lg:col-span-3")} />}
           {p.manifest && <AudioPanel api={p.api} clock={p.clock} manifest={p.manifest} className={clsx(cell, "lg:col-span-3")} />}
         </div>
-        <div className="shrink-0 border-t border-line bg-surface-2">
+        <div className="shrink-0 border-t border-line bg-stage">
           <PlayerBar p={p} v={v} extra={barExtra} />
         </div>
       </div>

@@ -6,6 +6,7 @@ import { fmtClock } from "@/lib/format";
 import type { EpisodeManifest, Side } from "@/server/episode-views";
 
 import { type PlayerClock, useClock } from "../player/clock";
+import { useTheme } from "../useTheme";
 import { activitySeries, type ActivitySeries, heatColor } from "../player/glove-data";
 import { type GloveSides } from "./gloves";
 import { Panel } from "./Panel";
@@ -63,6 +64,7 @@ export function SensorTimelinePanel({ clock, manifest, gloves, className }: { cl
   }, [manifest, series]);
 
   const ref = useRef<HTMLCanvasElement>(null);
+  const theme = useTheme(); // the canvas reads the theme colours once per paint setup
   const [hover, setHover] = useState<{ ms: number; x: number } | null>(null);
 
   useEffect(() => {
@@ -201,7 +203,7 @@ export function SensorTimelinePanel({ clock, manifest, gloves, className }: { cl
       ro.disconnect();
       unsub();
     };
-  }, [rows, clock, dur, manifest]);
+  }, [rows, clock, dur, manifest, theme]);
 
   const msAt = (e: React.PointerEvent) => {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
