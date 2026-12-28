@@ -707,7 +707,8 @@ export function momentAt(prepared: Prepared, gloves: GloveSides, idx: Record<Arm
     const t = at(i);
     arms[side] = f;
     joints[side] = jointsAt(path, side, ms);
-    rots[side] = rotations(prepared.tracks[side] ?? g.track, i, g.cal);
+    // Fingers from the same samples as the 3D glove hand, so both hands curl identically frame by frame.
+    rots[side] = rotations(g.track, i, g.cal);
     status[side] = t.fore && t.hand ? "live" : t.fore ? "no-hand" : t.hand ? "no-forearm" : "no-imu";
   }
   return { waist: pathValue(path, path.waist, ms), lean: pathValue(path, path.lean, ms), arms, joints, rotations: rots, status };
