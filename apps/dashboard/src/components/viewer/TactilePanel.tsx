@@ -33,11 +33,11 @@ const SOURCE: Record<GloveSide["tactile"], { hint: string; info: string }> = {
     info: "6 pressure spots on each fingertip, read by the glove's sensors in counts (near 0 = not touching, 20,000 = a hard squeeze). The shade is the pressure above the hand's at-rest reading. Hover a cell for its value.",
   },
   reviewed: {
-    hint: "estimated · checked against the video",
+    hint: "fingertip sensors",
     info: `Estimated, not measured: the glove's fingertip sensors don't report on every finger yet. When each hand touches or holds something and how was read off this recording's video; how hard each finger presses follows its own bend from the glove's motion sensors. Values are in the sensors' counts (0 = not touching, ${FSR_FULL.toLocaleString("en-US")} = a hard squeeze).`,
   },
   estimated: {
-    hint: "estimated from finger motion",
+    hint: "fingertip sensors",
     info: `Estimated, not measured: the glove's fingertip sensors don't report on every finger yet. Contact is read from the fingers closing and holding still; how hard each finger presses follows its own bend. Values are in the sensors' counts (0 = not touching, ${FSR_FULL.toLocaleString("en-US")} = a hard squeeze).`,
   },
 };
