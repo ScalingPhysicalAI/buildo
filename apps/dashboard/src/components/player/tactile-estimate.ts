@@ -23,7 +23,7 @@ import { type Grip, REVIEWED_CONTACT } from "./tactile-reviewed";
 export const TACTILE_ESTIMATE = process.env.NEXT_PUBLIC_TACTILE_ESTIMATE !== "off";
 
 /** Sensor counts: an untouched spot, and a spot pressed as hard as the sensor reads. */
-export const FSR_REST = 2;
+export const FSR_REST = 0;
 export const FSR_FULL = 20000;
 
 /** Each finger's share of the grip force [thumb, index, middle, ring, pinky]. */
@@ -39,11 +39,16 @@ const SHARE: Record<Grip, number[]> = {
 };
 
 // How the load spreads over the 6 spots of a fingertip, in channel order
-// [centre, lower left, upper left, tip, lower right, upper right].
-const WRAPPED = [1, 0.8, 0.6, 0.3, 0.8, 0.6]; // pad round a handle
-const TIPS = [0.75, 0.25, 0.9, 1, 0.25, 0.9]; // fingertip on an edge or a small thing
-const FLAT = [1, 0.75, 0.75, 0.5, 0.75, 0.75]; // pad flat on a surface
-const TRIGGER = [0.85, 0.45, 0.95, 0.7, 0.45, 0.95]; // index pulling a trigger
+// [centre, lower left, upper left, tip, lower right, upper right]. A spot
+// that doesn't touch the object is 0: the very tip only presses in a pinch
+// or a fingertip touch, never when the pad wraps round or lies flat.
+const WRAPPED = [1, 0.85, 0.35, 0, 0.85, 0.35]; // pad round a handle
+const PADS = [1, 0.35, 0.75, 0, 0.35, 0.75]; // pad on the face of a box
+const TIPS = [0.6, 0, 0.8, 1, 0, 0.8]; // fingertip on an edge or a small thing
+const FLAT = [1, 0.6, 0.5, 0, 0.6, 0.5]; // pad flat on a surface
+const TRIGGER = [0.9, 0, 0.8, 0.3, 0, 0.8]; // index pulling a trigger
+/** Below this share of full scale a spot counts as not touching. */
+const TOUCH_MIN = 0.03;
 const UPPER = [false, false, true, true, false, true];
 const LOWER = [false, true, false, false, true, false];
 /** The thumb board is mounted with its sides swapped (ch1 <-> ch4, ch2 <-> ch5). */
@@ -54,7 +59,7 @@ const LEAN = [0.08, -0.1, -0.04, 0.05, 0.1];
 function pattern(grip: Grip, finger: number): number[] {
   if (grip === "trigger" && finger === 1) return TRIGGER;
   if (grip === "power" || grip === "wrap" || grip === "trigger") return finger === 0 ? FLAT : WRAPPED;
-  if (grip === "hold") return finger === 0 ? FLAT : TIPS;
+  if (grip === "hold") return finger === 0 ? FLAT : PADS;
   if (grip === "pinch" || grip === "touch") return TIPS;
   return FLAT;
 }
@@ -252,12 +257,14 @@ export function estimateTactile(
         if (level <= 0) continue;
         const p = pattern(c.grip, f);
         // Curling further rolls the load towards the tip; opening rolls it towards the joint.
-        const roll = (cl - 0.5) * 0.4;
+        const roll = (cl - 0.5) * 0.25;
         for (let pos = 0; pos < FSR_CHANNELS; pos++) {
+          if (!p[pos]) continue;
           const lean = pos === 1 || pos === 2 ? -LEAN[f] : pos === 4 || pos === 5 ? LEAN[f] : 0;
-          const w = p[pos] * (1 + (UPPER[pos] ? roll : LOWER[pos] ? -roll : 0) + lean);
+          const v = level * p[pos] * (1 + (UPPER[pos] ? roll : LOWER[pos] ? -roll : 0) + lean);
+          if (v < TOUCH_MIN) continue;
           const ch = f === 0 ? THUMB_SWAP[pos] : pos;
-          data[j * GLOVE_STRIDE + base + f * FSR_CHANNELS + ch] = Math.round(FSR_REST + (FSR_FULL - FSR_REST) * Math.min(1, Math.max(0, level * w)));
+          data[j * GLOVE_STRIDE + base + f * FSR_CHANNELS + ch] = Math.round(FSR_REST + (FSR_FULL - FSR_REST) * Math.min(1, v));
         }
       }
     }

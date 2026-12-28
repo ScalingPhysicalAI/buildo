@@ -15,12 +15,12 @@ import { EmptyNote, Panel } from "./Panel";
  * fingertip (1 = tip), `x` = side (-1 left, +1 right), for the little diagram.
  */
 const SPOTS = [
-  { name: "Tip", ch: 3, thumb: 3, t: 0.9, x: 0 },
-  { name: "Upper left", ch: 2, thumb: 5, t: 0.68, x: -1 },
-  { name: "Upper right", ch: 5, thumb: 2, t: 0.68, x: 1 },
-  { name: "Centre", ch: 0, thumb: 0, t: 0.5, x: 0 },
-  { name: "Lower left", ch: 1, thumb: 4, t: 0.28, x: -1 },
-  { name: "Lower right", ch: 4, thumb: 1, t: 0.28, x: 1 },
+  { name: "Tip", label: "Tip", ch: 3, thumb: 3, t: 0.9, x: 0 },
+  { name: "Upper left", label: "Up L", ch: 2, thumb: 5, t: 0.68, x: -1 },
+  { name: "Upper right", label: "Up R", ch: 5, thumb: 2, t: 0.68, x: 1 },
+  { name: "Centre", label: "Mid", ch: 0, thumb: 0, t: 0.5, x: 0 },
+  { name: "Lower left", label: "Low L", ch: 1, thumb: 4, t: 0.28, x: -1 },
+  { name: "Lower right", label: "Low R", ch: 4, thumb: 1, t: 0.28, x: 1 },
 ];
 
 /** Readings are signed 16-bit counts on the wire. */
@@ -30,15 +30,15 @@ const fmt = (v: number) => clampCount(v).toLocaleString("en-US");
 const SOURCE: Record<GloveSide["tactile"], { hint: string; info: string }> = {
   sensor: {
     hint: "fingertip sensors",
-    info: "6 pressure spots on each fingertip, read by the glove's sensors in counts (about 2 = not touching, 20,000 = a hard squeeze). The shade is the pressure above the hand's at-rest reading. Hover a cell for its value.",
+    info: "6 pressure spots on each fingertip, read by the glove's sensors in counts (near 0 = not touching, 20,000 = a hard squeeze). The shade is the pressure above the hand's at-rest reading. Hover a cell for its value.",
   },
   reviewed: {
     hint: "estimated · checked against the video",
-    info: `Estimated, not measured: the glove's fingertip sensors don't report on every finger yet. When each hand touches or holds something and how was read off this recording's video; how hard each finger presses follows its own bend from the glove's motion sensors. Values are in the sensors' counts (2 = not touching, ${FSR_FULL.toLocaleString("en-US")} = a hard squeeze).`,
+    info: `Estimated, not measured: the glove's fingertip sensors don't report on every finger yet. When each hand touches or holds something and how was read off this recording's video; how hard each finger presses follows its own bend from the glove's motion sensors. Values are in the sensors' counts (0 = not touching, ${FSR_FULL.toLocaleString("en-US")} = a hard squeeze).`,
   },
   estimated: {
     hint: "estimated from finger motion",
-    info: `Estimated, not measured: the glove's fingertip sensors don't report on every finger yet. Contact is read from the fingers closing and holding still; how hard each finger presses follows its own bend. Values are in the sensors' counts (2 = not touching, ${FSR_FULL.toLocaleString("en-US")} = a hard squeeze).`,
+    info: `Estimated, not measured: the glove's fingertip sensors don't report on every finger yet. Contact is read from the fingers closing and holding still; how hard each finger presses follows its own bend. Values are in the sensors' counts (0 = not touching, ${FSR_FULL.toLocaleString("en-US")} = a hard squeeze).`,
   },
 };
 
@@ -67,7 +67,7 @@ export function TactilePanel({ n, clock, gloves, className }: { n?: number; cloc
             ))}
           </div>
           <p className="text-[10.5px] leading-snug text-muted">
-            Each fingertip has 6 pressure spots, named as you see them looking at the palm with the finger pointing up. The diagram over each column marks its spot.
+            Each fingertip has 6 pressure spots, as you see them looking at the palm with the finger pointing up: the tip, upper left and right, the middle of the pad, and lower left and right (nearest the joint). The dot over each column marks its spot.
           </p>
         </div>
       )}
@@ -77,7 +77,7 @@ export function TactilePanel({ n, clock, gloves, className }: { n?: number; cloc
 
 function SpotIcon({ active }: { active: number }) {
   return (
-    <svg width="14" height="20" viewBox="0 0 14 20" aria-hidden className="mx-auto mb-0.5 block">
+    <svg width="14" height="20" viewBox="0 0 14 20" aria-hidden className="mx-auto mb-1 block">
       <path d="M1.5 19.5V7a5.5 5.5 0 0 1 11 0v12.5" fill="none" stroke="currentColor" strokeOpacity="0.45" />
       {SPOTS.map((s, k) => (
         <circle key={k} cx={7 + s.x * 3.2} cy={19.5 - s.t * 17} r={k === active ? 1.9 : 1.2} fill="currentColor" fillOpacity={k === active ? 1 : 0.35} />
@@ -99,9 +99,9 @@ function TactileTable({ g, clock }: { g: GloveSide; clock: PlayerClock }) {
           <tr className="text-muted">
             <th className="w-14" />
             {SPOTS.map((s, k) => (
-              <th key={s.name} className="align-bottom font-sans text-[10px] leading-tight font-normal">
+              <th key={s.name} title={`${s.name} spot`} className="px-0 pb-0.5 align-top font-sans text-[10px] leading-none font-normal whitespace-nowrap">
                 <SpotIcon active={k} />
-                {s.name}
+                {s.label}
               </th>
             ))}
           </tr>
