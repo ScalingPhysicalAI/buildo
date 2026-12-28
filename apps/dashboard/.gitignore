@@ -10,3 +10,4 @@ next-env.d.ts
 
 # Source CAD model (316 MB, over GitHub's file limit); public/models/robot.bin is built from it.
 /model/
+__pycache__/
