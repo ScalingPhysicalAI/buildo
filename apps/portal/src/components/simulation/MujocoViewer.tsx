@@ -15,6 +15,8 @@ import {
   loadEnvironmentVisuals,
 } from "@/lib/mujoco/environmentVisuals";
 import { createMachineDriver, type MachineDriver } from "@/lib/mujoco/machines";
+import { createWorkerCrowd, type WorkerCrowd } from "@/lib/mujoco/workers";
+import { instanceStaticMeshes, mergeWorldMeshes, type StaticInstances } from "@/lib/mujoco/instancing";
 import {
   QUALITY_STORAGE_KEY,
   createQualityController,
@@ -757,6 +759,8 @@ export function MujocoViewer({ interactive = false, className, initialEnvironmen
     let data: any = null;
     let resizeObserver: ResizeObserver | null = null;
     let removeKeyListeners: (() => void) | null = null;
+    let workers: WorkerCrowd | null = null;
+    let staticInstances: StaticInstances | null = null;
     const env = getEnvironment(environmentId, uploadedEnvironmentRef.current ? [uploadedEnvironmentRef.current] : []);
     const ORBIT_POSITION = env.camera.orbitPosition;
     const ORBIT_TARGET = env.camera.orbitTarget;
@@ -818,7 +822,7 @@ export function MujocoViewer({ interactive = false, className, initialEnvironmen
       scene.add(new THREE.HemisphereLight(0xf7f0df, 0xcfc9ba, rig.hemisphere));
 
       const topLight = new THREE.DirectionalLight(0xfff1d6, rig.key);
-      topLight.position.set(1, 8, 3);
+      topLight.position.set(...(env.lighting.keyPosition ?? [1, 8, 3]));
       topLight.target.position.set(...env.lighting.focus);
       topLight.castShadow = true;
       topLight.shadow.mapSize.set(2048, 2048);
@@ -831,7 +835,7 @@ export function MujocoViewer({ interactive = false, className, initialEnvironmen
       topLight.shadow.camera.top = shadowHalfZ;
       topLight.shadow.camera.bottom = -shadowHalfZ;
       topLight.shadow.camera.near = 0.5;
-      topLight.shadow.camera.far = 20;
+      topLight.shadow.camera.far = env.lighting.shadowFar ?? 20;
       topLight.shadow.bias = -0.0015;
       // Softer penumbra + a touch less key/more ambient -- counter
       // overhangs were casting a hard-edged, high-contrast shadow onto the
@@ -877,6 +881,15 @@ export function MujocoViewer({ interactive = false, className, initialEnvironmen
           visuals.materials ? applyMaterials(visuals.materials, root, envMap) : null,
         ]);
         if (disposed) return;
+        if (visuals.workers?.length) {
+          const crowd = await createWorkerCrowd(mujoco, model, visuals.workers, root);
+          if (disposed) {
+            crowd.dispose();
+            return;
+          }
+          workers = crowd;
+          scene.add(crowd.object);
+        }
       }
 
       if (env.visuals && qualitySettingRef.current === null) {
@@ -1665,7 +1678,9 @@ export function MujocoViewer({ interactive = false, className, initialEnvironmen
       const raycaster = new THREE.Raycaster();
       const pointerNdc = new THREE.Vector2();
       // Top-level body a ray hit belongs to (a door resolves to its fridge), -1 if none.
-      const bodyOfHit = (obj: THREE.Object3D | null) => {
+      const bodyOfHit = (obj: THREE.Object3D | null, instanceId?: number) => {
+        const owners = obj?.userData.instanceBodies as number[] | undefined;
+        if (owners && instanceId !== undefined) return model.body_rootid[owners[instanceId]];
         for (let o = obj; o; o = o.parent) {
           const b = bodyOfGroup.get(o);
           if (b !== undefined) return b > 0 ? model.body_rootid[b] : b;
@@ -1718,6 +1733,7 @@ export function MujocoViewer({ interactive = false, className, initialEnvironmen
         if (!isEditable(b)) return;
         releaseIfHeld(b);
         for (const k of bodiesOf(b)) {
+          staticInstances?.release(k);
           for (let g = model.body_geomadr[k]; g < model.body_geomadr[k] + model.body_geomnum[k]; g++) {
             model.geom_contype[g] = 0;
             model.geom_conaffinity[g] = 0;
@@ -1765,9 +1781,14 @@ export function MujocoViewer({ interactive = false, className, initialEnvironmen
       editorApiRef.current = {
         pickObject(clientX, clientY) {
           const hits = castAt(clientX, clientY);
-          const first = hits.find((h) => model.body_rootid[bodyOfHit(h.object)] !== ROBOT_ROOT);
-          const hitBody = first ? bodyOfHit(first.object) : -1;
-          if (isEditable(hitBody)) return describe(hitBody);
+          const first = hits.find((h) => model.body_rootid[bodyOfHit(h.object, h.instanceId)] !== ROBOT_ROOT);
+          const hitBody = first ? bodyOfHit(first.object, first.instanceId) : -1;
+          // The selection outline is fit to the object's own groups.
+          const picked = (b: number) => {
+            for (const k of bodiesOf(b)) staticInstances?.release(k);
+            return describe(b);
+          };
+          if (isEditable(hitBody)) return picked(hitBody);
           // Small items (forks, markers) are hard to hit exactly: take the
           // nearest object within a few pixels of the cursor instead.
           const rect = renderer!.domElement.getBoundingClientRect();
@@ -1784,11 +1805,11 @@ export function MujocoViewer({ interactive = false, className, initialEnvironmen
               bestPx = px;
             }
           }
-          return best >= 0 ? describe(best) : null;
+          return best >= 0 ? picked(best) : null;
         },
         surfaceAt(clientX, clientY, excludeBody = -1) {
           const hit = castAt(clientX, clientY).find((h) => {
-            const b = bodyOfHit(h.object);
+            const b = bodyOfHit(h.object, h.instanceId);
             return b !== excludeBody && model.body_rootid[b] !== ROBOT_ROOT;
           });
           if (!hit) return null;
@@ -1855,6 +1876,7 @@ export function MujocoViewer({ interactive = false, className, initialEnvironmen
         moveObject(b, point) {
           if (!isEditable(b)) return;
           releaseIfHeld(b);
+          for (const k of bodiesOf(b)) staticInstances?.release(k);
           const j = freeJointOf(b);
           if (j >= 0) {
             const adr = model.jnt_qposadr[j];
@@ -1873,6 +1895,7 @@ export function MujocoViewer({ interactive = false, className, initialEnvironmen
         rotateObject(b, deg) {
           if (!isEditable(b)) return;
           releaseIfHeld(b);
+          for (const k of bodiesOf(b)) staticInstances?.release(k);
           const half = (deg * Math.PI) / 360;
           const turn: [number, number, number, number] = [Math.cos(half), 0, 0, Math.sin(half)];
           const j = freeJointOf(b);
@@ -1936,6 +1959,13 @@ export function MujocoViewer({ interactive = false, className, initialEnvironmen
         if (b >= 0) removeObject(b);
       }
       mujoco.mj_forward(model, data);
+      if (env.visuals) {
+        staticInstances = instanceStaticMeshes(model, data, bodies, root);
+        const { replaced, merged } = mergeWorldMeshes(bodies[0]);
+        const kept = castTargets.filter((o) => !replaced.has(o));
+        castTargets.length = 0;
+        castTargets.push(...kept, ...merged, ...staticInstances.meshes);
+      }
 
       const tmpPos = new THREE.Vector3();
       const tmpQuat = new THREE.Quaternion();
@@ -2766,6 +2796,7 @@ export function MujocoViewer({ interactive = false, className, initialEnvironmen
       resizeObserver?.disconnect();
       removeKeyListeners?.();
       controls?.dispose();
+      workers?.dispose();
       renderer?.setAnimationLoop(null);
       qualityRef.current?.dispose();
       qualityRef.current = null;

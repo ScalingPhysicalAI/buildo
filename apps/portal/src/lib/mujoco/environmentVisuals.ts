@@ -4,6 +4,7 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { mergeVertices, toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { MachineSpec } from "./machines";
+import type { WorkerSpec } from "./workers";
 
 // Render-only visuals for environments built from NVIDIA SimReady assets
 // (packages/buildo-mujoco/scripts/simready.py). MuJoCo only gets each asset's
@@ -46,6 +47,7 @@ export interface EnvironmentVisuals {
   surfaces: { floor?: SurfaceSpec; walls?: SurfaceSpec };
   materials?: MaterialSpec[];
   machines?: MachineSpec[];
+  workers?: WorkerSpec[];
 }
 
 export interface VisualStats {
