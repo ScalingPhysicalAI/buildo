@@ -243,7 +243,9 @@ export function buildSceneFromModel(mujoco: Mujoco, model: MjModel): BuiltScene 
     } else if (type === mujoco.mjtGeom.mjGEOM_CAPSULE.value) {
       geometry = new THREE.CapsuleGeometry(size[0], size[1] * 2.0, 20, 20);
     } else if (type === mujoco.mjtGeom.mjGEOM_CYLINDER.value) {
-      geometry = new THREE.CylinderGeometry(size[0], size[0], size[1] * 2.0);
+      geometry = new THREE.CylinderGeometry(size[0], size[0], size[1] * 2.0, size[0] > 0.5 ? 64 : 24);
+    } else if (type === mujoco.mjtGeom.mjGEOM_ELLIPSOID.value) {
+      geometry = new THREE.SphereGeometry(1, 48, 24).scale(size[0], size[2], size[1]);
     } else if (type === mujoco.mjtGeom.mjGEOM_BOX.value) {
       geometry = new THREE.BoxGeometry(size[0] * 2.0, size[2] * 2.0, size[1] * 2.0);
     } else if (type === mujoco.mjtGeom.mjGEOM_PLANE.value) {
@@ -259,7 +261,9 @@ export function buildSceneFromModel(mujoco: Mujoco, model: MjModel): BuiltScene 
       if (!(meshID in meshGeometries)) {
         const bufGeom = new THREE.BufferGeometry();
 
-        const vertexBuffer = model.mesh_vert.subarray(
+        // A copy, not a view: compiling another model can grow the wasm heap, which
+        // detaches views into the old one.
+        const vertexBuffer = model.mesh_vert.slice(
           model.mesh_vertadr[meshID] * 3,
           (model.mesh_vertadr[meshID] + model.mesh_vertnum[meshID]) * 3
         );
@@ -342,7 +346,7 @@ export function buildSceneFromModel(mujoco: Mujoco, model: MjModel): BuiltScene 
           );
           splitMesh.castShadow = true;
           splitMesh.receiveShadow = true;
-          (splitMesh as unknown as { bodyID: number }).bodyID = b;
+          Object.assign(splitMesh, { bodyID: b, geomID: g });
           getPosition(model.geom_pos, g, splitMesh.position);
           getQuaternion(model.geom_quat, g, splitMesh.quaternion);
           bodies[b].add(splitMesh);
@@ -418,7 +422,7 @@ export function buildSceneFromModel(mujoco: Mujoco, model: MjModel): BuiltScene 
     mesh.name = decodeName(namesArray, textDecoder, model.name_geomadr[g]);
     mesh.castShadow = type !== mujoco.mjtGeom.mjGEOM_PLANE.value;
     mesh.receiveShadow = true;
-    (mesh as unknown as { bodyID: number }).bodyID = b;
+    Object.assign(mesh, { bodyID: b, geomID: g });
     bodies[b].add(mesh);
     getPosition(model.geom_pos, g, mesh.position);
     if (type !== mujoco.mjtGeom.mjGEOM_PLANE.value) getQuaternion(model.geom_quat, g, mesh.quaternion);

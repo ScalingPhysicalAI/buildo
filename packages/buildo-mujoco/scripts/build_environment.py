@@ -32,6 +32,12 @@ Layout file:
     blocks: boxes that make up a fixture with no model (e.g. a machine
            enclosure): `name`, `center`, `half`, `rgba`, optional `yaw`;
            solid unless `"collide": false`. Name them for `materials`.
+           Blocks and decals take `repeat` too (stepping `center`); give
+           `repeat` a list for a grid. A block may instead be another
+           primitive: `"type": "cylinder" | "ellipsoid" | "sphere" |
+           "capsule"` with MuJoCo's `size` in place of `half`, oriented by
+           `euler` (degrees, xyz) in place of `yaw`. `"hidden": true` makes
+           it a collider only (group 3, not drawn).
     models: Poly Haven models rendered with their own textures (packed
            into mjcf/polyhaven/<id>.glb) instead of flat-colored meshes,
            as one static body with a box collider; `pos`/`yaw`/`z` as for
@@ -40,7 +46,8 @@ Layout file:
            id. Physics (hull colliders, joints, mass) goes into the MJCF;
            the textured model is rendered by the portal from visuals.json.
            `pos`/`yaw`/`z`/`repeat` as for items, `"movable": true` for a
-           free body, `mass` to override the source's mass (kg).
+           free body, `mass` to override the source's mass (kg), `"weld": true`
+           to fuse its moving parts into one static body.
            `id` names a placement for `machines` to refer to.
     surfaces: render-only PBR looks for the room's floor and walls
            ({"floor": {...}, "walls": {...}}, see the portal's
@@ -57,6 +64,8 @@ Layout file:
               inside the sink rectangle is put back at `spawn` once it's clear.
              {"kind": "cycle", "on": id, "period": s, "keys": [{joint label: value}]}:
               loops one placement's joints through the keyframes (eased).
+    workers: posed copies of the robot drawn by the portal, each with a
+           solid cylinder collider (see workers.py).
 
 Restyle file (a layout with `base`): reuses environment `base`'s MJCF as-is
 (same physics, props, and workflows) and only writes visuals.json:
@@ -92,12 +101,14 @@ import mujoco
 import machines as machines_lib
 import props as props_lib
 import simready
+import workers as workers_lib
 import numpy as np
 
 from assets import (
     OUTPUT_DIR,
     ROOT,
     ImportedModel,
+    euler_quat,
     export_polyhaven_glb,
     fetch_ambientcg_texture,
     fetch_polyhaven_texture,
@@ -112,8 +123,8 @@ BASEBOARD_HEIGHT = 0.1
 BASEBOARD_DEPTH = 0.015
 
 
-def _box(name: str, center, half, rgba=None, quat=None, collide=False, group=None, floor=False) -> str:
-    attrs = [f'name="{name}"', 'type="box"', f'pos="{fmt(center)}"', f'size="{fmt(half)}"']
+def _box(name: str, center, half, rgba=None, quat=None, collide=False, group=None, floor=False, type_="box") -> str:
+    attrs = [f'name="{name}"', f'type="{type_}"', f'pos="{fmt(center)}"', f'size="{fmt(half)}"']
     if quat is not None:
         attrs.append(f'quat="{fmt(quat)}"')
     if rgba is not None:
@@ -275,15 +286,18 @@ def build_environment(env_id: str):
             asset_lines.append(f'  <mesh name="{name}" file="environments/{env_id}/meshes/{name}.stl"/>')
 
     geom_lines = _room_geoms(env_id, layout["room"])
-    for decal in layout.get("decals", []):
+    for decal in props_lib.expand_repeats(layout.get("decals", [])):
         geom_lines.append(
             _box(f"{env_id}_{decal['name']}", decal["center"], decal["half"], rgba=decal["rgba"],
                  quat=yaw_quat(decal.get("yaw", 0)))
         )
-    for block in layout.get("blocks", []):
+    for block in props_lib.expand_repeats(layout.get("blocks", [])):
+        hidden = block.get("hidden", False)
         geom_lines.append(
-            _box(f"{env_id}_{block['name']}", block["center"], block["half"], rgba=block["rgba"],
-                 quat=yaw_quat(block.get("yaw", 0)), collide=block.get("collide", True))
+            _box(f"{env_id}_{block['name']}", block["center"], block.get("size", block.get("half")),
+                 rgba=[0.5, 0.5, 0.5, 0.3] if hidden else block["rgba"],
+                 quat=euler_quat(block["euler"]) if "euler" in block else yaw_quat(block.get("yaw", 0)),
+                 collide=block.get("collide", True), group=3 if hidden else None, type_=block.get("type", "box"))
         )
 
     for i, item in enumerate(items):
@@ -317,7 +331,8 @@ def build_environment(env_id: str):
         if "id" in item:
             placed.setdefault(item["id"], []).append((name, item))
         a_lines, b_lines, c_lines, visual = asset.emit(
-            name, (x, y, item.get("z", 0.0)), item.get("yaw", 0.0), movable=movable, mass=item.get("mass")
+            name, (x, y, item.get("z", 0.0)), item.get("yaw", 0.0), movable=movable, mass=item.get("mass"),
+            weld=bool(item.get("weld", False)),
         )
         asset_lines += a_lines
         geom_lines += b_lines
@@ -330,6 +345,8 @@ def build_environment(env_id: str):
         lines, visual, textured[item["asset"]] = _emit_model(env_id, i, item)
         geom_lines += lines
         visual_assets.append(visual)
+    worker_lines, workers = workers_lib.resolve(env_id, layout.get("workers", []))
+    geom_lines += worker_lines
     materials, material_textures = _materials(layout.get("materials", []))
     surfaces = {}
     for key, spec in layout.get("surfaces", {}).items():
@@ -375,12 +392,14 @@ def build_environment(env_id: str):
 
     model = mujoco.MjModel.from_xml_path(str(composite))
     machines = machines_lib.resolve(layout.get("machines", []), placed, model)
-    if visual_assets or surfaces or materials:
+    if visual_assets or surfaces or materials or workers:
         visuals = {"assets": visual_assets, "surfaces": surfaces}
         if materials:
             visuals["materials"] = materials
         if machines:
             visuals["machines"] = machines
+        if workers:
+            visuals["workers"] = workers
         (out_dir / "visuals.json").write_text(json.dumps(visuals, indent=1) + "\n")
     elif (out_dir / "visuals.json").exists():
         (out_dir / "visuals.json").unlink()
