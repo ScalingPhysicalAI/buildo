@@ -1,0 +1,4 @@
+<mujoco model="buildo_rocket_tank_line">
+  <include file="humanoid.xml"/>
+  <include file="environments/rocket_tank_line/scene.xml"/>
+</mujoco>

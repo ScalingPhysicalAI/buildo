@@ -1,0 +1,4 @@
+<mujoco model="buildo_office_sr">
+  <include file="humanoid.xml"/>
+  <include file="environments/office_sr/scene.xml"/>
+</mujoco>

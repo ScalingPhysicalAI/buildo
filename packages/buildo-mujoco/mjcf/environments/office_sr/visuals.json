@@ -1,0 +1,899 @@
+{
+ "assets": [
+  {
+   "asset": "desk_a01",
+   "glb": "simready/desk_a01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr00_desk_a01",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr00_desk_a01"
+  },
+  {
+   "asset": "desk_a01",
+   "glb": "simready/desk_a01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr01_desk_a01",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr01_desk_a01"
+  },
+  {
+   "asset": "desk_a01",
+   "glb": "simready/desk_a01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr02_desk_a01",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr02_desk_a01"
+  },
+  {
+   "asset": "desk_a01",
+   "glb": "simready/desk_a01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr03_desk_a01",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr03_desk_a01"
+  },
+  {
+   "asset": "computer_monitor_office_a01",
+   "glb": "simready/computer_monitor_office_a01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr04_computer_monitor_office_a01",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr04_computer_monitor_office_a01"
+  },
+  {
+   "asset": "computer_monitor_office_a01",
+   "glb": "simready/computer_monitor_office_a01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr05_computer_monitor_office_a01",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr05_computer_monitor_office_a01"
+  },
+  {
+   "asset": "computer_monitor_office_a01",
+   "glb": "simready/computer_monitor_office_a01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr06_computer_monitor_office_a01",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr06_computer_monitor_office_a01"
+  },
+  {
+   "asset": "computer_monitor_office_a01",
+   "glb": "simready/computer_monitor_office_a01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr07_computer_monitor_office_a01",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr07_computer_monitor_office_a01"
+  },
+  {
+   "asset": "computer_keyboard_a01",
+   "glb": "simready/computer_keyboard_a01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr08_computer_keyboard_a01",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr08_computer_keyboard_a01"
+  },
+  {
+   "asset": "computer_keyboard_a01",
+   "glb": "simready/computer_keyboard_a01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr09_computer_keyboard_a01",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr09_computer_keyboard_a01"
+  },
+  {
+   "asset": "computer_keyboard_a01",
+   "glb": "simready/computer_keyboard_a01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr10_computer_keyboard_a01",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr10_computer_keyboard_a01"
+  },
+  {
+   "asset": "computer_keyboard_a01",
+   "glb": "simready/computer_keyboard_a01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr11_computer_keyboard_a01",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr11_computer_keyboard_a01"
+  },
+  {
+   "asset": "computer_mouse_office_b01",
+   "glb": "simready/computer_mouse_office_b01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr12_computer_mouse_office_b01__sm_wheel_b01",
+     "node": 13
+    },
+    {
+     "body": "office_sr_sr12_computer_mouse_office_b01",
+     "node": 11
+    },
+    {
+     "body": "office_sr_sr12_computer_mouse_office_b01__sm_mousebody_b01",
+     "node": 9
+    },
+    {
+     "body": "office_sr_sr12_computer_mouse_office_b01__sm_glass_b01",
+     "node": 7
+    },
+    {
+     "body": "office_sr_sr12_computer_mouse_office_b01__sm_button3_b01",
+     "node": 5
+    },
+    {
+     "body": "office_sr_sr12_computer_mouse_office_b01__sm_button2_b01",
+     "node": 3
+    },
+    {
+     "body": "office_sr_sr12_computer_mouse_office_b01__sm_button1_b01",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr12_computer_mouse_office_b01"
+  },
+  {
+   "asset": "computer_mouse_office_b01",
+   "glb": "simready/computer_mouse_office_b01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr13_computer_mouse_office_b01__sm_wheel_b01",
+     "node": 13
+    },
+    {
+     "body": "office_sr_sr13_computer_mouse_office_b01",
+     "node": 11
+    },
+    {
+     "body": "office_sr_sr13_computer_mouse_office_b01__sm_mousebody_b01",
+     "node": 9
+    },
+    {
+     "body": "office_sr_sr13_computer_mouse_office_b01__sm_glass_b01",
+     "node": 7
+    },
+    {
+     "body": "office_sr_sr13_computer_mouse_office_b01__sm_button3_b01",
+     "node": 5
+    },
+    {
+     "body": "office_sr_sr13_computer_mouse_office_b01__sm_button2_b01",
+     "node": 3
+    },
+    {
+     "body": "office_sr_sr13_computer_mouse_office_b01__sm_button1_b01",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr13_computer_mouse_office_b01"
+  },
+  {
+   "asset": "computer_mouse_office_b01",
+   "glb": "simready/computer_mouse_office_b01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr14_computer_mouse_office_b01__sm_wheel_b01",
+     "node": 13
+    },
+    {
+     "body": "office_sr_sr14_computer_mouse_office_b01",
+     "node": 11
+    },
+    {
+     "body": "office_sr_sr14_computer_mouse_office_b01__sm_mousebody_b01",
+     "node": 9
+    },
+    {
+     "body": "office_sr_sr14_computer_mouse_office_b01__sm_glass_b01",
+     "node": 7
+    },
+    {
+     "body": "office_sr_sr14_computer_mouse_office_b01__sm_button3_b01",
+     "node": 5
+    },
+    {
+     "body": "office_sr_sr14_computer_mouse_office_b01__sm_button2_b01",
+     "node": 3
+    },
+    {
+     "body": "office_sr_sr14_computer_mouse_office_b01__sm_button1_b01",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr14_computer_mouse_office_b01"
+  },
+  {
+   "asset": "computer_mouse_office_b01",
+   "glb": "simready/computer_mouse_office_b01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr15_computer_mouse_office_b01__sm_wheel_b01",
+     "node": 13
+    },
+    {
+     "body": "office_sr_sr15_computer_mouse_office_b01",
+     "node": 11
+    },
+    {
+     "body": "office_sr_sr15_computer_mouse_office_b01__sm_mousebody_b01",
+     "node": 9
+    },
+    {
+     "body": "office_sr_sr15_computer_mouse_office_b01__sm_glass_b01",
+     "node": 7
+    },
+    {
+     "body": "office_sr_sr15_computer_mouse_office_b01__sm_button3_b01",
+     "node": 5
+    },
+    {
+     "body": "office_sr_sr15_computer_mouse_office_b01__sm_button2_b01",
+     "node": 3
+    },
+    {
+     "body": "office_sr_sr15_computer_mouse_office_b01__sm_button1_b01",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr15_computer_mouse_office_b01"
+  },
+  {
+   "asset": "computer_desktop_tower_a01",
+   "glb": "simready/computer_desktop_tower_a01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr16_computer_desktop_tower_a01",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr16_computer_desktop_tower_a01"
+  },
+  {
+   "asset": "computer_desktop_tower_a01",
+   "glb": "simready/computer_desktop_tower_a01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr17_computer_desktop_tower_a01",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr17_computer_desktop_tower_a01"
+  },
+  {
+   "asset": "computer_printer_office_a01",
+   "glb": "simready/computer_printer_office_a01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr18_computer_printer_office_a01",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr18_computer_printer_office_a01"
+  },
+  {
+   "asset": "chair_office_fabric_manager_a01",
+   "glb": "simready/chair_office_fabric_manager_a01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr19_chair_office_fabric_manager_a01__sm_wheel5_a01",
+     "node": 25
+    },
+    {
+     "body": "office_sr_sr19_chair_office_fabric_manager_a01__sm_wheel4_a01",
+     "node": 23
+    },
+    {
+     "body": "office_sr_sr19_chair_office_fabric_manager_a01__sm_wheel3_a01",
+     "node": 21
+    },
+    {
+     "body": "office_sr_sr19_chair_office_fabric_manager_a01__sm_wheel2_a01",
+     "node": 19
+    },
+    {
+     "body": "office_sr_sr19_chair_office_fabric_manager_a01__sm_wheel1_a01",
+     "node": 17
+    },
+    {
+     "body": "office_sr_sr19_chair_office_fabric_manager_a01__sm_tire5_a01",
+     "node": 15
+    },
+    {
+     "body": "office_sr_sr19_chair_office_fabric_manager_a01__sm_tire4_a01",
+     "node": 13
+    },
+    {
+     "body": "office_sr_sr19_chair_office_fabric_manager_a01__sm_tire3_a01",
+     "node": 11
+    },
+    {
+     "body": "office_sr_sr19_chair_office_fabric_manager_a01__sm_tire2_a01",
+     "node": 9
+    },
+    {
+     "body": "office_sr_sr19_chair_office_fabric_manager_a01__sm_tire1_a01",
+     "node": 7
+    },
+    {
+     "body": "office_sr_sr19_chair_office_fabric_manager_a01__sm_seat_lock_a01",
+     "node": 5
+    },
+    {
+     "body": "office_sr_sr19_chair_office_fabric_manager_a01",
+     "node": 3
+    },
+    {
+     "body": "office_sr_sr19_chair_office_fabric_manager_a01__sm_leg_a01",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr19_chair_office_fabric_manager_a01"
+  },
+  {
+   "asset": "chair_office_fabric_manager_a01",
+   "glb": "simready/chair_office_fabric_manager_a01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr20_chair_office_fabric_manager_a01__sm_wheel5_a01",
+     "node": 25
+    },
+    {
+     "body": "office_sr_sr20_chair_office_fabric_manager_a01__sm_wheel4_a01",
+     "node": 23
+    },
+    {
+     "body": "office_sr_sr20_chair_office_fabric_manager_a01__sm_wheel3_a01",
+     "node": 21
+    },
+    {
+     "body": "office_sr_sr20_chair_office_fabric_manager_a01__sm_wheel2_a01",
+     "node": 19
+    },
+    {
+     "body": "office_sr_sr20_chair_office_fabric_manager_a01__sm_wheel1_a01",
+     "node": 17
+    },
+    {
+     "body": "office_sr_sr20_chair_office_fabric_manager_a01__sm_tire5_a01",
+     "node": 15
+    },
+    {
+     "body": "office_sr_sr20_chair_office_fabric_manager_a01__sm_tire4_a01",
+     "node": 13
+    },
+    {
+     "body": "office_sr_sr20_chair_office_fabric_manager_a01__sm_tire3_a01",
+     "node": 11
+    },
+    {
+     "body": "office_sr_sr20_chair_office_fabric_manager_a01__sm_tire2_a01",
+     "node": 9
+    },
+    {
+     "body": "office_sr_sr20_chair_office_fabric_manager_a01__sm_tire1_a01",
+     "node": 7
+    },
+    {
+     "body": "office_sr_sr20_chair_office_fabric_manager_a01__sm_seat_lock_a01",
+     "node": 5
+    },
+    {
+     "body": "office_sr_sr20_chair_office_fabric_manager_a01",
+     "node": 3
+    },
+    {
+     "body": "office_sr_sr20_chair_office_fabric_manager_a01__sm_leg_a01",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr20_chair_office_fabric_manager_a01"
+  },
+  {
+   "asset": "chair_office_fabric_manager_a01",
+   "glb": "simready/chair_office_fabric_manager_a01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr21_chair_office_fabric_manager_a01__sm_wheel5_a01",
+     "node": 25
+    },
+    {
+     "body": "office_sr_sr21_chair_office_fabric_manager_a01__sm_wheel4_a01",
+     "node": 23
+    },
+    {
+     "body": "office_sr_sr21_chair_office_fabric_manager_a01__sm_wheel3_a01",
+     "node": 21
+    },
+    {
+     "body": "office_sr_sr21_chair_office_fabric_manager_a01__sm_wheel2_a01",
+     "node": 19
+    },
+    {
+     "body": "office_sr_sr21_chair_office_fabric_manager_a01__sm_wheel1_a01",
+     "node": 17
+    },
+    {
+     "body": "office_sr_sr21_chair_office_fabric_manager_a01__sm_tire5_a01",
+     "node": 15
+    },
+    {
+     "body": "office_sr_sr21_chair_office_fabric_manager_a01__sm_tire4_a01",
+     "node": 13
+    },
+    {
+     "body": "office_sr_sr21_chair_office_fabric_manager_a01__sm_tire3_a01",
+     "node": 11
+    },
+    {
+     "body": "office_sr_sr21_chair_office_fabric_manager_a01__sm_tire2_a01",
+     "node": 9
+    },
+    {
+     "body": "office_sr_sr21_chair_office_fabric_manager_a01__sm_tire1_a01",
+     "node": 7
+    },
+    {
+     "body": "office_sr_sr21_chair_office_fabric_manager_a01__sm_seat_lock_a01",
+     "node": 5
+    },
+    {
+     "body": "office_sr_sr21_chair_office_fabric_manager_a01",
+     "node": 3
+    },
+    {
+     "body": "office_sr_sr21_chair_office_fabric_manager_a01__sm_leg_a01",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr21_chair_office_fabric_manager_a01"
+  },
+  {
+   "asset": "chair_office_fabric_manager_a01",
+   "glb": "simready/chair_office_fabric_manager_a01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr22_chair_office_fabric_manager_a01__sm_wheel5_a01",
+     "node": 25
+    },
+    {
+     "body": "office_sr_sr22_chair_office_fabric_manager_a01__sm_wheel4_a01",
+     "node": 23
+    },
+    {
+     "body": "office_sr_sr22_chair_office_fabric_manager_a01__sm_wheel3_a01",
+     "node": 21
+    },
+    {
+     "body": "office_sr_sr22_chair_office_fabric_manager_a01__sm_wheel2_a01",
+     "node": 19
+    },
+    {
+     "body": "office_sr_sr22_chair_office_fabric_manager_a01__sm_wheel1_a01",
+     "node": 17
+    },
+    {
+     "body": "office_sr_sr22_chair_office_fabric_manager_a01__sm_tire5_a01",
+     "node": 15
+    },
+    {
+     "body": "office_sr_sr22_chair_office_fabric_manager_a01__sm_tire4_a01",
+     "node": 13
+    },
+    {
+     "body": "office_sr_sr22_chair_office_fabric_manager_a01__sm_tire3_a01",
+     "node": 11
+    },
+    {
+     "body": "office_sr_sr22_chair_office_fabric_manager_a01__sm_tire2_a01",
+     "node": 9
+    },
+    {
+     "body": "office_sr_sr22_chair_office_fabric_manager_a01__sm_tire1_a01",
+     "node": 7
+    },
+    {
+     "body": "office_sr_sr22_chair_office_fabric_manager_a01__sm_seat_lock_a01",
+     "node": 5
+    },
+    {
+     "body": "office_sr_sr22_chair_office_fabric_manager_a01",
+     "node": 3
+    },
+    {
+     "body": "office_sr_sr22_chair_office_fabric_manager_a01__sm_leg_a01",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr22_chair_office_fabric_manager_a01"
+  },
+  {
+   "asset": "desk_a01",
+   "glb": "simready/desk_a01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr23_desk_a01",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr23_desk_a01"
+  },
+  {
+   "asset": "chair_office_amf_black_a01",
+   "glb": "simready/chair_office_amf_black_a01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr24_chair_office_amf_black_a01",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr24_chair_office_amf_black_a01"
+  },
+  {
+   "asset": "chair_office_amf_black_a01",
+   "glb": "simready/chair_office_amf_black_a01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr25_chair_office_amf_black_a01",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr25_chair_office_amf_black_a01"
+  },
+  {
+   "asset": "chair_office_amf_black_a01",
+   "glb": "simready/chair_office_amf_black_a01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr26_chair_office_amf_black_a01",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr26_chair_office_amf_black_a01"
+  },
+  {
+   "asset": "chair_office_amf_black_a01",
+   "glb": "simready/chair_office_amf_black_a01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr27_chair_office_amf_black_a01",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr27_chair_office_amf_black_a01"
+  },
+  {
+   "asset": "box_paper_office_burgundy_a01",
+   "glb": "simready/box_paper_office_burgundy_a01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr28_box_paper_office_burgundy_a01",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr28_box_paper_office_burgundy_a01"
+  },
+  {
+   "asset": "box_paper_office_dark_green_a01",
+   "glb": "simready/box_paper_office_dark_green_a01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr29_box_paper_office_dark_green_a01",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr29_box_paper_office_dark_green_a01"
+  },
+  {
+   "asset": "cabinet_file_b01",
+   "glb": "simready/cabinet_file_b01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr30_cabinet_file_b01",
+     "node": 18
+    },
+    {
+     "body": "office_sr_sr30_cabinet_file_b01__glass_01",
+     "node": 16
+    },
+    {
+     "body": "office_sr_sr30_cabinet_file_b01__drawer_06",
+     "node": 14
+    },
+    {
+     "body": "office_sr_sr30_cabinet_file_b01__drawer_05",
+     "node": 12
+    },
+    {
+     "body": "office_sr_sr30_cabinet_file_b01__drawer_04",
+     "node": 10
+    },
+    {
+     "body": "office_sr_sr30_cabinet_file_b01__drawer_03",
+     "node": 8
+    },
+    {
+     "body": "office_sr_sr30_cabinet_file_b01__drawer_02",
+     "node": 6
+    },
+    {
+     "body": "office_sr_sr30_cabinet_file_b01__drawer_01",
+     "node": 4
+    },
+    {
+     "body": "office_sr_sr30_cabinet_file_b01__door_01",
+     "node": 2
+    }
+   ],
+   "root": "office_sr_sr30_cabinet_file_b01"
+  },
+  {
+   "asset": "cabinet_file_b01",
+   "glb": "simready/cabinet_file_b01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr31_cabinet_file_b01",
+     "node": 18
+    },
+    {
+     "body": "office_sr_sr31_cabinet_file_b01__glass_01",
+     "node": 16
+    },
+    {
+     "body": "office_sr_sr31_cabinet_file_b01__drawer_06",
+     "node": 14
+    },
+    {
+     "body": "office_sr_sr31_cabinet_file_b01__drawer_05",
+     "node": 12
+    },
+    {
+     "body": "office_sr_sr31_cabinet_file_b01__drawer_04",
+     "node": 10
+    },
+    {
+     "body": "office_sr_sr31_cabinet_file_b01__drawer_03",
+     "node": 8
+    },
+    {
+     "body": "office_sr_sr31_cabinet_file_b01__drawer_02",
+     "node": 6
+    },
+    {
+     "body": "office_sr_sr31_cabinet_file_b01__drawer_01",
+     "node": 4
+    },
+    {
+     "body": "office_sr_sr31_cabinet_file_b01__door_01",
+     "node": 2
+    }
+   ],
+   "root": "office_sr_sr31_cabinet_file_b01"
+  },
+  {
+   "asset": "cabinet_file_a02",
+   "glb": "simready/cabinet_file_a02.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr32_cabinet_file_a02",
+     "node": 6
+    },
+    {
+     "body": "office_sr_sr32_cabinet_file_a02__door_02",
+     "node": 4
+    },
+    {
+     "body": "office_sr_sr32_cabinet_file_a02__door_01",
+     "node": 2
+    }
+   ],
+   "root": "office_sr_sr32_cabinet_file_a02"
+  },
+  {
+   "asset": "storage_shelf_basic_b01",
+   "glb": "simready/storage_shelf_basic_b01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr33_storage_shelf_basic_b01",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr33_storage_shelf_basic_b01"
+  },
+  {
+   "asset": "box_paper_office_burgundy_a01",
+   "glb": "simready/box_paper_office_burgundy_a01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr34_box_paper_office_burgundy_a01",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr34_box_paper_office_burgundy_a01"
+  },
+  {
+   "asset": "box_paper_office_dark_green_a01",
+   "glb": "simready/box_paper_office_dark_green_a01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr35_box_paper_office_dark_green_a01",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr35_box_paper_office_dark_green_a01"
+  },
+  {
+   "asset": "box_paper_office_dark_green_a01",
+   "glb": "simready/box_paper_office_dark_green_a01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr36_box_paper_office_dark_green_a01",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr36_box_paper_office_dark_green_a01"
+  },
+  {
+   "asset": "sofa_soft_b02",
+   "glb": "simready/sofa_soft_b02.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr37_sofa_soft_b02",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr37_sofa_soft_b02"
+  },
+  {
+   "asset": "sofa_soft_b02",
+   "glb": "simready/sofa_soft_b02.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr38_sofa_soft_b02",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr38_sofa_soft_b02"
+  },
+  {
+   "asset": "furniture_table_coffee_low_a01",
+   "glb": "simready/furniture_table_coffee_low_a01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr39_furniture_table_coffee_low_a01",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr39_furniture_table_coffee_low_a01"
+  },
+  {
+   "asset": "trashCan_office_gray_a03",
+   "glb": "simready/trashCan_office_gray_a03.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr40_trashcan_office_gray_a03",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr40_trashcan_office_gray_a03"
+  },
+  {
+   "asset": "trashCan_office_gray_a03",
+   "glb": "simready/trashCan_office_gray_a03.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr41_trashcan_office_gray_a03",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr41_trashcan_office_gray_a03"
+  },
+  {
+   "asset": "lamp_ceiling_1m_rectangle_a01",
+   "glb": "simready/lamp_ceiling_1m_rectangle_a01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr42_lamp_ceiling_1m_rectangle_a01",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr42_lamp_ceiling_1m_rectangle_a01"
+  },
+  {
+   "asset": "lamp_ceiling_1m_rectangle_a01",
+   "glb": "simready/lamp_ceiling_1m_rectangle_a01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr43_lamp_ceiling_1m_rectangle_a01",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr43_lamp_ceiling_1m_rectangle_a01"
+  },
+  {
+   "asset": "lamp_ceiling_1m_rectangle_a01",
+   "glb": "simready/lamp_ceiling_1m_rectangle_a01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr44_lamp_ceiling_1m_rectangle_a01",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr44_lamp_ceiling_1m_rectangle_a01"
+  },
+  {
+   "asset": "lamp_ceiling_1m_rectangle_a01",
+   "glb": "simready/lamp_ceiling_1m_rectangle_a01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr45_lamp_ceiling_1m_rectangle_a01",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr45_lamp_ceiling_1m_rectangle_a01"
+  },
+  {
+   "asset": "lamp_ceiling_1m_rectangle_a01",
+   "glb": "simready/lamp_ceiling_1m_rectangle_a01.glb",
+   "bodies": [
+    {
+     "body": "office_sr_sr46_lamp_ceiling_1m_rectangle_a01",
+     "node": 1
+    }
+   ],
+   "root": "office_sr_sr46_lamp_ceiling_1m_rectangle_a01"
+  }
+ ],
+ "surfaces": {
+  "floor": {
+   "tile": 2.0,
+   "maps": {
+    "color": "textures/laminate_floor_02/color_1k.jpg",
+    "normal": "textures/laminate_floor_02/normal_1k.jpg",
+    "arm": "textures/laminate_floor_02/arm_1k.jpg"
+   }
+  },
+  "walls": {
+   "tile": 2.0,
+   "maps": {
+    "color": "textures/painted_plaster_wall/color_1k.jpg",
+    "normal": "textures/painted_plaster_wall/normal_1k.jpg",
+    "arm": "textures/painted_plaster_wall/arm_1k.jpg"
+   }
+  }
+ }
+}

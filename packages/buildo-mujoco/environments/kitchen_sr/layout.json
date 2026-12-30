@@ -1,0 +1,35 @@
+{
+  "_comment": "The original kitchen (same MJCF, props, and serveCoffee workflow) re-rendered with PBR materials. The kitchen's meshes are split by source material (scripts/convert_kitchen_obj.py), so geom names carry the material name; matched in order, first hit wins. Targets kitchen/kitchen-scene-day-view.webp.",
+  "base": "kitchen",
+  "materials": [
+    { "match": "^kitchen_stucco_", "texture": "plastered_wall_04", "tile": 3.2, "color_map": false, "color": [0.8, 0.79, 0.77], "castShadow": false },
+    { "match": "^kitchen_flooring_parquet", "texture": "wood_floor", "tile": 1.7, "color": [1.0, 0.92, 0.84] },
+    { "match": "^kitchen_cozinha_bancada_marmore", "texture": "Marble012", "source": "ambientcg", "tile": 1.6, "roughness": 0.6, "envIntensity": 1.0 },
+    { "match": "^kitchen_bricks_tiles", "texture": "long_white_tiles", "tile": 1.27, "color": [1.0, 1.0, 0.98], "envIntensity": 0.9 },
+    { "match": "^kitchen_(alvenaria_branca|cozinha_ilha_madeira)", "color": [0.86, 0.85, 0.82], "roughness": 0.55 },
+    {
+      "match": "^kitchen_(wood_mahogany|cozinha_gabinetes_frente|frontcolor_shelf_connector|cozinha__gabinete_lixeira_formica)",
+      "texture": "sapele_veneer", "tile": 0.9, "color": [0.19, 0.2, 0.2], "envIntensity": 0.7
+    },
+    { "match": "^kitchen_cadeira_mesa__010_mater_03", "texture": "oak_veneer_01", "tile": 0.6, "color": [1.0, 0.9, 0.78] },
+    { "match": "^kitchen_cadeira_mesa__010_mater_02", "texture": "brown_leather", "tile": 0.4, "color": [0.75, 0.68, 0.62] },
+    { "match": "^kitchen_(chrome|krom|pia_cozinha_dupla_quadrada_050_mater_02_above)", "color": [0.9, 0.9, 0.9], "metalness": 1.0, "roughness": 0.12, "envIntensity": 1.2 },
+    { "match": "^kitchen_steel_polished_2_body", "color": [0.06, 0.06, 0.07], "metalness": 0.6, "roughness": 0.3 },
+    {
+      "match": "^kitchen_(steel_polished|m_quna_lava_pratos_corpo|metallic_paint_silver|beyaz_63|stainless|m_6_stainless|silver_01|cozinha_gabinete_lixeira_metais|churrasqueira|metal_silver)",
+      "color": [0.8, 0.8, 0.8], "metalness": 1.0, "roughness": 0.3, "envIntensity": 1.2
+    },
+    { "match": "^kitchen_metal_silver_29", "color": [0.85, 0.85, 0.85], "metalness": 1.0, "roughness": 0.3, "castShadow": false },
+    { "match": "^kitchen_brass", "color": [0.78, 0.62, 0.36], "metalness": 1.0, "roughness": 0.3 },
+    { "match": "^kitchen_(translucent_glass_blue|white_milgard_glass)", "color": [0.85, 0.92, 0.95], "opacity": 0.18, "roughness": 0.05, "envIntensity": 1.5, "castShadow": false },
+    { "match": "^kitchen_(glass_gray|glass_realtime)", "color": [0.15, 0.15, 0.16], "opacity": 0.6, "roughness": 0.05, "envIntensity": 1.2 },
+    { "match": "^kitchen_pia_cozinha_dupla_quadrada_050_mater_02_below", "color": [0.05, 0.05, 0.06], "roughness": 0.35 },
+    { "match": "^kitchen_luminaria_pendente_110_mater_0[5-8]_lampara", "color": [1.0, 0.95, 0.85], "emissive": [1.0, 0.85, 0.6], "roughness": 0.5, "castShadow": false },
+    { "match": "^kitchen_luminaria_pendente_110_mater_0[12]", "color": [0.9, 0.88, 0.84], "roughness": 0.75 },
+    { "match": "^kitchen_luminaria_pendente_110_mater_03", "color": [0.7, 0.7, 0.7], "metalness": 1.0, "roughness": 0.35 },
+    { "match": "^kitchen_(black_gloss|siyah|m_0137_black|frame_mtl|material__0_67|frontcolor_coffeemachine_(body|top)|frontcolor_juicer_lid)", "roughness": 0.25 },
+    { "match": "^kitchen_(white_milgard_frame|frontcolor__default|color_m02)", "roughness": 0.5 },
+    { "match": "^kitchen_(porcelain|material__0ww|122_28|frontcolor_cup|large_plastic|plastic)", "roughness": 0.3 },
+    { "match": "^kitchen_", "roughness": 0.6 }
+  ]
+}

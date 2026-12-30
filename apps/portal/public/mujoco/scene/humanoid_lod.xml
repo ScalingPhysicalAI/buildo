@@ -1,0 +1,526 @@
+<mujoco model="Humanoid">
+  <option integrator="implicitfast"/>
+<default>
+  <geom contype="2" conaffinity="1"/>
+</default>
+<compiler angle="radian"/>
+
+  <asset>
+    <mesh name="base_link" content_type="model/stl" file="meshes_lod/base_link.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="wheelbase_lift_1" content_type="model/stl" file="meshes_lod/wheelbase_lift_1.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="rotation_waist_joint_1" content_type="model/stl" file="meshes_lod/rotation_waist_joint_1.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="chest_enclosure_2_1" content_type="model/stl" file="meshes_lod/chest_enclosure_2_1.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="rotation_shoulder_joint_1" content_type="model/stl" file="meshes_lod/rotation_shoulder_joint_1.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="rotation_shoulder_joint_2" content_type="model/stl" file="meshes_lod/rotation_shoulder_joint_2.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="rotation_arm_joint_1" content_type="model/stl" file="meshes_lod/rotation_arm_joint_1.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="rotation_arm_joint_2" content_type="model/stl" file="meshes_lod/rotation_arm_joint_2.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="arm_joint_1" content_type="model/stl" file="meshes_lod/arm_joint_1.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="arm_joint_2" content_type="model/stl" file="meshes_lod/arm_joint_2.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="forearm_joint_1" content_type="model/stl" file="meshes_lod/forearm_joint_1.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="forearm_joint_2" content_type="model/stl" file="meshes_lod/forearm_joint_2.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="actuator_stepper_dummy_1" content_type="model/stl" file="meshes_lod/actuator_stepper_dummy_1.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="actuator_dummy_1" content_type="model/stl" file="meshes_lod/actuator_dummy_1.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="actuator_dummy_2" content_type="model/stl" file="meshes_lod/actuator_dummy_2.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="actuator_dummy_3" content_type="model/stl" file="meshes_lod/actuator_dummy_3.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="actuator_dummy_4" content_type="model/stl" file="meshes_lod/actuator_dummy_4.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="actuator_dummy_5" content_type="model/stl" file="meshes_lod/actuator_dummy_5.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="actuator_dummy_6" content_type="model/stl" file="meshes_lod/actuator_dummy_6.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="actuator_dummy_7" content_type="model/stl" file="meshes_lod/actuator_dummy_7.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="actuator_dummy_8" content_type="model/stl" file="meshes_lod/actuator_dummy_8.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="actuator_dummy_9" content_type="model/stl" file="meshes_lod/actuator_dummy_9.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="actuator_dummy_10" content_type="model/stl" file="meshes_lod/actuator_dummy_10.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="neck_joint_3dp_1" content_type="model/stl" file="meshes_lod/neck_joint_3dp_1.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="face_cover_3_1" content_type="model/stl" file="meshes_lod/face_cover_3_1.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="servo_spacer_hand_1" content_type="model/stl" file="meshes_lod/servo_spacer_hand_1.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="servo_spacer_hand_2" content_type="model/stl" file="meshes_lod/servo_spacer_hand_2.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="wrist_cover_1" content_type="model/stl" file="meshes_lod/wrist_cover_1.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="wrist_cover_2" content_type="model/stl" file="meshes_lod/wrist_cover_2.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="wheels_1" content_type="model/stl" file="meshes_lod/wheels_1.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="wheels_2" content_type="model/stl" file="meshes_lod/wheels_2.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="caster_plate_1" content_type="model/stl" file="meshes_lod/caster_plate_1.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="caster_wheel_1" content_type="model/stl" file="meshes_lod/caster_wheel_1.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="caster_plate_2" content_type="model/stl" file="meshes_lod/caster_plate_2.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="caster_wheel_2" content_type="model/stl" file="meshes_lod/caster_wheel_2.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="palm_right_1" content_type="model/stl" file="meshes_lod/palm_right_1.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="finger_knuckle_1" content_type="model/stl" file="meshes_lod/finger_knuckle_1.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="finger_knuckle_2" content_type="model/stl" file="meshes_lod/finger_knuckle_2.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="finger_knuckle_3" content_type="model/stl" file="meshes_lod/finger_knuckle_3.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="finger_knuckle_4" content_type="model/stl" file="meshes_lod/finger_knuckle_4.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="thumb_knuckle_1" content_type="model/stl" file="meshes_lod/thumb_knuckle_1.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="finger_rear_1" content_type="model/stl" file="meshes_lod/finger_rear_1.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="finger_rear_2" content_type="model/stl" file="meshes_lod/finger_rear_2.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="finger_rear_3" content_type="model/stl" file="meshes_lod/finger_rear_3.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="finger_rear_4" content_type="model/stl" file="meshes_lod/finger_rear_4.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="finger_mid_pinky_1" content_type="model/stl" file="meshes_lod/finger_mid_pinky_1.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="finger_mid_1" content_type="model/stl" file="meshes_lod/finger_mid_1.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="finger_mid_2" content_type="model/stl" file="meshes_lod/finger_mid_2.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="finger_mid_small_1" content_type="model/stl" file="meshes_lod/finger_mid_small_1.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="finger_mid_small_2" content_type="model/stl" file="meshes_lod/finger_mid_small_2.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="finger_tip_small_1" content_type="model/stl" file="meshes_lod/finger_tip_small_1.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="finger_tip_1" content_type="model/stl" file="meshes_lod/finger_tip_1.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="finger_tip_2" content_type="model/stl" file="meshes_lod/finger_tip_2.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="finger_tip_small_2" content_type="model/stl" file="meshes_lod/finger_tip_small_2.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="finger_tip_small_3" content_type="model/stl" file="meshes_lod/finger_tip_small_3.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="palm_top_right_1" content_type="model/stl" file="meshes_lod/palm_top_right_1.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="palm_left_1" content_type="model/stl" file="meshes_lod/palm_left_1.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="finger_knuckle_5" content_type="model/stl" file="meshes_lod/finger_knuckle_5.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="finger_knuckle_6" content_type="model/stl" file="meshes_lod/finger_knuckle_6.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="finger_knuckle_7" content_type="model/stl" file="meshes_lod/finger_knuckle_7.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="finger_knuckle_8" content_type="model/stl" file="meshes_lod/finger_knuckle_8.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="thumb_knuckle_2" content_type="model/stl" file="meshes_lod/thumb_knuckle_2.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="finger_rear_5" content_type="model/stl" file="meshes_lod/finger_rear_5.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="finger_rear_6" content_type="model/stl" file="meshes_lod/finger_rear_6.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="finger_rear_7" content_type="model/stl" file="meshes_lod/finger_rear_7.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="finger_rear_8" content_type="model/stl" file="meshes_lod/finger_rear_8.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="finger_mid_pinky_2" content_type="model/stl" file="meshes_lod/finger_mid_pinky_2.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="finger_mid_3" content_type="model/stl" file="meshes_lod/finger_mid_3.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="finger_mid_4" content_type="model/stl" file="meshes_lod/finger_mid_4.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="finger_mid_small_3" content_type="model/stl" file="meshes_lod/finger_mid_small_3.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="finger_mid_small_4" content_type="model/stl" file="meshes_lod/finger_mid_small_4.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="finger_tip_small_4" content_type="model/stl" file="meshes_lod/finger_tip_small_4.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="finger_tip_3" content_type="model/stl" file="meshes_lod/finger_tip_3.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="finger_tip_4" content_type="model/stl" file="meshes_lod/finger_tip_4.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="finger_tip_small_5" content_type="model/stl" file="meshes_lod/finger_tip_small_5.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="finger_tip_small_6" content_type="model/stl" file="meshes_lod/finger_tip_small_6.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="palm_top_left_1" content_type="model/stl" file="meshes_lod/palm_top_left_1.stl" scale="0.001 0.001 0.001"/>
+    <mesh name="chest_enclosure_2_front_1" content_type="model/stl" file="meshes_lod/chest_enclosure_2_front_1.stl" scale="0.001 0.001 0.001"/>
+  </asset>
+
+  <worldbody>
+    <body gravcomp="1" name="virtual_base_x" pos="0 0 0.115" quat="0.707107 0.707107 0 0">
+      <inertial pos="0 0 0" mass="0.001" diaginertia="1e-06 1e-06 1e-06"/>
+      <joint name="virtual_base_x" type="slide" range="-50 50" actuatorfrcrange="-80 80" axis="1 0 0"/>
+      <body gravcomp="1" name="virtual_base_y">
+        <inertial pos="0 0 0" mass="0.001" diaginertia="1e-06 1e-06 1e-06"/>
+        <joint name="virtual_base_y" type="slide" range="-50 50" actuatorfrcrange="-80 80" axis="0 0 -1"/>
+        <body gravcomp="1" name="base_link">
+          <inertial pos="0.188499 0.0930267 0.147618" quat="0.636731 0.30753 -0.307589 0.636701" mass="10.665" diaginertia="0.391271 0.319605 0.304661"/>
+          <joint name="virtual_base_yaw" actuatorfrcrange="-40 40" axis="0 1 0"/>
+          <geom type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="base_link"/>
+          <geom type="mesh" rgba="0.7 0.7 0.7 1" mesh="base_link"/>
+          <geom name="lift_sleeve" type="box" pos="0.191000 0.562177 0.086750" size="0.064500 0.112500 0.060500" rgba="0.08 0.08 0.08 1" contype="0" conaffinity="0"/>
+          <body gravcomp="1" name="wheelbase_lift_1" pos="0.2555 -0.01 0.08675">
+            <inertial pos="-0.0669937 0.607829 0.000137511" quat="0.502161 0.497728 -0.503194 0.496887" mass="2.32765" diaginertia="0.0490221 0.0480686 0.00793223"/>
+            <joint name="Slider 2" type="slide" range="0 0.3" actuatorfrcrange="-100 100" axis="0 1 0" damping="2.0"/>
+            <geom pos="-0.2555 0.01 -0.08675" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="wheelbase_lift_1"/>
+            <geom pos="-0.2555 0.01 -0.08675" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="wheelbase_lift_1"/>
+            <body gravcomp="1" name="rotation_waist_joint_1" pos="0.0395 1.68836 0.03025">
+              <inertial pos="-0.103209 -0.792823 -0.0272519" quat="0.185248 0.677641 0.223343 0.675725" mass="1.18908" diaginertia="0.00348547 0.00334766 0.00153143"/>
+              <joint name="Revolute 3" pos="-0.0557143 -0.833911 0.0187388" axis="0 -1 0" damping="1.0"/>
+              <geom pos="-0.295 -1.67836 -0.117" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="rotation_waist_joint_1"/>
+              <geom pos="-0.295 -1.67836 -0.117" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="rotation_waist_joint_1"/>
+              <geom pos="-0.295 -1.67836 -0.117" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="actuator_stepper_dummy_1"/>
+              <geom pos="-0.295 -1.67836 -0.117" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="actuator_stepper_dummy_1"/>
+              <body gravcomp="1" name="chest_enclosure_2_1" pos="-0.999277 -0.746828 -0.29825">
+                <inertial pos="0.888444 0.241079 0.26317" quat="0.511651 0.493597 -0.517464 0.476242" mass="3.67797" diaginertia="0.121129 0.104655 0.0294736"/>
+                <joint name="Revolute 4" range="-1.91986 0" actuatorfrcrange="-100 100" pos="0.794777 -0.0809921 0.310243" axis="-1 0 0" damping="2.0"/>
+                <geom pos="0.704277 -0.931527 0.18125" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="chest_enclosure_2_1"/>
+                <geom pos="0.704277 -0.931527 0.18125" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="chest_enclosure_2_1"/>
+                <geom pos="0.704277 -0.931527 0.18125" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="actuator_dummy_1"/>
+                <geom pos="0.704277 -0.931527 0.18125" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="actuator_dummy_1"/>
+                <geom pos="0.704277 -0.931527 0.18125" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="actuator_dummy_2"/>
+                <geom pos="0.704277 -0.931527 0.18125" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="actuator_dummy_2"/>
+                <geom pos="0.704277 -0.931527 0.18125" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="chest_enclosure_2_front_1"/>
+                <geom pos="0.704277 -0.931527 0.18125" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="chest_enclosure_2_front_1"/>
+                <body gravcomp="1" name="rotation_shoulder_joint_1" pos="0.806027 1.23403 0.2925">
+                  <inertial pos="-0.0684915 -0.848778 -0.0201098" quat="0.695871 0.125554 0.125554 0.695871" mass="0.66616" diaginertia="0.000920944 0.000831363 0.000767581"/>
+                  <joint name="Revolute 5" range="-3.14159 0.785398" actuatorfrcrange="-100 100" pos="-0.02235 -0.804778 -0.0245002" axis="1 0 0" damping="2.0"/>
+                  <geom pos="-0.10175 -2.16555 -0.11125" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="rotation_shoulder_joint_1"/>
+                  <geom pos="-0.10175 -2.16555 -0.11125" type="mesh" rgba="0.7 0.7 0.7 1" mesh="rotation_shoulder_joint_1"/>
+                  <geom pos="-0.10175 -2.16556 -0.11125" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="actuator_dummy_3"/>
+                  <geom pos="-0.10175 -2.16556 -0.11125" type="mesh" rgba="0.7 0.7 0.7 1" mesh="actuator_dummy_3"/>
+                  <body gravcomp="1" name="rotation_arm_joint_1" pos="-0.1621 -0.820378 -1.34128">
+                    <inertial pos="0.08875 -0.0572699 1.34421" quat="0.663243 -0.24517 0.24517 0.663243" mass="0.121882" diaginertia="0.000235235 0.000204 0.000111765"/>
+                    <joint name="Revolute 7" range="0 3.14159" actuatorfrcrange="-100 100" pos="0.0857473 0.0154979 1.36688" axis="0 0 -1" damping="2.0"/>
+                    <geom pos="0.06035 -1.34518 1.23003" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="rotation_arm_joint_1"/>
+                    <geom pos="0.06035 -1.34518 1.23003" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="rotation_arm_joint_1"/>
+                    <body gravcomp="1" name="arm_joint_1" pos="0.06035 1.23738 1.28503">
+                      <inertial pos="0.0235639 -1.41009 0.0268498" quat="0.495453 0.504506 -0.495453 0.504506" mass="1.28386" diaginertia="0.00485528 0.00461222 0.00155106"/>
+                      <joint name="Revolute 9" range="-1.5708 1.5708" actuatorfrcrange="-100 100" pos="0.0284 -1.31688 -0.0171502" axis="0 -1 0" damping="2.0"/>
+                      <geom pos="0 -2.58256 -0.055" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="arm_joint_1"/>
+                      <geom pos="0 -2.58256 -0.055" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="arm_joint_1"/>
+                      <geom pos="0 -2.58256 -0.055" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="actuator_dummy_5"/>
+                      <geom pos="0 -2.58256 -0.055" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="actuator_dummy_5"/>
+                      <geom pos="0 -2.58256 -0.055" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="actuator_dummy_7"/>
+                      <geom pos="0 -2.58256 -0.055" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="actuator_dummy_7"/>
+                      <body gravcomp="1" name="forearm_joint_1" pos="-0.0432 -0.3432 0.1087">
+                        <inertial pos="0.0596929 -1.21202 -0.0818502" quat="0.397769 0.584619 -0.397769 0.584619" mass="0.733876" diaginertia="0.00155363 0.00147194 0.000846688"/>
+                        <joint name="Revolute 11" range="-1.74533 1.74533" actuatorfrcrange="-100 100" pos="0.0215 -1.11968 -0.0378502" axis="-1 0 0" damping="2.0"/>
+                        <geom pos="0.0432 -2.23936 -0.1637" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="forearm_joint_1"/>
+                        <geom pos="0.0432 -2.23936 -0.1637" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="forearm_joint_1"/>
+                        <geom pos="0.0432 -2.23936 -0.1637" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="actuator_dummy_10"/>
+                        <geom pos="0.0432 -2.23936 -0.1637" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="actuator_dummy_10"/>
+                        <body gravcomp="1" name="servo_spacer_hand_1" pos="-0.01335 -2.23935 -0.10715">
+                          <inertial pos="0.0723115 0.957657 0.0252998" quat="0.655684 0 0 0.755035" mass="0.0491123" diaginertia="6.31667e-05 5.08851e-05 2.60518e-05"/>
+                          <joint name="Revolute 26" range="-1.5708 1.5708" actuatorfrcrange="-100 100" pos="0.03605 0.973578 0.0726297" axis="0 -1 0" damping="2.0"/>
+                          <geom pos="0.05655 0 -0.05655" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="servo_spacer_hand_1"/>
+                          <geom pos="0.05655 0 -0.05655" type="mesh" rgba="0.7 0.7 0.7 1" mesh="servo_spacer_hand_1"/>
+                          <geom pos="0.05655 0 -0.05655" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="wrist_cover_1"/>
+                          <geom pos="0.05655 0 -0.05655" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="wrist_cover_1"/>
+                          <body gravcomp="1" name="palm_right_1" pos="0.0235 0.0357 0">
+                            <inertial pos="0.044103 0.815385 0.0251616" quat="0.717615 0.696404 -0.00531281 -0.00455146" mass="0.205779" diaginertia="0.000602117 0.000457754 0.000256792"/>
+                            <joint name="Revolute 43" range="-0.261799 1.5708" actuatorfrcrange="-100 100" pos="0.0502186 0.903309 0.0497498" damping="2.0"/>
+                            <geom pos="0.03305 -0.0357 -0.05655" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="palm_right_1"/>
+                            <geom pos="0.03305 -0.0357 -0.05655" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="palm_right_1"/>
+                            <geom pos="0.03305 -0.0357 -0.05655" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="finger_knuckle_1"/>
+                            <geom pos="0.03305 -0.0357 -0.05655" type="mesh" rgba="0.7 0.7 0.7 1" mesh="finger_knuckle_1"/>
+                            <geom pos="0.03305 -0.0357 -0.05655" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="finger_knuckle_2"/>
+                            <geom pos="0.03305 -0.0357 -0.05655" type="mesh" rgba="0.7 0.7 0.7 1" mesh="finger_knuckle_2"/>
+                            <geom pos="0.03305 -0.0357 -0.05655" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="finger_knuckle_3"/>
+                            <geom pos="0.03305 -0.0357 -0.05655" type="mesh" rgba="0.7 0.7 0.7 1" mesh="finger_knuckle_3"/>
+                            <geom pos="0.03305 -0.0357 -0.05655" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="finger_knuckle_4"/>
+                            <geom pos="0.03305 -0.0357 -0.05655" type="mesh" rgba="0.7 0.7 0.7 1" mesh="finger_knuckle_4"/>
+                            <geom pos="0.03305 -0.0357 -0.05655" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="palm_top_right_1"/>
+                            <geom pos="0.03305 -0.0357 -0.05655" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="palm_top_right_1"/>
+                            <body gravcomp="1" name="finger_rear_1" pos="0.823514 0.804374 -0.012858">
+                              <inertial pos="-0.783033 -0.0709914 -0.00657199" quat="0.707107 0.707107 0 0" mass="0.00598112" diaginertia="1e-06 1e-06 1e-09"/>
+                              <joint name="Revolute 49" range="0 1.5708" actuatorfrcrange="-100 100" pos="-0.786171 -0.0483304 -0.00764926" axis="0 -0.130526 0.991445" damping="0.1"/>
+                              <geom pos="-0.790464 -0.840074 -0.043692" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="finger_rear_1"/>
+                              <geom pos="-0.790464 -0.840074 -0.043692" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="finger_rear_1"/>
+                              <body gravcomp="1" name="finger_mid_pinky_1" pos="-0.032222 -0.027505 -0.003622">
+                                <inertial pos="-0.75109 -0.0673852 -0.00606341" mass="0.00264731" diaginertia="1e-09 1e-09 1e-09"/>
+                                <joint name="Revolute 53" range="0 1.5708" actuatorfrcrange="-100 100" pos="-0.752896 -0.055653 -0.000543374" axis="0 -0.130526 0.991445" damping="0.1"/>
+                                <geom pos="-0.758242 -0.812569 -0.04007" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="finger_mid_pinky_1"/>
+                                <geom pos="-0.758242 -0.812569 -0.04007" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="finger_mid_pinky_1"/>
+                                <body gravcomp="1" name="finger_tip_small_1" pos="-0.015367 -0.034228 -0.004506">
+                                  <inertial pos="-0.735476 -0.0524772 -0.00411086" mass="0.00362902" diaginertia="1e-09 1e-09 1e-09"/>
+                                  <joint name="Revolute 58" range="0 1.5708" actuatorfrcrange="-100 100" pos="-0.736079 -0.0353926 0.00212376" axis="0 -0.130526 0.991445" damping="0.1"/>
+                                  <geom pos="-0.742875 -0.778341 -0.035564" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="finger_tip_small_1"/>
+                                  <geom pos="-0.742875 -0.778341 -0.035564" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="finger_tip_small_1"/>
+                                </body>
+                              </body>
+                            </body>
+                            <body gravcomp="1" name="finger_rear_2" pos="0.815276 0.824631 0.011942">
+                              <inertial pos="-0.774795 -0.099269 -0.00158058" quat="0.707107 0.707107 0 0" mass="0.00598112" diaginertia="1e-06 1e-06 1e-09"/>
+                              <joint name="Revolute 50" range="0 1.5708" actuatorfrcrange="-100 100" pos="-0.776712 -0.0801868 0.00323044" axis="0 -0.043619 0.999048" damping="0.1"/>
+                              <geom pos="-0.782226 -0.860331 -0.068492" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="finger_rear_2"/>
+                              <geom pos="-0.782226 -0.860331 -0.068492" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="finger_rear_2"/>
+                              <body gravcomp="1" name="finger_mid_1" pos="-0.032469 -0.024894 -0.001087">
+                                <inertial pos="-0.74248 -0.104177 -0.00179177" mass="0.00535945" diaginertia="3.34e-07 3.34e-07 3.34e-07"/>
+                                <joint name="Revolute 54" range="0 1.5708" actuatorfrcrange="-100 100" pos="-0.740779 -0.0878627 0.00289541" axis="0 -0.043619 0.999048" damping="0.1"/>
+                                <geom pos="-0.749757 -0.835437 -0.067405" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="finger_mid_1"/>
+                                <geom pos="-0.749757 -0.835437 -0.067405" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="finger_mid_1"/>
+                                <body gravcomp="1" name="finger_tip_1" pos="-0.027474 -0.033668 -0.00147">
+                                  <inertial pos="-0.71489 -0.0984806 -0.00153746" mass="0.00449619" diaginertia="3.34e-07 3.34e-07 3.34e-07"/>
+                                  <joint name="Revolute 59" range="0 1.5708" actuatorfrcrange="-100 100" pos="-0.710353 -0.0852683 -0.00497442" axis="0 -0.043619 0.999048" damping="0.1"/>
+                                  <geom pos="-0.722283 -0.801769 -0.065935" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="finger_tip_1"/>
+                                  <geom pos="-0.722283 -0.801769 -0.065935" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="finger_tip_1"/>
+                                </body>
+                              </body>
+                            </body>
+                            <body gravcomp="1" name="finger_rear_3" pos="0.811143 0.848679 0.031898">
+                              <inertial pos="-0.770662 -0.127077 0.008302" quat="0.707107 0.707107 0 0" mass="0.00598112" diaginertia="1e-06 1e-06 1e-09"/>
+                              <joint name="Revolute 51" range="0 1.5708" actuatorfrcrange="-100 100" pos="-0.774759 -0.104228 0.0112578" axis="0 0.043619 0.999048" damping="0.1"/>
+                              <geom pos="-0.778093 -0.884379 -0.088448" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="finger_rear_3"/>
+                              <geom pos="-0.778093 -0.884379 -0.088448" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="finger_rear_3"/>
+                              <body gravcomp="1" name="finger_mid_2" pos="-0.032469 -0.022061 0.000963">
+                                <inertial pos="-0.738347 -0.134818 0.0086432" mass="0.00535945" diaginertia="3.34e-07 3.34e-07 3.34e-07"/>
+                                <joint name="Revolute 55" range="0 1.5708" actuatorfrcrange="-100 100" pos="-0.736646 -0.118157 0.0118906" axis="0 0.043619 0.999048" damping="0.1"/>
+                                <geom pos="-0.745624 -0.862318 -0.089411" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="finger_mid_2"/>
+                                <geom pos="-0.745624 -0.862318 -0.089411" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="finger_mid_2"/>
+                                <body gravcomp="1" name="finger_tip_2" pos="-0.027474 -0.031271 0.001366">
+                                  <inertial pos="-0.710757 -0.131517 0.00850399" mass="0.00449619" diaginertia="3.34e-07 3.34e-07 3.34e-07"/>
+                                  <joint name="Revolute 60" range="0 1.5708" actuatorfrcrange="-100 100" pos="-0.70622 -0.118655 0.00392858" axis="0 0.043619 0.999048" damping="0.1"/>
+                                  <geom pos="-0.71815 -0.831047 -0.090777" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="finger_tip_2"/>
+                                  <geom pos="-0.71815 -0.831047 -0.090777" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="finger_tip_2"/>
+                                </body>
+                              </body>
+                            </body>
+                            <body gravcomp="1" name="finger_rear_4" pos="0.810905 0.875624 0.047017">
+                              <inertial pos="-0.770424 -0.153735 0.023014" quat="0.707107 0.707107 0 0" mass="0.00598112" diaginertia="1e-06 1e-06 1e-09"/>
+                              <joint name="Revolute 52" range="0 1.5708" actuatorfrcrange="-100 100" pos="-0.766595 -0.132138 0.0161101" axis="0 0.130526 0.991445" damping="0.1"/>
+                              <geom pos="-0.777855 -0.911324 -0.103567" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="finger_rear_4"/>
+                              <geom pos="-0.777855 -0.911324 -0.103567" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="finger_rear_4"/>
+                              <body gravcomp="1" name="finger_mid_small_1" pos="-0.032222 -0.019093 0.002513">
+                                <inertial pos="-0.738389 -0.161808 0.0240884" mass="0.00422993" diaginertia="1e-09 1e-09 1e-09"/>
+                                <joint name="Revolute 56" range="0 1.5708" actuatorfrcrange="-100 100" pos="-0.740297 -0.145809 0.0259797" axis="0 0.130526 0.991445" damping="0.1"/>
+                                <geom pos="-0.745633 -0.892231 -0.10608" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="finger_mid_small_1"/>
+                                <geom pos="-0.745633 -0.892231 -0.10608" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="finger_mid_small_1"/>
+                                <body gravcomp="1" name="finger_tip_small_2" pos="-0.022308 -0.02931 0.003859">
+                                  <inertial pos="-0.715926 -0.155485 0.0232678" mass="0.00362902" diaginertia="1e-09 1e-09 1e-09"/>
+                                  <joint name="Revolute 61" range="0 1.5708" actuatorfrcrange="-100 100" pos="-0.716529 -0.137369 0.0248681" axis="0 0.130526 0.991445" damping="0.1"/>
+                                  <geom pos="-0.723325 -0.862921 -0.109939" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="finger_tip_small_2"/>
+                                  <geom pos="-0.723325 -0.862921 -0.109939" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="finger_tip_small_2"/>
+                                </body>
+                              </body>
+                            </body>
+                            <body gravcomp="1" name="thumb_knuckle_1" pos="0.042936 0.792561 0.068234">
+                              <inertial pos="-0.00220341 -0.0117404 0.0150305" mass="0.0041633" diaginertia="1e-09 1e-09 1e-09"/>
+                              <joint name="Revolute 48" range="-0.174533 1.22173" actuatorfrcrange="-100 100" pos="0.00296988 0.00324205 0.000957523" axis="-0.707107 0.5 0.5" damping="0.1"/>
+                              <geom pos="-0.009886 -0.828261 -0.124784" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="thumb_knuckle_1"/>
+                              <geom pos="-0.009886 -0.828261 -0.124784" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="thumb_knuckle_1"/>
+                              <body gravcomp="1" name="finger_mid_small_2" pos="0.56071 -0.306336 -0.498182">
+                                <inertial pos="-0.562688 0.277829 0.529953" mass="0.00422993" diaginertia="1e-09 1e-09 1e-09"/>
+                                <joint name="Revolute 57" range="0 1.5708" actuatorfrcrange="-100 100" pos="-0.558511 0.289287 0.520377" axis="0.707099 0.503258 0.496732" damping="0.1"/>
+                                <geom pos="-0.570596 -0.521925 0.373398" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="finger_mid_small_2"/>
+                                <geom pos="-0.570596 -0.521925 0.373398" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="finger_mid_small_2"/>
+                                <body gravcomp="1" name="finger_tip_small_3" pos="-0.011124 -0.000166 0.016151">
+                                  <inertial pos="-0.551371 0.261582 0.530179" mass="0.00362902" diaginertia="1e-09 1e-09 1e-09"/>
+                                  <joint name="Revolute 62" range="0 1.5708" actuatorfrcrange="-100 100" pos="-0.549181 0.273779 0.522659" axis="0.707099 0.503258 0.496732" damping="0.1"/>
+                                  <geom pos="-0.559472 -0.521759 0.357247" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="finger_tip_small_3"/>
+                                  <geom pos="-0.559472 -0.521759 0.357247" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="finger_tip_small_3"/>
+                                </body>
+                              </body>
+                            </body>
+                          </body>
+                        </body>
+                      </body>
+                    </body>
+                  </body>
+                </body>
+                <body gravcomp="1" name="rotation_shoulder_joint_2" pos="0.806027 1.23403 0.5105">
+                  <inertial pos="0.241992 -0.848778 -0.23811" quat="0.695871 -0.125554 -0.125554 0.695871" mass="0.66616" diaginertia="0.000920944 0.000831363 0.000767581"/>
+                  <joint name="Revolute 6" range="-0.785398 3.14159" actuatorfrcrange="-100 100" pos="0.19585 -0.808269 -0.259677" axis="-1 0 0" damping="2.0"/>
+                  <geom pos="-0.10175 -2.16555 -0.32925" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="rotation_shoulder_joint_2"/>
+                  <geom pos="-0.10175 -2.16555 -0.32925" type="mesh" rgba="0.7 0.7 0.7 1" mesh="rotation_shoulder_joint_2"/>
+                  <geom pos="-0.10175 -2.16556 -0.32925" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="actuator_dummy_4"/>
+                  <geom pos="-0.10175 -2.16556 -0.32925" type="mesh" rgba="0.7 0.7 0.7 1" mesh="actuator_dummy_4"/>
+                  <body gravcomp="1" name="rotation_arm_joint_2" pos="0.3356 -1.19738 -1.55928">
+                    <inertial pos="-0.08875 0.31973 1.34421" quat="0.663243 -0.24517 0.24517 0.663243" mass="0.121882" diaginertia="0.000235235 0.000204 0.000111765"/>
+                    <joint name="Revolute 8" range="-3.14159 0" actuatorfrcrange="-100 100" pos="-0.08875 0.3926 1.36688" axis="0 0 -1" damping="2.0"/>
+                    <geom pos="-0.43735 -0.968177 1.23003" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="rotation_arm_joint_2"/>
+                    <geom pos="-0.43735 -0.968177 1.23003" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="rotation_arm_joint_2"/>
+                    <body gravcomp="1" name="arm_joint_2" pos="-0.43735 1.61438 1.28503">
+                      <inertial pos="0.353436 -1.41009 0.0268498" quat="0.504506 0.495453 -0.504506 0.495453" mass="1.28386" diaginertia="0.00485528 0.00461222 0.00155106"/>
+                      <joint name="Revolute 10" range="-1.5708 1.5708" actuatorfrcrange="-100 100" pos="0.3486 -1.31688 -0.0171502" axis="0 -1 0" damping="2.0"/>
+                      <geom pos="0 -2.58256 -0.055" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="arm_joint_2"/>
+                      <geom pos="0 -2.58256 -0.055" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="arm_joint_2"/>
+                      <geom pos="0 -2.58256 -0.055" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="actuator_dummy_6"/>
+                      <geom pos="0 -2.58256 -0.055" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="actuator_dummy_6"/>
+                      <geom pos="0 -2.58256 -0.055" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="actuator_dummy_8"/>
+                      <geom pos="0 -2.58256 -0.055" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="actuator_dummy_8"/>
+                      <body gravcomp="1" name="forearm_joint_2" pos="0 -0.3432 -0.055">
+                        <inertial pos="0.360507 -1.21202 0.0818498" quat="0.584619 0.397769 -0.584619 0.397769" mass="0.733876" diaginertia="0.00155363 0.00147194 0.000846688"/>
+                        <joint name="Revolute 12" range="-1.74533 1.74533" actuatorfrcrange="-100 100" pos="0.3987 -1.11968 0.0378498" axis="1 0 0" damping="2.0"/>
+                        <geom pos="0 -2.23936 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="forearm_joint_2"/>
+                        <geom pos="0 -2.23936 0" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="forearm_joint_2"/>
+                        <geom pos="0 -2.23936 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="actuator_dummy_9"/>
+                        <geom pos="0 -2.23936 0" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="actuator_dummy_9"/>
+                        <body gravcomp="1" name="servo_spacer_hand_2" pos="0.26985 -2.23935 -0.26985">
+                          <inertial pos="0.0913885 0.957657 0.3517" quat="0.755035 0 0 0.655684" mass="0.0491123" diaginertia="6.31667e-05 5.08851e-05 2.60518e-05"/>
+                          <joint name="Revolute 27" range="-1.5708 1.5708" actuatorfrcrange="-100 100" pos="0.12765 0.973578 0.30437" axis="0 -1 0" damping="2.0"/>
+                          <geom pos="-0.26985 0 0.26985" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="servo_spacer_hand_2"/>
+                          <geom pos="-0.26985 0 0.26985" type="mesh" rgba="0.7 0.7 0.7 1" mesh="servo_spacer_hand_2"/>
+                          <geom pos="-0.26985 0 0.26985" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="wrist_cover_2"/>
+                          <geom pos="-0.26985 0 0.26985" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="wrist_cover_2"/>
+                          <body gravcomp="1" name="palm_left_1" pos="-0.0235 0.0357 0">
+                            <inertial pos="0.119597 0.815385 0.351606" quat="0.717609 0.696411 0.00524294 0.0046221" mass="0.205779" diaginertia="0.000602119 0.000457754 0.000256794"/>
+                            <joint name="Revolute 64" range="-0.261799 1.5708" actuatorfrcrange="-100 100" pos="0.111289 0.910443 0.32725" axis="0 0 -1" damping="2.0"/>
+                            <geom pos="-0.24635 -0.0357 0.26985" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="palm_left_1"/>
+                            <geom pos="-0.24635 -0.0357 0.26985" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="palm_left_1"/>
+                            <geom pos="-0.24635 -0.0357 0.26985" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="finger_knuckle_5"/>
+                            <geom pos="-0.24635 -0.0357 0.26985" type="mesh" rgba="0.7 0.7 0.7 1" mesh="finger_knuckle_5"/>
+                            <geom pos="-0.24635 -0.0357 0.26985" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="finger_knuckle_6"/>
+                            <geom pos="-0.24635 -0.0357 0.26985" type="mesh" rgba="0.7 0.7 0.7 1" mesh="finger_knuckle_6"/>
+                            <geom pos="-0.24635 -0.0357 0.26985" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="finger_knuckle_7"/>
+                            <geom pos="-0.24635 -0.0357 0.26985" type="mesh" rgba="0.7 0.7 0.7 1" mesh="finger_knuckle_7"/>
+                            <geom pos="-0.24635 -0.0357 0.26985" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="finger_knuckle_8"/>
+                            <geom pos="-0.24635 -0.0357 0.26985" type="mesh" rgba="0.7 0.7 0.7 1" mesh="finger_knuckle_8"/>
+                            <geom pos="-0.24635 -0.0357 0.26985" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="palm_top_left_1"/>
+                            <geom pos="-0.24635 -0.0357 0.26985" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="palm_top_left_1"/>
+                            <body gravcomp="1" name="finger_rear_5" pos="-0.658705 0.859377 -0.039248">
+                              <inertial pos="0.781924 -0.125988 0.346217" quat="0.707107 0.707107 0 0" mass="0.00598112" diaginertia="1e-06 1e-06 1e-09"/>
+                              <joint name="Revolute 70" range="0 1.5708" actuatorfrcrange="-100 100" pos="0.778095 -0.104391 0.353121" axis="0 0.130526 -0.991445" damping="0.1"/>
+                              <geom pos="0.412355 -0.895077 0.309098" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="finger_rear_5"/>
+                              <geom pos="0.412355 -0.895077 0.309098" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="finger_rear_5"/>
+                              <body gravcomp="1" name="finger_mid_pinky_2" pos="0.032222 -0.027505 -0.003621">
+                                <inertial pos="0.749981 -0.122373 0.34666" mass="0.00264731" diaginertia="1e-09 1e-09 1e-09"/>
+                                <joint name="Revolute 74" range="0 1.5708" actuatorfrcrange="-100 100" pos="0.751787 -0.109612 0.344364" axis="0 0.130526 -0.991445" damping="0.1"/>
+                                <geom pos="0.380133 -0.867572 0.312719" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="finger_mid_pinky_2"/>
+                                <geom pos="0.380133 -0.867572 0.312719" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="finger_mid_pinky_2"/>
+                                <body gravcomp="1" name="finger_tip_small_4" pos="0.015367 -0.034228 -0.004506">
+                                  <inertial pos="0.734367 -0.107468 0.348632" mass="0.00362902" diaginertia="1e-09 1e-09 1e-09"/>
+                                  <joint name="Revolute 79" range="0 1.5708" actuatorfrcrange="-100 100" pos="0.73497 -0.0893514 0.347031" axis="0 0.130526 -0.991445" damping="0.1"/>
+                                  <geom pos="0.364766 -0.833344 0.317225" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="finger_tip_small_4"/>
+                                  <geom pos="0.364766 -0.833344 0.317225" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="finger_tip_small_4"/>
+                                </body>
+                              </body>
+                            </body>
+                            <body gravcomp="1" name="finger_rear_6" pos="-0.651205 0.848737 -0.017896">
+                              <inertial pos="0.774424 -0.123373 0.354656" quat="0.707107 0.707107 0 0" mass="0.00598112" diaginertia="1e-06 1e-06 1e-09"/>
+                              <joint name="Revolute 71" range="0 1.5708" actuatorfrcrange="-100 100" pos="0.778521 -0.100524 0.3517" axis="0 0.043619 -0.999048" damping="0.1"/>
+                              <geom pos="0.404855 -0.884437 0.287746" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="finger_rear_6"/>
+                              <geom pos="0.404855 -0.884437 0.287746" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="finger_rear_6"/>
+                              <body gravcomp="1" name="finger_mid_3" pos="0.032469 -0.024894 -0.001086">
+                                <inertial pos="0.742109 -0.128281 0.354437" mass="0.00535945" diaginertia="3.34e-07 3.34e-07 3.34e-07"/>
+                                <joint name="Revolute 75" range="0 1.5708" actuatorfrcrange="-100 100" pos="0.740408 -0.11162 0.35119" axis="0 0.043619 -0.999048" damping="0.1"/>
+                                <geom pos="0.372386 -0.859543 0.288832" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="finger_mid_3"/>
+                                <geom pos="0.372386 -0.859543 0.288832" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="finger_mid_3"/>
+                                <body gravcomp="1" name="finger_tip_3" pos="0.027474 -0.033668 -0.00147">
+                                  <inertial pos="0.714519 -0.122584 0.354681" mass="0.00449619" diaginertia="3.34e-07 3.34e-07 3.34e-07"/>
+                                  <joint name="Revolute 80" range="0 1.5708" actuatorfrcrange="-100 100" pos="0.709982 -0.109721 0.359256" axis="0 0.043619 -0.999048" damping="0.1"/>
+                                  <geom pos="0.344912 -0.825875 0.290302" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="finger_tip_3"/>
+                                  <geom pos="0.344912 -0.825875 0.290302" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="finger_tip_3"/>
+                                </body>
+                              </body>
+                            </body>
+                            <body gravcomp="1" name="finger_rear_7" pos="-0.647814 0.841641 0.001315">
+                              <inertial pos="0.771033 -0.120041 0.365283" quat="0.707107 0.707107 0 0" mass="0.00598112" diaginertia="1e-06 1e-06 1e-09"/>
+                              <joint name="Revolute 72" range="0 1.5708" actuatorfrcrange="-100 100" pos="0.77513 -0.0975367 0.360347" axis="0 -0.043619 -0.999048" damping="0.1"/>
+                              <geom pos="0.401464 -0.877341 0.268535" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="finger_rear_7"/>
+                              <geom pos="0.401464 -0.877341 0.268535" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="finger_rear_7"/>
+                              <body gravcomp="1" name="finger_mid_4" pos="0.032469 -0.022062 0.000964">
+                                <inertial pos="0.738718 -0.127781 0.365617" mass="0.00535945" diaginertia="3.34e-07 3.34e-07 3.34e-07"/>
+                                <joint name="Revolute 76" range="0 1.5708" actuatorfrcrange="-100 100" pos="0.737017 -0.111466 0.36093" axis="0 -0.043619 -0.999048" damping="0.1"/>
+                                <geom pos="0.368995 -0.855279 0.267571" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="finger_mid_4"/>
+                                <geom pos="0.368995 -0.855279 0.267571" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="finger_mid_4"/>
+                                <body gravcomp="1" name="finger_tip_4" pos="0.027474 -0.03127 0.001365">
+                                  <inertial pos="0.711128 -0.124482 0.365468" mass="0.00449619" diaginertia="3.34e-07 3.34e-07 3.34e-07"/>
+                                  <joint name="Revolute 81" range="0 1.5708" actuatorfrcrange="-100 100" pos="0.706591 -0.11127 0.368905" axis="0 -0.043619 -0.999048" damping="0.1"/>
+                                  <geom pos="0.341521 -0.824009 0.266206" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="finger_tip_4"/>
+                                  <geom pos="0.341521 -0.824009 0.266206" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="finger_tip_4"/>
+                                </body>
+                              </body>
+                            </body>
+                            <body gravcomp="1" name="finger_rear_8" pos="-0.648314 0.837431 0.018414">
+                              <inertial pos="0.771533 -0.115548 0.378016" quat="0.707107 0.707107 0 0" mass="0.00598112" diaginertia="1e-06 1e-06 1e-09"/>
+                              <joint name="Revolute 73" range="0 1.5708" actuatorfrcrange="-100 100" pos="0.775578 -0.0934795 0.371127" axis="0 -0.130526 -0.991445" damping="0.1"/>
+                              <geom pos="0.401964 -0.873131 0.251436" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="finger_rear_8"/>
+                              <geom pos="0.401964 -0.873131 0.251436" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="finger_rear_8"/>
+                              <body gravcomp="1" name="finger_mid_small_3" pos="0.032222 -0.019093 0.002514">
+                                <inertial pos="0.739498 -0.123625 0.379068" mass="0.00422993" diaginertia="1e-09 1e-09 1e-09"/>
+                                <joint name="Revolute 77" range="0 1.5708" actuatorfrcrange="-100 100" pos="0.741406 -0.108661 0.3731" axis="0 -0.130526 -0.991445" damping="0.1"/>
+                                <geom pos="0.369742 -0.854038 0.248922" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="finger_mid_small_3"/>
+                                <geom pos="0.369742 -0.854038 0.248922" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="finger_mid_small_3"/>
+                                <body gravcomp="1" name="finger_tip_small_5" pos="0.022307 -0.02931 0.003859">
+                                  <inertial pos="0.717036 -0.117304 0.378223" mass="0.00362902" diaginertia="1e-09 1e-09 1e-09"/>
+                                  <joint name="Revolute 82" range="0 1.5708" actuatorfrcrange="-100 100" pos="0.717639 -0.10022 0.371989" axis="0 -0.130526 -0.991445" damping="0.1"/>
+                                  <geom pos="0.347435 -0.824728 0.245063" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="finger_tip_small_5"/>
+                                  <geom pos="0.347435 -0.824728 0.245063" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="finger_tip_small_5"/>
+                                </body>
+                              </body>
+                            </body>
+                            <body gravcomp="1" name="thumb_knuckle_2" pos="0.120764 0.792561 0.394684">
+                              <inertial pos="0.00220342 -0.0117404 0.0150305" mass="0.0041633" diaginertia="1e-09 1e-09 1e-09"/>
+                              <joint name="Revolute 69" range="-0.174533 1.22173" actuatorfrcrange="-100 100" pos="1.47842e-05 0.00317143 -0.00319283" axis="-0.707107 -0.5 -0.5" damping="0.1"/>
+                              <geom pos="-0.367114 -0.828261 -0.124834" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="thumb_knuckle_2"/>
+                              <geom pos="-0.367114 -0.828261 -0.124834" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="thumb_knuckle_2"/>
+                              <body gravcomp="1" name="finger_mid_small_4" pos="-0.315536 -0.482102 -0.6777">
+                                <inertial pos="0.317566 0.453558 0.709434" mass="0.00422993" diaginertia="1e-09 1e-09 1e-09"/>
+                                <joint name="Revolute 78" range="0 1.5708" actuatorfrcrange="-100 100" pos="0.318994 0.461027 0.695921" axis="0.707099 -0.503258 -0.496732" damping="0.1"/>
+                                <geom pos="-0.051578 -0.346159 0.552866" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="finger_mid_small_4"/>
+                                <geom pos="-0.051578 -0.346159 0.552866" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="finger_mid_small_4"/>
+                                <body gravcomp="1" name="finger_tip_small_6" pos="0.011124 -0.000166 0.016151">
+                                  <inertial pos="0.306266 0.437299 0.709649" mass="0.00362902" diaginertia="1e-09 1e-09 1e-09"/>
+                                  <joint name="Revolute 83" range="0 1.5708" actuatorfrcrange="-100 100" pos="0.309664 0.445519 0.698203" axis="0.707099 -0.503258 -0.496732" damping="0.1"/>
+                                  <geom pos="-0.062702 -0.345993 0.536715" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="finger_tip_small_6"/>
+                                  <geom pos="-0.062702 -0.345993 0.536715" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="finger_tip_small_6"/>
+                                </body>
+                              </body>
+                            </body>
+                          </body>
+                        </body>
+                      </body>
+                    </body>
+                  </body>
+                </body>
+                <body gravcomp="1" name="neck_joint_3dp_1" pos="0.76251 1.28803 0.4015">
+                  <inertial pos="0.128221 -0.823348 -0.089983" quat="0.5 0.5 -0.5 0.5" mass="0.031209" diaginertia="2e-05 1.9e-05 1.2e-05"/>
+                  <joint name="Revolute 24" range="-1.5708 1.5708" actuatorfrcrange="-100 100" pos="0.127496 -0.848678 -0.0991743" axis="0 1 0" damping="2.0"/>
+                  <geom pos="-0.058233 -2.21956 -0.22025" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="neck_joint_3dp_1"/>
+                  <geom pos="-0.058233 -2.21956 -0.22025" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="neck_joint_3dp_1"/>
+                  <body gravcomp="1" name="face_cover_3_1" pos="0.339917 0.56482 0.040284">
+                    <inertial pos="-0.212908 -1.28395 -0.147047" quat="0.0220617 0.70037 0.0309964 0.712766" mass="0.25886" diaginertia="0.00140998 0.00110035 0.000604668"/>
+                    <joint name="Revolute 25" range="-1.5708 1.22173" actuatorfrcrange="-100 100" pos="-0.1879 -1.37014 -0.120927" axis="-1 0 0" damping="2.0"/>
+                    <geom pos="-0.39815 -2.78438 -0.260534" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="face_cover_3_1"/>
+                    <geom pos="-0.39815 -2.78438 -0.260534" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="face_cover_3_1"/>
+                  </body>
+                </body>
+              </body>
+            </body>
+          </body>
+          <body gravcomp="1" name="wheels_1" pos="0.377 0.054 0.08675">
+            <inertial pos="-0.3871 -0.0633225 0" mass="0.601998" diaginertia="0.003101 0.001571 0.001571"/>
+            <joint name="Revolute 32" pos="-0.3871 -0.0633225 4.19117e-10" axis="1 0 0" damping="0.3"/>
+            <geom pos="-0.377 -0.054 -0.08675" type="mesh" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="wheels_1" contype="0" conaffinity="0"/>
+            <geom pos="-0.377 -0.054 -0.08675" type="mesh" rgba="0.7 0.7 0.7 1" mesh="wheels_1" contype="0" conaffinity="0"/>
+          </body>
+          <body gravcomp="1" name="wheels_2" pos="0 0.054 0.08675">
+            <inertial pos="0.3871 -0.0633225 0" mass="0.601998" diaginertia="0.003101 0.001571 0.001571"/>
+            <joint name="Revolute 33" pos="0.3871 -0.0633225 4.19117e-10" axis="-1 0 0" damping="0.3"/>
+            <geom pos="0 -0.054 -0.08675" type="mesh" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="wheels_2" contype="0" conaffinity="0"/>
+            <geom pos="0 -0.054 -0.08675" type="mesh" rgba="0.7 0.7 0.7 1" mesh="wheels_2" contype="0" conaffinity="0"/>
+          </body>
+          <body gravcomp="1" name="caster_plate_1" pos="0.3166 0.0855 0.28685">
+            <inertial pos="-0.3166 -0.0855 -0.28685" mass="1e-06" diaginertia="1e-09 1e-09 1e-09"/>
+            <joint name="Revolute 36" axis="0 1 0" damping="0.3"/>
+            <geom pos="-0.3166 -0.0855 -0.28685" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="caster_plate_1"/>
+            <geom pos="-0.3166 -0.0855 -0.28685" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="caster_plate_1"/>
+            <body gravcomp="1" name="caster_wheel_1" pos="0.01365 -0.210306 -0.0761">
+              <inertial pos="-0.26985 0.0384032 0.0591" mass="0.0273733" diaginertia="1e-05 6e-06 6e-06"/>
+              <joint name="Revolute 37" pos="-0.26985 0.0384032 0.0591" axis="-1 0 0" damping="0.3"/>
+              <geom pos="-0.33025 0.124806 -0.21075" type="mesh" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="caster_wheel_1" contype="0" conaffinity="0"/>
+              <geom pos="-0.33025 0.124806 -0.21075" type="mesh" rgba="0.7 0.7 0.7 1" mesh="caster_wheel_1" contype="0" conaffinity="0"/>
+            </body>
+          </body>
+          <body gravcomp="1" name="caster_plate_2" pos="0.0604 0.0855 0.28685">
+            <inertial pos="-0.0604 -0.0855 -0.28685" mass="1e-06" diaginertia="1e-09 1e-09 1e-09"/>
+            <joint name="Revolute 38" axis="0 1 0" damping="0.3"/>
+            <geom pos="-0.0604 -0.0855 -0.28685" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="caster_plate_2"/>
+            <geom pos="-0.0604 -0.0855 -0.28685" quat="1 0 0 0" type="mesh" rgba="0.7 0.7 0.7 1" mesh="caster_plate_2"/>
+            <body gravcomp="1" name="caster_wheel_2" pos="0.52605 -0.212306 -0.3009">
+              <inertial pos="-0.26985 0.0394032 0.2839" mass="0.0273733" diaginertia="1e-05 6e-06 6e-06"/>
+              <joint name="Revolute 39" pos="-0.26985 0.0394032 0.2839" axis="1 0 0" damping="0.3"/>
+              <geom pos="-0.58645 0.126806 0.01405" type="mesh" group="1" rgba="0.7 0.7 0.7 1" density="0" mesh="caster_wheel_2" contype="0" conaffinity="0"/>
+              <geom pos="-0.58645 0.126806 0.01405" type="mesh" rgba="0.7 0.7 0.7 1" mesh="caster_wheel_2" contype="0" conaffinity="0"/>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+<actuator>
+  <position name="act_Slider 2" joint="Slider 2" kp="60.0" kv="55.0" ctrlrange="0.000000 0.300000" forcerange="-100.0 100.0"/>
+  <velocity name="act_Revolute 3" joint="Revolute 3" kv="15.0" ctrlrange="-2 2" forcerange="-45.0 45.0"/>
+  <position name="act_Revolute 4" joint="Revolute 4" kp="90.0" kv="70.0" ctrlrange="-1.919862 0.000000" forcerange="-45.0 45.0"/>
+  <position name="act_Revolute 5" joint="Revolute 5" kp="60.0" kv="45.0" ctrlrange="-3.141593 0.785398" forcerange="-15.0 15.0"/>
+  <position name="act_Revolute 7" joint="Revolute 7" kp="60.0" kv="45.0" ctrlrange="0.000000 3.141593" forcerange="-15.0 15.0"/>
+  <position name="act_Revolute 9" joint="Revolute 9" kp="60.0" kv="45.0" ctrlrange="-1.570796 1.570796" forcerange="-15.0 15.0"/>
+  <position name="act_Revolute 11" joint="Revolute 11" kp="60.0" kv="45.0" ctrlrange="-1.745329 1.745329" forcerange="-15.0 15.0"/>
+  <position name="act_Revolute 26" joint="Revolute 26" kp="15.0" kv="12.0" ctrlrange="-1.570796 1.570796" forcerange="-4.0 4.0"/>
+  <position name="act_Revolute 43" joint="Revolute 43" kp="15.0" kv="12.0" ctrlrange="-0.261799 1.570796" forcerange="-4.0 4.0"/>
+  <position name="act_Revolute 49" joint="Revolute 49" kp="3.0" kv="2.0" ctrlrange="0.000000 1.570796" forcerange="-3.0 3.0"/>
+  <position name="act_Revolute 53" joint="Revolute 53" kp="3.0" kv="2.0" ctrlrange="0.000000 1.570796" forcerange="-3.0 3.0"/>
+  <position name="act_Revolute 58" joint="Revolute 58" kp="3.0" kv="2.0" ctrlrange="0.000000 1.570796" forcerange="-3.0 3.0"/>
+  <position name="act_Revolute 50" joint="Revolute 50" kp="3.0" kv="2.0" ctrlrange="0.000000 1.570796" forcerange="-3.0 3.0"/>
+  <position name="act_Revolute 54" joint="Revolute 54" kp="3.0" kv="2.0" ctrlrange="0.000000 1.570796" forcerange="-3.0 3.0"/>
+  <position name="act_Revolute 59" joint="Revolute 59" kp="3.0" kv="2.0" ctrlrange="0.000000 1.570796" forcerange="-3.0 3.0"/>
+  <position name="act_Revolute 51" joint="Revolute 51" kp="3.0" kv="2.0" ctrlrange="0.000000 1.570796" forcerange="-3.0 3.0"/>
+  <position name="act_Revolute 55" joint="Revolute 55" kp="3.0" kv="2.0" ctrlrange="0.000000 1.570796" forcerange="-3.0 3.0"/>
+  <position name="act_Revolute 60" joint="Revolute 60" kp="3.0" kv="2.0" ctrlrange="0.000000 1.570796" forcerange="-3.0 3.0"/>
+  <position name="act_Revolute 52" joint="Revolute 52" kp="3.0" kv="2.0" ctrlrange="0.000000 1.570796" forcerange="-3.0 3.0"/>
+  <position name="act_Revolute 56" joint="Revolute 56" kp="3.0" kv="2.0" ctrlrange="0.000000 1.570796" forcerange="-3.0 3.0"/>
+  <position name="act_Revolute 61" joint="Revolute 61" kp="3.0" kv="2.0" ctrlrange="0.000000 1.570796" forcerange="-3.0 3.0"/>
+  <position name="act_Revolute 48" joint="Revolute 48" kp="3.0" kv="2.0" ctrlrange="-0.174533 1.221730" forcerange="-3.0 3.0"/>
+  <position name="act_Revolute 57" joint="Revolute 57" kp="3.0" kv="2.0" ctrlrange="0.000000 1.570796" forcerange="-3.0 3.0"/>
+  <position name="act_Revolute 62" joint="Revolute 62" kp="3.0" kv="2.0" ctrlrange="0.000000 1.570796" forcerange="-3.0 3.0"/>
+  <position name="act_Revolute 6" joint="Revolute 6" kp="60.0" kv="45.0" ctrlrange="-0.785398 3.141593" forcerange="-15.0 15.0"/>
+  <position name="act_Revolute 8" joint="Revolute 8" kp="60.0" kv="45.0" ctrlrange="-3.141593 0.000000" forcerange="-15.0 15.0"/>
+  <position name="act_Revolute 10" joint="Revolute 10" kp="60.0" kv="45.0" ctrlrange="-1.570796 1.570796" forcerange="-15.0 15.0"/>
+  <position name="act_Revolute 12" joint="Revolute 12" kp="60.0" kv="45.0" ctrlrange="-1.745329 1.745329" forcerange="-15.0 15.0"/>
+  <position name="act_Revolute 27" joint="Revolute 27" kp="15.0" kv="12.0" ctrlrange="-1.570796 1.570796" forcerange="-4.0 4.0"/>
+  <position name="act_Revolute 64" joint="Revolute 64" kp="15.0" kv="12.0" ctrlrange="-0.261799 1.570796" forcerange="-4.0 4.0"/>
+  <position name="act_Revolute 70" joint="Revolute 70" kp="3.0" kv="2.0" ctrlrange="0.000000 1.570796" forcerange="-3.0 3.0"/>
+  <position name="act_Revolute 74" joint="Revolute 74" kp="3.0" kv="2.0" ctrlrange="0.000000 1.570796" forcerange="-3.0 3.0"/>
+  <position name="act_Revolute 79" joint="Revolute 79" kp="3.0" kv="2.0" ctrlrange="0.000000 1.570796" forcerange="-3.0 3.0"/>
+  <position name="act_Revolute 71" joint="Revolute 71" kp="3.0" kv="2.0" ctrlrange="0.000000 1.570796" forcerange="-3.0 3.0"/>
+  <position name="act_Revolute 75" joint="Revolute 75" kp="3.0" kv="2.0" ctrlrange="0.000000 1.570796" forcerange="-3.0 3.0"/>
+  <position name="act_Revolute 80" joint="Revolute 80" kp="3.0" kv="2.0" ctrlrange="0.000000 1.570796" forcerange="-3.0 3.0"/>
+  <position name="act_Revolute 72" joint="Revolute 72" kp="3.0" kv="2.0" ctrlrange="0.000000 1.570796" forcerange="-3.0 3.0"/>
+  <position name="act_Revolute 76" joint="Revolute 76" kp="3.0" kv="2.0" ctrlrange="0.000000 1.570796" forcerange="-3.0 3.0"/>
+  <position name="act_Revolute 81" joint="Revolute 81" kp="3.0" kv="2.0" ctrlrange="0.000000 1.570796" forcerange="-3.0 3.0"/>
+  <position name="act_Revolute 73" joint="Revolute 73" kp="3.0" kv="2.0" ctrlrange="0.000000 1.570796" forcerange="-3.0 3.0"/>
+  <position name="act_Revolute 77" joint="Revolute 77" kp="3.0" kv="2.0" ctrlrange="0.000000 1.570796" forcerange="-3.0 3.0"/>
+  <position name="act_Revolute 82" joint="Revolute 82" kp="3.0" kv="2.0" ctrlrange="0.000000 1.570796" forcerange="-3.0 3.0"/>
+  <position name="act_Revolute 69" joint="Revolute 69" kp="3.0" kv="2.0" ctrlrange="-0.174533 1.221730" forcerange="-3.0 3.0"/>
+  <position name="act_Revolute 78" joint="Revolute 78" kp="3.0" kv="2.0" ctrlrange="0.000000 1.570796" forcerange="-3.0 3.0"/>
+  <position name="act_Revolute 83" joint="Revolute 83" kp="3.0" kv="2.0" ctrlrange="0.000000 1.570796" forcerange="-3.0 3.0"/>
+  <position name="act_Revolute 24" joint="Revolute 24" kp="60.0" kv="45.0" ctrlrange="-1.570796 1.570796" forcerange="-15.0 15.0"/>
+  <position name="act_Revolute 25" joint="Revolute 25" kp="60.0" kv="45.0" ctrlrange="-1.570796 1.221730" forcerange="-15.0 15.0"/>
+  <velocity name="act_Revolute 32" joint="Revolute 32" kv="4.0" ctrlrange="-11.823 11.823" forcerange="-15.0 15.0"/>
+  <velocity name="act_Revolute 33" joint="Revolute 33" kv="4.0" ctrlrange="-11.823 11.823" forcerange="-15.0 15.0"/>
+  <velocity name="act_base_vx" joint="virtual_base_x" kv="60.0" ctrlrange="-1.0 1.0" forcerange="-150.0 150.0"/>
+  <velocity name="act_base_vy" joint="virtual_base_y" kv="60.0" ctrlrange="-1.0 1.0" forcerange="-150.0 150.0"/>
+  <velocity name="act_base_yaw" joint="virtual_base_yaw" kv="25.0" ctrlrange="-1.5 1.5" forcerange="-60.0 60.0"/>
+</actuator>
+</mujoco>

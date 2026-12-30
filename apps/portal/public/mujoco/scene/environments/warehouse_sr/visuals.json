@@ -1,0 +1,1168 @@
+{
+ "assets": [
+  {
+   "asset": "rack_long_empty_a01",
+   "glb": "simready/rack_long_empty_a01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr00_rack_long_empty_a01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr00_rack_long_empty_a01"
+  },
+  {
+   "asset": "rack_long_empty_a01",
+   "glb": "simready/rack_long_empty_a01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr01_rack_long_empty_a01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr01_rack_long_empty_a01"
+  },
+  {
+   "asset": "rack_long_empty_a01",
+   "glb": "simready/rack_long_empty_a01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr02_rack_long_empty_a01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr02_rack_long_empty_a01"
+  },
+  {
+   "asset": "rack_long_empty_a01",
+   "glb": "simready/rack_long_empty_a01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr03_rack_long_empty_a01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr03_rack_long_empty_a01"
+  },
+  {
+   "asset": "rack_long_empty_a01",
+   "glb": "simready/rack_long_empty_a01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr04_rack_long_empty_a01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr04_rack_long_empty_a01"
+  },
+  {
+   "asset": "rack_long_empty_a01",
+   "glb": "simready/rack_long_empty_a01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr05_rack_long_empty_a01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr05_rack_long_empty_a01"
+  },
+  {
+   "asset": "pallet_composition_a13",
+   "glb": "simready/pallet_composition_a13.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr06_pallet_composition_a13",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr06_pallet_composition_a13"
+  },
+  {
+   "asset": "pallet_composition_a13",
+   "glb": "simready/pallet_composition_a13.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr07_pallet_composition_a13",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr07_pallet_composition_a13"
+  },
+  {
+   "asset": "pallet_composition_a13",
+   "glb": "simready/pallet_composition_a13.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr08_pallet_composition_a13",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr08_pallet_composition_a13"
+  },
+  {
+   "asset": "pallet_composition_a13",
+   "glb": "simready/pallet_composition_a13.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr09_pallet_composition_a13",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr09_pallet_composition_a13"
+  },
+  {
+   "asset": "pallet_composition_a13",
+   "glb": "simready/pallet_composition_a13.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr10_pallet_composition_a13",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr10_pallet_composition_a13"
+  },
+  {
+   "asset": "pallet_a01",
+   "glb": "simready/pallet_a01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr11_pallet_a01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr11_pallet_a01"
+  },
+  {
+   "asset": "pallet_a01",
+   "glb": "simready/pallet_a01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr12_pallet_a01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr12_pallet_a01"
+  },
+  {
+   "asset": "pallet_a01",
+   "glb": "simready/pallet_a01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr13_pallet_a01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr13_pallet_a01"
+  },
+  {
+   "asset": "box_cardboard_large_b01",
+   "glb": "simready/box_cardboard_large_b01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr14_box_cardboard_large_b01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr14_box_cardboard_large_b01"
+  },
+  {
+   "asset": "box_cardboard_large_b01",
+   "glb": "simready/box_cardboard_large_b01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr15_box_cardboard_large_b01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr15_box_cardboard_large_b01"
+  },
+  {
+   "asset": "box_cardboard_large_b01",
+   "glb": "simready/box_cardboard_large_b01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr16_box_cardboard_large_b01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr16_box_cardboard_large_b01"
+  },
+  {
+   "asset": "pallet_a01",
+   "glb": "simready/pallet_a01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr17_pallet_a01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr17_pallet_a01"
+  },
+  {
+   "asset": "pallet_a01",
+   "glb": "simready/pallet_a01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr18_pallet_a01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr18_pallet_a01"
+  },
+  {
+   "asset": "pallet_a01",
+   "glb": "simready/pallet_a01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr19_pallet_a01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr19_pallet_a01"
+  },
+  {
+   "asset": "box_cardboard_large_b01",
+   "glb": "simready/box_cardboard_large_b01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr20_box_cardboard_large_b01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr20_box_cardboard_large_b01"
+  },
+  {
+   "asset": "box_cardboard_large_b01",
+   "glb": "simready/box_cardboard_large_b01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr21_box_cardboard_large_b01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr21_box_cardboard_large_b01"
+  },
+  {
+   "asset": "pallet_composition_a13",
+   "glb": "simready/pallet_composition_a13.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr22_pallet_composition_a13",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr22_pallet_composition_a13"
+  },
+  {
+   "asset": "pallet_composition_a13",
+   "glb": "simready/pallet_composition_a13.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr23_pallet_composition_a13",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr23_pallet_composition_a13"
+  },
+  {
+   "asset": "pallet_composition_a13",
+   "glb": "simready/pallet_composition_a13.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr24_pallet_composition_a13",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr24_pallet_composition_a13"
+  },
+  {
+   "asset": "pallet_a01",
+   "glb": "simready/pallet_a01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr25_pallet_a01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr25_pallet_a01"
+  },
+  {
+   "asset": "pallet_a01",
+   "glb": "simready/pallet_a01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr26_pallet_a01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr26_pallet_a01"
+  },
+  {
+   "asset": "box_cardboard_large_b01",
+   "glb": "simready/box_cardboard_large_b01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr27_box_cardboard_large_b01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr27_box_cardboard_large_b01"
+  },
+  {
+   "asset": "box_cardboard_large_b01",
+   "glb": "simready/box_cardboard_large_b01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr28_box_cardboard_large_b01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr28_box_cardboard_large_b01"
+  },
+  {
+   "asset": "pallet_a01",
+   "glb": "simready/pallet_a01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr29_pallet_a01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr29_pallet_a01"
+  },
+  {
+   "asset": "pallet_a01",
+   "glb": "simready/pallet_a01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr30_pallet_a01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr30_pallet_a01"
+  },
+  {
+   "asset": "pallet_a01",
+   "glb": "simready/pallet_a01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr31_pallet_a01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr31_pallet_a01"
+  },
+  {
+   "asset": "box_cardboard_large_b01",
+   "glb": "simready/box_cardboard_large_b01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr32_box_cardboard_large_b01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr32_box_cardboard_large_b01"
+  },
+  {
+   "asset": "box_cardboard_large_b01",
+   "glb": "simready/box_cardboard_large_b01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr33_box_cardboard_large_b01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr33_box_cardboard_large_b01"
+  },
+  {
+   "asset": "pallet_composition_a13",
+   "glb": "simready/pallet_composition_a13.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr34_pallet_composition_a13",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr34_pallet_composition_a13"
+  },
+  {
+   "asset": "pallet_composition_a13",
+   "glb": "simready/pallet_composition_a13.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr35_pallet_composition_a13",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr35_pallet_composition_a13"
+  },
+  {
+   "asset": "pallet_composition_a13",
+   "glb": "simready/pallet_composition_a13.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr36_pallet_composition_a13",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr36_pallet_composition_a13"
+  },
+  {
+   "asset": "pallet_a01",
+   "glb": "simready/pallet_a01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr37_pallet_a01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr37_pallet_a01"
+  },
+  {
+   "asset": "pallet_a01",
+   "glb": "simready/pallet_a01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr38_pallet_a01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr38_pallet_a01"
+  },
+  {
+   "asset": "box_cardboard_a01",
+   "glb": "simready/box_cardboard_a01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr39_box_cardboard_a01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr39_box_cardboard_a01"
+  },
+  {
+   "asset": "box_cardboard_a01",
+   "glb": "simready/box_cardboard_a01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr40_box_cardboard_a01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr40_box_cardboard_a01"
+  },
+  {
+   "asset": "box_cardboard_d01",
+   "glb": "simready/box_cardboard_d01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr41_box_cardboard_d01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr41_box_cardboard_d01"
+  },
+  {
+   "asset": "box_cardboard_d01",
+   "glb": "simready/box_cardboard_d01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr42_box_cardboard_d01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr42_box_cardboard_d01"
+  },
+  {
+   "asset": "crate_blue_a08",
+   "glb": "simready/crate_blue_a08.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr43_crate_blue_a08",
+     "node": 2
+    }
+   ],
+   "root": "warehouse_sr_sr43_crate_blue_a08"
+  },
+  {
+   "asset": "crate_blue_a08",
+   "glb": "simready/crate_blue_a08.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr44_crate_blue_a08",
+     "node": 2
+    }
+   ],
+   "root": "warehouse_sr_sr44_crate_blue_a08"
+  },
+  {
+   "asset": "box_cardboard_c01",
+   "glb": "simready/box_cardboard_c01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr45_box_cardboard_c01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr45_box_cardboard_c01"
+  },
+  {
+   "asset": "pallet_a01",
+   "glb": "simready/pallet_a01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr46_pallet_a01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr46_pallet_a01"
+  },
+  {
+   "asset": "pallet_a01",
+   "glb": "simready/pallet_a01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr47_pallet_a01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr47_pallet_a01"
+  },
+  {
+   "asset": "pallet_a01",
+   "glb": "simready/pallet_a01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr48_pallet_a01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr48_pallet_a01"
+  },
+  {
+   "asset": "box_cardboard_large_b01",
+   "glb": "simready/box_cardboard_large_b01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr49_box_cardboard_large_b01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr49_box_cardboard_large_b01"
+  },
+  {
+   "asset": "pallet_a01",
+   "glb": "simready/pallet_a01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr50_pallet_a01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr50_pallet_a01"
+  },
+  {
+   "asset": "box_cardboard_b01",
+   "glb": "simready/box_cardboard_b01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr51_box_cardboard_b01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr51_box_cardboard_b01"
+  },
+  {
+   "asset": "box_cardboard_b01",
+   "glb": "simready/box_cardboard_b01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr52_box_cardboard_b01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr52_box_cardboard_b01"
+  },
+  {
+   "asset": "box_cardboard_c01",
+   "glb": "simready/box_cardboard_c01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr53_box_cardboard_c01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr53_box_cardboard_c01"
+  },
+  {
+   "asset": "box_cardboard_d01",
+   "glb": "simready/box_cardboard_d01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr54_box_cardboard_d01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr54_box_cardboard_d01"
+  },
+  {
+   "asset": "pallet_composition_a13",
+   "glb": "simready/pallet_composition_a13.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr55_pallet_composition_a13",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr55_pallet_composition_a13"
+  },
+  {
+   "asset": "palletJack_lowProfile_a01",
+   "glb": "simready/palletJack_lowProfile_a01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr56_palletjack_lowprofile_a01__sm_rotatingpart_a01",
+     "node": 15
+    },
+    {
+     "body": "warehouse_sr_sr56_palletjack_lowprofile_a01",
+     "node": 13
+    },
+    {
+     "body": "warehouse_sr_sr56_palletjack_lowprofile_a01__sm_handlemain_a01",
+     "node": 11
+    },
+    {
+     "body": "warehouse_sr_sr56_palletjack_lowprofile_a01__sm_handle_a01",
+     "node": 9
+    },
+    {
+     "body": "warehouse_sr_sr56_palletjack_lowprofile_a01__sm_frontwheel3_a01",
+     "node": 7
+    },
+    {
+     "body": "warehouse_sr_sr56_palletjack_lowprofile_a01__sm_frontwheel2_a01",
+     "node": 5
+    },
+    {
+     "body": "warehouse_sr_sr56_palletjack_lowprofile_a01__sm_frontwheel1_a01",
+     "node": 3
+    },
+    {
+     "body": "warehouse_sr_sr56_palletjack_lowprofile_a01__sm_backwheel_a01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr56_palletjack_lowprofile_a01"
+  },
+  {
+   "asset": "handTruck_convertible_steel_red_a01",
+   "glb": "simready/handTruck_convertible_steel_red_a01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr57_handtruck_convertible_steel_red_a01__sm_rear_wheel2_a01",
+     "node": 21
+    },
+    {
+     "body": "warehouse_sr_sr57_handtruck_convertible_steel_red_a01__sm_rear_wheel1_a01",
+     "node": 19
+    },
+    {
+     "body": "warehouse_sr_sr57_handtruck_convertible_steel_red_a01__sm_rear_frame2_a01",
+     "node": 17
+    },
+    {
+     "body": "warehouse_sr_sr57_handtruck_convertible_steel_red_a01__sm_rear_frame1_a01",
+     "node": 15
+    },
+    {
+     "body": "warehouse_sr_sr57_handtruck_convertible_steel_red_a01__sm_mount_a01_obj_01",
+     "node": 13
+    },
+    {
+     "body": "warehouse_sr_sr57_handtruck_convertible_steel_red_a01__sm_lock2_a01",
+     "node": 11
+    },
+    {
+     "body": "warehouse_sr_sr57_handtruck_convertible_steel_red_a01__sm_lock1_a01",
+     "node": 9
+    },
+    {
+     "body": "warehouse_sr_sr57_handtruck_convertible_steel_red_a01__sm_handle_a01",
+     "node": 7
+    },
+    {
+     "body": "warehouse_sr_sr57_handtruck_convertible_steel_red_a01__sm_front_wheel2_a01",
+     "node": 5
+    },
+    {
+     "body": "warehouse_sr_sr57_handtruck_convertible_steel_red_a01__sm_front_wheel1_a01",
+     "node": 3
+    },
+    {
+     "body": "warehouse_sr_sr57_handtruck_convertible_steel_red_a01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr57_handtruck_convertible_steel_red_a01"
+  },
+  {
+   "asset": "crate_plywood_a04",
+   "glb": "simready/crate_plywood_a04.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr58_crate_plywood_a04",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr58_crate_plywood_a04"
+  },
+  {
+   "asset": "crate_blue_a08",
+   "glb": "simready/crate_blue_a08.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr59_crate_blue_a08",
+     "node": 2
+    }
+   ],
+   "root": "warehouse_sr_sr59_crate_blue_a08"
+  },
+  {
+   "asset": "crate_blue_a08",
+   "glb": "simready/crate_blue_a08.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr60_crate_blue_a08",
+     "node": 2
+    }
+   ],
+   "root": "warehouse_sr_sr60_crate_blue_a08"
+  },
+  {
+   "asset": "barrier_gate_safetyDock_a02",
+   "glb": "simready/barrier_gate_safetyDock_a02.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr61_barrier_gate_safetydock_a02__sm_wheel_a01",
+     "node": 5
+    },
+    {
+     "body": "warehouse_sr_sr61_barrier_gate_safetydock_a02__sm_stand_a01",
+     "node": 3
+    },
+    {
+     "body": "warehouse_sr_sr61_barrier_gate_safetydock_a02",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr61_barrier_gate_safetydock_a02"
+  },
+  {
+   "asset": "table_packing_heavyduty_c01",
+   "glb": "simready/table_packing_heavyduty_c01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr62_table_packing_heavyduty_c01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr62_table_packing_heavyduty_c01"
+  },
+  {
+   "asset": "box_cardboard_d01",
+   "glb": "simready/box_cardboard_d01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr63_box_cardboard_d01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr63_box_cardboard_d01"
+  },
+  {
+   "asset": "box_cardboard_c01",
+   "glb": "simready/box_cardboard_c01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr64_box_cardboard_c01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr64_box_cardboard_c01"
+  },
+  {
+   "asset": "cart_mobile_b01",
+   "glb": "simready/cart_mobile_b01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr65_cart_mobile_b01",
+     "node": 18
+    },
+    {
+     "body": "warehouse_sr_sr65_cart_mobile_b01__wheel_04",
+     "node": 16
+    },
+    {
+     "body": "warehouse_sr_sr65_cart_mobile_b01__wheel_03",
+     "node": 14
+    },
+    {
+     "body": "warehouse_sr_sr65_cart_mobile_b01__wheel_02",
+     "node": 12
+    },
+    {
+     "body": "warehouse_sr_sr65_cart_mobile_b01__wheel_01",
+     "node": 10
+    },
+    {
+     "body": "warehouse_sr_sr65_cart_mobile_b01__tire_04",
+     "node": 8
+    },
+    {
+     "body": "warehouse_sr_sr65_cart_mobile_b01__tire_03",
+     "node": 6
+    },
+    {
+     "body": "warehouse_sr_sr65_cart_mobile_b01__tire_02",
+     "node": 4
+    },
+    {
+     "body": "warehouse_sr_sr65_cart_mobile_b01__tire_01",
+     "node": 2
+    }
+   ],
+   "root": "warehouse_sr_sr65_cart_mobile_b01"
+  },
+  {
+   "asset": "bin_waste_b01",
+   "glb": "simready/bin_waste_b01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr66_bin_waste_b01",
+     "node": 6
+    },
+    {
+     "body": "warehouse_sr_sr66_bin_waste_b01__lid_01",
+     "node": 4
+    },
+    {
+     "body": "warehouse_sr_sr66_bin_waste_b01__display_01",
+     "node": 2
+    }
+   ],
+   "root": "warehouse_sr_sr66_bin_waste_b01"
+  },
+  {
+   "asset": "shelve_steel_heavyDuty_a06",
+   "glb": "simready/shelve_steel_heavyDuty_a06.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr67_shelve_steel_heavyduty_a06",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr67_shelve_steel_heavyduty_a06"
+  },
+  {
+   "asset": "shelve_steel_heavyDuty_a06",
+   "glb": "simready/shelve_steel_heavyDuty_a06.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr68_shelve_steel_heavyduty_a06",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr68_shelve_steel_heavyduty_a06"
+  },
+  {
+   "asset": "crate_blue_a08",
+   "glb": "simready/crate_blue_a08.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr69_crate_blue_a08",
+     "node": 2
+    }
+   ],
+   "root": "warehouse_sr_sr69_crate_blue_a08"
+  },
+  {
+   "asset": "crate_blue_a08",
+   "glb": "simready/crate_blue_a08.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr70_crate_blue_a08",
+     "node": 2
+    }
+   ],
+   "root": "warehouse_sr_sr70_crate_blue_a08"
+  },
+  {
+   "asset": "box_cardboard_d01",
+   "glb": "simready/box_cardboard_d01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr71_box_cardboard_d01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr71_box_cardboard_d01"
+  },
+  {
+   "asset": "warehouse_box_cube_a07",
+   "glb": "simready/warehouse_box_cube_a07.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr72_warehouse_box_cube_a07",
+     "node": 2
+    }
+   ],
+   "root": "warehouse_sr_sr72_warehouse_box_cube_a07"
+  },
+  {
+   "asset": "ibcTank_a02",
+   "glb": "simready/ibcTank_a02.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr73_ibctank_a02",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr73_ibctank_a02"
+  },
+  {
+   "asset": "ibcTank_a02",
+   "glb": "simready/ibcTank_a02.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr74_ibctank_a02",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr74_ibctank_a02"
+  },
+  {
+   "asset": "drum_plastic_blue_a02",
+   "glb": "simready/drum_plastic_blue_a02.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr75_drum_plastic_blue_a02__sm_drumlid_a02",
+     "node": 3
+    },
+    {
+     "body": "warehouse_sr_sr75_drum_plastic_blue_a02",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr75_drum_plastic_blue_a02"
+  },
+  {
+   "asset": "drum_plastic_blue_a02",
+   "glb": "simready/drum_plastic_blue_a02.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr76_drum_plastic_blue_a02__sm_drumlid_a02",
+     "node": 3
+    },
+    {
+     "body": "warehouse_sr_sr76_drum_plastic_blue_a02",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr76_drum_plastic_blue_a02"
+  },
+  {
+   "asset": "drum_plastic_blue_a02",
+   "glb": "simready/drum_plastic_blue_a02.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr77_drum_plastic_blue_a02__sm_drumlid_a02",
+     "node": 3
+    },
+    {
+     "body": "warehouse_sr_sr77_drum_plastic_blue_a02",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr77_drum_plastic_blue_a02"
+  },
+  {
+   "asset": "storageSystem_rack_heavyDuty_f01",
+   "glb": "simready/storageSystem_rack_heavyDuty_f01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr78_storagesystem_rack_heavyduty_f01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr78_storagesystem_rack_heavyduty_f01"
+  },
+  {
+   "asset": "trashCan_wheeled_green_a01",
+   "glb": "simready/trashCan_wheeled_green_a01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr79_trashcan_wheeled_green_a01__sm_wheel2_a01",
+     "node": 7
+    },
+    {
+     "body": "warehouse_sr_sr79_trashcan_wheeled_green_a01__sm_wheel1_a01",
+     "node": 5
+    },
+    {
+     "body": "warehouse_sr_sr79_trashcan_wheeled_green_a01__sm_lid_a01",
+     "node": 3
+    },
+    {
+     "body": "warehouse_sr_sr79_trashcan_wheeled_green_a01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr79_trashcan_wheeled_green_a01"
+  },
+  {
+   "asset": "cabinet_file_a02",
+   "glb": "simready/cabinet_file_a02.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr80_cabinet_file_a02",
+     "node": 6
+    },
+    {
+     "body": "warehouse_sr_sr80_cabinet_file_a02__door_02",
+     "node": 4
+    },
+    {
+     "body": "warehouse_sr_sr80_cabinet_file_a02__door_01",
+     "node": 2
+    }
+   ],
+   "root": "warehouse_sr_sr80_cabinet_file_a02"
+  },
+  {
+   "asset": "barrier_fence_metal_a02",
+   "glb": "simready/barrier_fence_metal_a02.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr81_barrier_fence_metal_a02",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr81_barrier_fence_metal_a02"
+  },
+  {
+   "asset": "barrier_fence_metal_a02",
+   "glb": "simready/barrier_fence_metal_a02.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr82_barrier_fence_metal_a02",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr82_barrier_fence_metal_a02"
+  },
+  {
+   "asset": "sign_wetFloor_a02",
+   "glb": "simready/sign_wetFloor_a02.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr83_sign_wetfloor_a02",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr83_sign_wetfloor_a02"
+  },
+  {
+   "asset": "fireProtection_extinguisher_portable_b01",
+   "glb": "simready/fireProtection_extinguisher_portable_b01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr84_fireprotection_extinguisher_portable_b01",
+     "node": 4
+    },
+    {
+     "body": "warehouse_sr_sr84_fireprotection_extinguisher_portable_b01__glass_01",
+     "node": 2
+    }
+   ],
+   "root": "warehouse_sr_sr84_fireprotection_extinguisher_portable_b01"
+  },
+  {
+   "asset": "fireProtection_extinguisher_portable_b01",
+   "glb": "simready/fireProtection_extinguisher_portable_b01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr85_fireprotection_extinguisher_portable_b01",
+     "node": 4
+    },
+    {
+     "body": "warehouse_sr_sr85_fireprotection_extinguisher_portable_b01__glass_01",
+     "node": 2
+    }
+   ],
+   "root": "warehouse_sr_sr85_fireprotection_extinguisher_portable_b01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr86_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr86_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr87_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr87_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr88_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr88_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "warehouse_sr_sr89_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "warehouse_sr_sr89_lighting_overheadled_rectangularframe_a01"
+  }
+ ],
+ "surfaces": {
+  "floor": {
+   "tile": 4.0,
+   "maps": {
+    "color": "textures/concrete_floor_worn_001/color_1k.jpg",
+    "normal": "textures/concrete_floor_worn_001/normal_1k.jpg",
+    "arm": "textures/concrete_floor_worn_001/arm_1k.jpg"
+   }
+  },
+  "walls": {
+   "tile": 2.5,
+   "maps": {
+    "color": "textures/corrugated_iron/color_1k.jpg",
+    "normal": "textures/corrugated_iron/normal_1k.jpg",
+    "arm": "textures/corrugated_iron/arm_1k.jpg"
+   }
+  }
+ }
+}

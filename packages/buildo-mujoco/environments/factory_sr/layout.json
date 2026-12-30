@@ -1,0 +1,141 @@
+{
+  "room": {
+    "x": [-7, 7],
+    "y": [-5, 5],
+    "height": 5.0,
+    "floor_rgba": [0.42, 0.42, 0.41, 1],
+    "wall_rgba": [0.66, 0.66, 0.64, 1],
+    "baseboard_rgba": [0.75, 0.55, 0.04, 1]
+  },
+  "surfaces": {
+    "floor": { "texture": "concrete_floor_worn_001", "tile": 4.0 },
+    "walls": { "texture": "concrete_wall_004", "tile": 3.0 }
+  },
+  "decals": [
+    { "name": "walkway_north", "center": [-2.1, 2.3, 0.002], "half": [4.9, 0.05, 0.002], "rgba": [0.75, 0.55, 0.04, 1] },
+    { "name": "cell_edge_south", "center": [4.95, 1.35, 0.002], "half": [2.05, 0.05, 0.002], "rgba": [0.75, 0.55, 0.04, 1] },
+    { "name": "cell_edge_west", "center": [2.75, 3.15, 0.002], "half": [0.05, 1.85, 0.002], "rgba": [0.75, 0.55, 0.04, 1] },
+    { "name": "bench_zone", "center": [-3.2, -4.25, 0.001], "half": [3.4, 0.75, 0.001], "rgba": [0.30, 0.33, 0.36, 1] },
+    { "name": "bench_edge", "center": [-3.2, -3.45, 0.002], "half": [3.45, 0.05, 0.002], "rgba": [0.75, 0.55, 0.04, 1] },
+    { "name": "machining_zone", "center": [-5.45, -1.3, 0.001], "half": [1.5, 1.95, 0.001], "rgba": [0.30, 0.33, 0.36, 1] },
+    { "name": "machining_edge", "center": [-3.9, -1.3, 0.002], "half": [0.05, 1.95, 0.002], "rgba": [0.75, 0.55, 0.04, 1] }
+  ],
+  "blocks": [
+    { "name": "cnc_base", "center": [-5.9, -0.9, 0.075], "half": [0.72, 1.12, 0.075], "rgba": [0.06, 0.06, 0.07, 1] },
+    { "name": "cnc_body_lower", "center": [-5.9, -0.9, 0.525], "half": [0.7, 1.1, 0.375], "rgba": [0.55, 0.57, 0.58, 1] },
+    { "name": "cnc_body_back", "center": [-6.45, -0.9, 1.5], "half": [0.15, 1.1, 0.6], "rgba": [0.55, 0.57, 0.58, 1] },
+    { "name": "cnc_body_side_s", "center": [-5.75, -1.925, 1.5], "half": [0.55, 0.075, 0.6], "rgba": [0.55, 0.57, 0.58, 1] },
+    { "name": "cnc_body_side_n", "center": [-5.75, 0.125, 1.5], "half": [0.55, 0.075, 0.6], "rgba": [0.55, 0.57, 0.58, 1] },
+    { "name": "cnc_body_roof", "center": [-5.75, -0.9, 2.05], "half": [0.55, 0.95, 0.05], "rgba": [0.55, 0.57, 0.58, 1] },
+    { "name": "cnc_stripe", "center": [-5.195, -0.9, 0.82], "half": [0.006, 1.1, 0.03], "rgba": [0.8, 0.25, 0.03, 1], "collide": false },
+    { "name": "cnc_trim_top", "center": [-5.22, -0.9, 1.95], "half": [0.04, 0.95, 0.05], "rgba": [0.05, 0.05, 0.06, 1] },
+    { "name": "cnc_trim_bottom", "center": [-5.22, -0.9, 0.94], "half": [0.04, 0.95, 0.04], "rgba": [0.05, 0.05, 0.06, 1] },
+    { "name": "cnc_trim_mullion", "center": [-5.22, -0.9, 1.44], "half": [0.04, 0.04, 0.46], "rgba": [0.05, 0.05, 0.06, 1] },
+    { "name": "cnc_handle_s", "center": [-5.16, -1.0, 1.44], "half": [0.02, 0.015, 0.2], "rgba": [0.6, 0.6, 0.62, 1], "collide": false },
+    { "name": "cnc_handle_n", "center": [-5.16, -0.8, 1.44], "half": [0.02, 0.015, 0.2], "rgba": [0.6, 0.6, 0.62, 1], "collide": false },
+    { "name": "cnc_glass_s", "center": [-5.23, -1.395, 1.44], "half": [0.008, 0.455, 0.46], "rgba": [0.6, 0.7, 0.75, 1] },
+    { "name": "cnc_glass_n", "center": [-5.23, -0.405, 1.44], "half": [0.008, 0.455, 0.46], "rgba": [0.6, 0.7, 0.75, 1] },
+    { "name": "cnc_steel_table", "center": [-5.75, -0.9, 0.95], "half": [0.35, 0.7, 0.05], "rgba": [0.35, 0.36, 0.37, 1], "collide": false },
+    { "name": "cnc_steel_column", "center": [-6.15, -0.9, 1.45], "half": [0.15, 0.2, 0.5], "rgba": [0.45, 0.46, 0.47, 1], "collide": false },
+    { "name": "cnc_steel_head", "center": [-5.85, -0.9, 1.65], "half": [0.2, 0.17, 0.14], "rgba": [0.45, 0.46, 0.47, 1], "collide": false },
+    { "name": "cnc_steel_spindle", "center": [-5.75, -0.9, 1.38], "half": [0.05, 0.05, 0.13], "rgba": [0.7, 0.7, 0.72, 1], "collide": false },
+    { "name": "cnc_work_block", "center": [-5.75, -0.9, 1.05], "half": [0.15, 0.15, 0.05], "rgba": [0.75, 0.76, 0.78, 1], "collide": false },
+    { "name": "cnc_panel", "center": [-5.3, 0.42, 1.35], "half": [0.12, 0.2, 0.35], "rgba": [0.08, 0.08, 0.09, 1] },
+    { "name": "cnc_screen", "center": [-5.175, 0.42, 1.5], "half": [0.006, 0.15, 0.11], "rgba": [0.15, 0.45, 0.7, 1], "collide": false },
+    { "name": "cnc_buttons", "center": [-5.175, 0.42, 1.2], "half": [0.006, 0.15, 0.07], "rgba": [0.3, 0.3, 0.32, 1], "collide": false },
+    { "name": "cnc_light_post", "center": [-6.45, 0.05, 2.2], "half": [0.02, 0.02, 0.1], "rgba": [0.1, 0.1, 0.1, 1], "collide": false },
+    { "name": "cnc_light_green", "center": [-6.45, 0.05, 2.33], "half": [0.04, 0.04, 0.03], "rgba": [0.1, 0.9, 0.2, 1], "collide": false },
+    { "name": "cnc_light_amber", "center": [-6.45, 0.05, 2.39], "half": [0.04, 0.04, 0.03], "rgba": [0.9, 0.5, 0.05, 1], "collide": false },
+    { "name": "cnc_light_red", "center": [-6.45, 0.05, 2.45], "half": [0.04, 0.04, 0.03], "rgba": [0.8, 0.05, 0.05, 1], "collide": false },
+    { "name": "drill_stand", "center": [-6.25, -2.75, 0.36], "half": [0.32, 0.3, 0.36], "rgba": [0.2, 0.3, 0.22, 1] }
+  ],
+  "models": [
+    { "asset": "old_drill_press", "pos": [-6.25, -2.75], "z": 0.72, "yaw": 90 }
+  ],
+  "simready": [
+    { "id": "line_a", "asset": "conveyor_belt_a08", "pos": [-4.6, 3.2], "yaw": -90 },
+    { "id": "line_b", "asset": "conveyor_belt_a05", "pos": [-2.25, 3.2], "yaw": -90 },
+    { "id": "line_c", "asset": "conveyor_belt_a08", "pos": [0.1, 3.2], "yaw": -90 },
+    { "id": "line_box", "asset": "box_cardboard_c01", "pos": [-5.6, 3.2], "z": 0.77, "movable": true },
+    { "id": "line_box", "asset": "crate_blue_a08", "pos": [-4.4, 3.2], "z": 0.77, "movable": true, "mass": 1.5 },
+    { "id": "line_box", "asset": "box_cardboard_c01", "pos": [-3.2, 3.2], "z": 0.77, "movable": true, "yaw": 15 },
+    { "id": "line_box", "asset": "box_cardboard_c01", "pos": [-2.0, 3.2], "z": 0.77, "movable": true },
+    { "id": "line_box", "asset": "crate_blue_a08", "pos": [-0.8, 3.2], "z": 0.77, "movable": true, "mass": 1.5 },
+    { "id": "line_box", "asset": "box_cardboard_c01", "pos": [0.4, 3.2], "z": 0.77, "movable": true, "yaw": -10 },
+
+    { "id": "arm", "asset": "robotic_system_arm_b01", "pos": [4.6, 3.1], "yaw": 180 },
+    { "asset": "wire_machineGuard_a04", "pos": [3.95, 1.45] },
+    { "asset": "wire_machineGuard_a04", "pos": [5.9, 1.45] },
+    { "asset": "wire_machineGuard_a04", "pos": [2.9, 2.5], "yaw": 90 },
+    { "asset": "wire_machineGuard_a03", "pos": [2.9, 4.25], "yaw": 90 },
+    { "asset": "table_packing_heavyduty_c01", "pos": [5.2, 4.3], "mass": 80 },
+    { "asset": "box_cardboard_c01", "pos": [4.9, 4.3], "z": 0.995, "movable": true },
+    { "asset": "crate_blue_a08", "pos": [5.6, 4.3], "z": 0.995, "movable": true, "mass": 1.5 },
+
+    { "asset": "furniture_workbench_standard_e01", "pos": [-5.3, -4.68], "yaw": 90 },
+    { "asset": "furniture_workbench_standard_e01", "pos": [-3.6, -4.68], "yaw": 90 },
+    { "asset": "handTool_hammer_crossPeen_a01", "pos": [-5.75, -4.49], "z": 0.66, "movable": true },
+    { "asset": "handTool_wrench_combination_a01", "pos": [-5.3, -4.48], "z": 0.66, "movable": true, "yaw": 20 },
+    { "asset": "powerTool_drill_a01", "pos": [-4.85, -4.48], "z": 0.66, "movable": true },
+    { "asset": "storage_toolbox_standard_hardCase_d01", "pos": [-6.55, -4.55], "movable": true },
+    { "asset": "equipment_bench_vise_a01", "pos": [-3.3, -4.45], "z": 0.66 },
+    { "asset": "equipment_rolling_tool_cabinet_a01", "pos": [-2.05, -4.62], "yaw": 90 },
+    { "asset": "equipment_rolling_workstation_cabinet_c01", "pos": [-0.85, -4.62], "yaw": 90 },
+    { "asset": "equipment_liftTable_scissorMobile_a01", "pos": [1.0, -4.3] },
+    { "asset": "trashCan_wheeled_green_a01", "pos": [2.4, -4.55] },
+
+    { "asset": "shelve_steel_heavyDuty_a06", "pos": [6.62, -3.9], "yaw": 90, "mass": 60 },
+    { "asset": "shelve_steel_heavyDuty_a06", "pos": [6.62, -2.9], "yaw": 90, "mass": 60 },
+    { "asset": "crate_blue_a08", "pos": [6.6, -3.9], "z": 0.64, "yaw": 90, "movable": true, "mass": 1.5 },
+    { "asset": "crate_blue_a08", "pos": [6.6, -2.9], "z": 0.64, "yaw": 90, "movable": true, "mass": 1.5 },
+    { "asset": "box_cardboard_c01", "pos": [6.6, -3.9], "z": 1.25, "movable": true },
+    { "asset": "drum_plastic_blue_a02", "pos": [6.55, -1.6], "movable": true, "mass": 25 },
+    { "asset": "drum_plastic_blue_a02", "pos": [6.55, -1.05], "movable": true, "mass": 25 },
+    { "asset": "pallet_a01", "pos": [5.2, -0.6] },
+    { "asset": "box_cardboard_a01", "pos": [4.95, -0.6], "z": 0.21 },
+    { "asset": "box_cardboard_b01", "pos": [5.56, -0.6], "z": 0.21, "movable": true },
+    { "asset": "pallet_a01", "pos": [5.2, -2.2] },
+    { "asset": "crate_plywood_a04", "pos": [3.6, -1.6] },
+
+    { "asset": "powerTool_welding_station_c01", "pos": [-4.75, -2.75] },
+    { "asset": "fireProtection_extinguisher_portable_b01", "pos": [-6.8, 1.3] },
+    { "asset": "fireProtection_extinguisher_portable_b01", "pos": [6.8, 0.6] },
+    { "asset": "sign_wetFloor_a02", "pos": [2.2, -1.8], "movable": true, "mass": 1.2 },
+
+    { "asset": "lighting_overheadLed_rectangularFrame_a01", "pos": [-4.0, 2.4], "z": 3.94, "yaw": 90 },
+    { "asset": "lighting_overheadLed_rectangularFrame_a01", "pos": [2.0, 2.4], "z": 3.94, "yaw": 90 },
+    { "asset": "lighting_overheadLed_rectangularFrame_a01", "pos": [-4.0, -2.4], "z": 3.94, "yaw": 90 },
+    { "asset": "lighting_overheadLed_rectangularFrame_a01", "pos": [2.0, -2.4], "z": 3.94, "yaw": 90 }
+  ],
+  "materials": [
+    { "match": "^factory_sr_cnc_glass", "color": [0.75, 0.85, 0.9], "roughness": 0.05, "metalness": 0, "opacity": 0.22, "envIntensity": 1.2, "castShadow": false },
+    { "match": "^factory_sr_cnc_screen", "color": [0.1, 0.3, 0.5], "emissive": [0.25, 0.6, 0.9], "roughness": 0.2 },
+    { "match": "^factory_sr_cnc_light_green", "color": [0.1, 0.9, 0.2], "emissive": [0.1, 1.0, 0.25], "castShadow": false },
+    { "match": "^factory_sr_cnc_light_", "roughness": 0.3, "castShadow": false },
+    { "match": "^factory_sr_cnc_(steel|work|handle)", "metalness": 1, "roughness": 0.28, "envIntensity": 1.0 },
+    { "match": "^factory_sr_cnc_body", "color": [0.2, 0.21, 0.22], "metalness": 0.25, "roughness": 0.42, "envIntensity": 0.9 },
+    { "match": "^factory_sr_cnc_(base|trim|panel)", "metalness": 0.25, "roughness": 0.42, "envIntensity": 0.9 },
+    { "match": "^factory_sr_cnc_stripe", "roughness": 0.4 },
+    { "match": "^factory_sr_drill_stand", "color": [0.05, 0.1, 0.065], "metalness": 0.4, "roughness": 0.5 }
+  ],
+  "machines": [
+    { "kind": "conveyor", "on": ["line_a", "line_b", "line_c"], "speed": 0.35, "flow": "straight" },
+    {
+      "kind": "feed",
+      "bodies": ["line_box"],
+      "spawn": [-5.6, 3.2, 0.78],
+      "sink": { "min": [1.3, 1.9], "max": [2.85, 4.5], "below": 0.5 }
+    },
+    {
+      "kind": "cycle",
+      "on": "arm",
+      "period": 14,
+      "keys": [
+        { "armheight_01": 0.05, "armbase_01": 0.0, "armshoulder_01": 0.25, "armshoulder_02": 0.0, "armshoulder_03": 0.0, "armshoulder_04": 0.0 },
+        { "armheight_01": 0.18, "armbase_01": 1.1, "armshoulder_01": 0.7, "armshoulder_02": 0.6, "armshoulder_03": 0.9, "armshoulder_04": 1.2 },
+        { "armheight_01": 0.10, "armbase_01": 0.4, "armshoulder_01": 0.4, "armshoulder_02": -0.4, "armshoulder_03": 0.0, "armshoulder_04": -0.8 },
+        { "armheight_01": 0.15, "armbase_01": -0.9, "armshoulder_01": 0.8, "armshoulder_02": 0.5, "armshoulder_03": -0.9, "armshoulder_04": 0.6 }
+      ]
+    }
+  ]
+}

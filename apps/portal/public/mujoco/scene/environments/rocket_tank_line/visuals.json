@@ -1,0 +1,1754 @@
+{
+ "assets": [
+  {
+   "asset": "vehicle_forklift_orange_a01",
+   "glb": "simready/vehicle_forklift_orange_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr00_vehicle_forklift_orange_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr00_vehicle_forklift_orange_a01"
+  },
+  {
+   "asset": "wire_machineGuard_a04",
+   "glb": "simready/wire_machineGuard_a04.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr01_wire_machineguard_a04",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr01_wire_machineguard_a04"
+  },
+  {
+   "asset": "wire_machineGuard_a04",
+   "glb": "simready/wire_machineGuard_a04.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr02_wire_machineguard_a04",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr02_wire_machineguard_a04"
+  },
+  {
+   "asset": "wire_machineGuard_a04",
+   "glb": "simready/wire_machineGuard_a04.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr03_wire_machineguard_a04",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr03_wire_machineguard_a04"
+  },
+  {
+   "asset": "wire_machineGuard_a04",
+   "glb": "simready/wire_machineGuard_a04.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr04_wire_machineguard_a04",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr04_wire_machineguard_a04"
+  },
+  {
+   "asset": "wire_machineGuard_a04",
+   "glb": "simready/wire_machineGuard_a04.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr05_wire_machineguard_a04",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr05_wire_machineguard_a04"
+  },
+  {
+   "asset": "wire_machineGuard_a04",
+   "glb": "simready/wire_machineGuard_a04.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr06_wire_machineguard_a04",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr06_wire_machineguard_a04"
+  },
+  {
+   "asset": "conveyor_belt_a08",
+   "glb": "simready/conveyor_belt_a08.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr07_conveyor_belt_a08",
+     "node": 13
+    }
+   ],
+   "root": "rocket_tank_line_sr07_conveyor_belt_a08"
+  },
+  {
+   "asset": "conveyor_belt_a08",
+   "glb": "simready/conveyor_belt_a08.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr08_conveyor_belt_a08",
+     "node": 13
+    }
+   ],
+   "root": "rocket_tank_line_sr08_conveyor_belt_a08"
+  },
+  {
+   "asset": "conveyor_belt_a08",
+   "glb": "simready/conveyor_belt_a08.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr09_conveyor_belt_a08",
+     "node": 13
+    }
+   ],
+   "root": "rocket_tank_line_sr09_conveyor_belt_a08"
+  },
+  {
+   "asset": "bin_waste_b01",
+   "glb": "simready/bin_waste_b01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr10_bin_waste_b01",
+     "node": 6
+    },
+    {
+     "body": "rocket_tank_line_sr10_bin_waste_b01__lid_01",
+     "node": 4
+    },
+    {
+     "body": "rocket_tank_line_sr10_bin_waste_b01__display_01",
+     "node": 2
+    }
+   ],
+   "root": "rocket_tank_line_sr10_bin_waste_b01"
+  },
+  {
+   "asset": "barrier_fence_metal_a02",
+   "glb": "simready/barrier_fence_metal_a02.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr11_barrier_fence_metal_a02",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr11_barrier_fence_metal_a02"
+  },
+  {
+   "asset": "barrier_fence_metal_a02",
+   "glb": "simready/barrier_fence_metal_a02.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr12_barrier_fence_metal_a02",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr12_barrier_fence_metal_a02"
+  },
+  {
+   "asset": "barrier_fence_metal_a02",
+   "glb": "simready/barrier_fence_metal_a02.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr13_barrier_fence_metal_a02",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr13_barrier_fence_metal_a02"
+  },
+  {
+   "asset": "barrier_fence_metal_a02",
+   "glb": "simready/barrier_fence_metal_a02.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr14_barrier_fence_metal_a02",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr14_barrier_fence_metal_a02"
+  },
+  {
+   "asset": "barrier_fence_metal_a02",
+   "glb": "simready/barrier_fence_metal_a02.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr15_barrier_fence_metal_a02",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr15_barrier_fence_metal_a02"
+  },
+  {
+   "asset": "barrier_fence_metal_a02",
+   "glb": "simready/barrier_fence_metal_a02.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr16_barrier_fence_metal_a02",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr16_barrier_fence_metal_a02"
+  },
+  {
+   "asset": "barrier_fence_metal_a02",
+   "glb": "simready/barrier_fence_metal_a02.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr17_barrier_fence_metal_a02",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr17_barrier_fence_metal_a02"
+  },
+  {
+   "asset": "barrier_fence_metal_a02",
+   "glb": "simready/barrier_fence_metal_a02.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr18_barrier_fence_metal_a02",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr18_barrier_fence_metal_a02"
+  },
+  {
+   "asset": "barrier_fence_metal_a02",
+   "glb": "simready/barrier_fence_metal_a02.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr19_barrier_fence_metal_a02",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr19_barrier_fence_metal_a02"
+  },
+  {
+   "asset": "robotic_system_arm_b01",
+   "glb": "simready/robotic_system_arm_b01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr20_robotic_system_arm_b01",
+     "node": 30
+    }
+   ],
+   "root": "rocket_tank_line_sr20_robotic_system_arm_b01"
+  },
+  {
+   "asset": "robotic_system_arm_b01",
+   "glb": "simready/robotic_system_arm_b01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr21_robotic_system_arm_b01",
+     "node": 30
+    }
+   ],
+   "root": "rocket_tank_line_sr21_robotic_system_arm_b01"
+  },
+  {
+   "asset": "wire_machineGuard_a04",
+   "glb": "simready/wire_machineGuard_a04.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr22_wire_machineguard_a04",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr22_wire_machineguard_a04"
+  },
+  {
+   "asset": "wire_machineGuard_a04",
+   "glb": "simready/wire_machineGuard_a04.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr23_wire_machineguard_a04",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr23_wire_machineguard_a04"
+  },
+  {
+   "asset": "wire_machineGuard_a04",
+   "glb": "simready/wire_machineGuard_a04.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr24_wire_machineguard_a04",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr24_wire_machineguard_a04"
+  },
+  {
+   "asset": "wire_machineGuard_a04",
+   "glb": "simready/wire_machineGuard_a04.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr25_wire_machineguard_a04",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr25_wire_machineguard_a04"
+  },
+  {
+   "asset": "wire_machineGuard_a04",
+   "glb": "simready/wire_machineGuard_a04.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr26_wire_machineguard_a04",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr26_wire_machineguard_a04"
+  },
+  {
+   "asset": "wire_machineGuard_a04",
+   "glb": "simready/wire_machineGuard_a04.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr27_wire_machineguard_a04",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr27_wire_machineguard_a04"
+  },
+  {
+   "asset": "wire_machineGuard_a04",
+   "glb": "simready/wire_machineGuard_a04.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr28_wire_machineguard_a04",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr28_wire_machineguard_a04"
+  },
+  {
+   "asset": "wire_machineGuard_a04",
+   "glb": "simready/wire_machineGuard_a04.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr29_wire_machineguard_a04",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr29_wire_machineguard_a04"
+  },
+  {
+   "asset": "wire_machineGuard_a04",
+   "glb": "simready/wire_machineGuard_a04.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr30_wire_machineguard_a04",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr30_wire_machineguard_a04"
+  },
+  {
+   "asset": "storageSystem_rack_heavyDuty_f01",
+   "glb": "simready/storageSystem_rack_heavyDuty_f01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr31_storagesystem_rack_heavyduty_f01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr31_storagesystem_rack_heavyduty_f01"
+  },
+  {
+   "asset": "storageSystem_rack_heavyDuty_f01",
+   "glb": "simready/storageSystem_rack_heavyDuty_f01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr32_storagesystem_rack_heavyduty_f01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr32_storagesystem_rack_heavyduty_f01"
+  },
+  {
+   "asset": "storageSystem_rack_heavyDuty_f01",
+   "glb": "simready/storageSystem_rack_heavyDuty_f01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr33_storagesystem_rack_heavyduty_f01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr33_storagesystem_rack_heavyduty_f01"
+  },
+  {
+   "asset": "storageSystem_rack_heavyDuty_f01",
+   "glb": "simready/storageSystem_rack_heavyDuty_f01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr34_storagesystem_rack_heavyduty_f01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr34_storagesystem_rack_heavyduty_f01"
+  },
+  {
+   "asset": "storageSystem_rack_heavyDuty_d01",
+   "glb": "simready/storageSystem_rack_heavyDuty_d01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr35_storagesystem_rack_heavyduty_d01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr35_storagesystem_rack_heavyduty_d01"
+  },
+  {
+   "asset": "storageSystem_rack_heavyDuty_d01",
+   "glb": "simready/storageSystem_rack_heavyDuty_d01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr36_storagesystem_rack_heavyduty_d01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr36_storagesystem_rack_heavyduty_d01"
+  },
+  {
+   "asset": "storageSystem_rack_heavyDuty_d01",
+   "glb": "simready/storageSystem_rack_heavyDuty_d01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr37_storagesystem_rack_heavyduty_d01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr37_storagesystem_rack_heavyduty_d01"
+  },
+  {
+   "asset": "ibcTank_a02",
+   "glb": "simready/ibcTank_a02.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr38_ibctank_a02",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr38_ibctank_a02"
+  },
+  {
+   "asset": "ibcTank_a02",
+   "glb": "simready/ibcTank_a02.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr39_ibctank_a02",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr39_ibctank_a02"
+  },
+  {
+   "asset": "ibcTank_a02",
+   "glb": "simready/ibcTank_a02.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr40_ibctank_a02",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr40_ibctank_a02"
+  },
+  {
+   "asset": "drum_plastic_blue_a02",
+   "glb": "simready/drum_plastic_blue_a02.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr41_drum_plastic_blue_a02__sm_drumlid_a02",
+     "node": 3
+    },
+    {
+     "body": "rocket_tank_line_sr41_drum_plastic_blue_a02",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr41_drum_plastic_blue_a02"
+  },
+  {
+   "asset": "drum_plastic_blue_a02",
+   "glb": "simready/drum_plastic_blue_a02.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr42_drum_plastic_blue_a02__sm_drumlid_a02",
+     "node": 3
+    },
+    {
+     "body": "rocket_tank_line_sr42_drum_plastic_blue_a02",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr42_drum_plastic_blue_a02"
+  },
+  {
+   "asset": "drum_plastic_blue_a02",
+   "glb": "simready/drum_plastic_blue_a02.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr43_drum_plastic_blue_a02__sm_drumlid_a02",
+     "node": 3
+    },
+    {
+     "body": "rocket_tank_line_sr43_drum_plastic_blue_a02",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr43_drum_plastic_blue_a02"
+  },
+  {
+   "asset": "drum_plastic_blue_a02",
+   "glb": "simready/drum_plastic_blue_a02.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr44_drum_plastic_blue_a02__sm_drumlid_a02",
+     "node": 3
+    },
+    {
+     "body": "rocket_tank_line_sr44_drum_plastic_blue_a02",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr44_drum_plastic_blue_a02"
+  },
+  {
+   "asset": "furniture_workbench_standard_e01",
+   "glb": "simready/furniture_workbench_standard_e01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr45_furniture_workbench_standard_e01",
+     "node": 11
+    }
+   ],
+   "root": "rocket_tank_line_sr45_furniture_workbench_standard_e01"
+  },
+  {
+   "asset": "furniture_workbench_standard_e01",
+   "glb": "simready/furniture_workbench_standard_e01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr46_furniture_workbench_standard_e01",
+     "node": 11
+    }
+   ],
+   "root": "rocket_tank_line_sr46_furniture_workbench_standard_e01"
+  },
+  {
+   "asset": "furniture_workbench_standard_e01",
+   "glb": "simready/furniture_workbench_standard_e01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr47_furniture_workbench_standard_e01",
+     "node": 11
+    }
+   ],
+   "root": "rocket_tank_line_sr47_furniture_workbench_standard_e01"
+  },
+  {
+   "asset": "furniture_workbench_standard_e01",
+   "glb": "simready/furniture_workbench_standard_e01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr48_furniture_workbench_standard_e01",
+     "node": 11
+    }
+   ],
+   "root": "rocket_tank_line_sr48_furniture_workbench_standard_e01"
+  },
+  {
+   "asset": "equipment_rolling_tool_cabinet_a01",
+   "glb": "simready/equipment_rolling_tool_cabinet_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr49_equipment_rolling_tool_cabinet_a01",
+     "node": 48
+    }
+   ],
+   "root": "rocket_tank_line_sr49_equipment_rolling_tool_cabinet_a01"
+  },
+  {
+   "asset": "equipment_rolling_tool_cabinet_a01",
+   "glb": "simready/equipment_rolling_tool_cabinet_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr50_equipment_rolling_tool_cabinet_a01",
+     "node": 48
+    }
+   ],
+   "root": "rocket_tank_line_sr50_equipment_rolling_tool_cabinet_a01"
+  },
+  {
+   "asset": "powerTool_welding_station_c01",
+   "glb": "simready/powerTool_welding_station_c01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr51_powertool_welding_station_c01",
+     "node": 30
+    }
+   ],
+   "root": "rocket_tank_line_sr51_powertool_welding_station_c01"
+  },
+  {
+   "asset": "powerTool_welding_station_c01",
+   "glb": "simready/powerTool_welding_station_c01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr52_powertool_welding_station_c01",
+     "node": 30
+    }
+   ],
+   "root": "rocket_tank_line_sr52_powertool_welding_station_c01"
+  },
+  {
+   "asset": "powerTool_welding_station_c01",
+   "glb": "simready/powerTool_welding_station_c01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr53_powertool_welding_station_c01",
+     "node": 30
+    }
+   ],
+   "root": "rocket_tank_line_sr53_powertool_welding_station_c01"
+  },
+  {
+   "asset": "rack_large_empty_a02",
+   "glb": "simready/rack_large_empty_a02.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr54_rack_large_empty_a02",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr54_rack_large_empty_a02"
+  },
+  {
+   "asset": "rack_large_empty_a02",
+   "glb": "simready/rack_large_empty_a02.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr55_rack_large_empty_a02",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr55_rack_large_empty_a02"
+  },
+  {
+   "asset": "rack_large_empty_a02",
+   "glb": "simready/rack_large_empty_a02.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr56_rack_large_empty_a02",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr56_rack_large_empty_a02"
+  },
+  {
+   "asset": "rack_large_empty_a02",
+   "glb": "simready/rack_large_empty_a02.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr57_rack_large_empty_a02",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr57_rack_large_empty_a02"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr58_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr58_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr59_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr59_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr60_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr60_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr61_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr61_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr62_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr62_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr63_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr63_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr64_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr64_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr65_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr65_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr66_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr66_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr67_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr67_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr68_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr68_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr69_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr69_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr70_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr70_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr71_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr71_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr72_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr72_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr73_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr73_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr74_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr74_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr75_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr75_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr76_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr76_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr77_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr77_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr78_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr78_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr79_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr79_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr80_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr80_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr81_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr81_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr82_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr82_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr83_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr83_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr84_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr84_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr85_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr85_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr86_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr86_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr87_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr87_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr88_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr88_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr89_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr89_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr90_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr90_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr91_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr91_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr92_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr92_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr93_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr93_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr94_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr94_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr95_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr95_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr96_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr96_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr97_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr97_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr98_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr98_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr99_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr99_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr100_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr100_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "rocket_tank_line_sr101_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "rocket_tank_line_sr101_lighting_overheadled_rectangularframe_a01"
+  }
+ ],
+ "surfaces": {
+  "floor": {
+   "tile": 4.0,
+   "maps": {
+    "color": "textures/concrete_floor_worn_001/color_1k.jpg",
+    "normal": "textures/concrete_floor_worn_001/normal_1k.jpg",
+    "arm": "textures/concrete_floor_worn_001/arm_1k.jpg"
+   }
+  },
+  "walls": {
+   "tile": 3.0,
+   "maps": {
+    "color": "textures/concrete_wall_004/color_1k.jpg",
+    "normal": "textures/concrete_wall_004/normal_1k.jpg",
+    "arm": "textures/concrete_wall_004/arm_1k.jpg"
+   }
+  }
+ },
+ "materials": [
+  {
+   "match": "^rocket_tank_line_(skylight|window)",
+   "color": [
+    0.85,
+    0.92,
+    1.0
+   ],
+   "emissive": [
+    0.75,
+    0.82,
+    0.9
+   ],
+   "castShadow": false
+  },
+  {
+   "match": "^rocket_tank_line_(cladding|roof)",
+   "castShadow": false,
+   "metalness": 0.1,
+   "roughness": 0.85,
+   "envIntensity": 0.4
+  },
+  {
+   "match": "^rocket_tank_line_(truss|purlin|wainscot)",
+   "castShadow": false,
+   "metalness": 0.4,
+   "roughness": 0.55
+  },
+  {
+   "match": "^rocket_tank_line_.*(dashboard_screen|dashboard_s_screen|scr_screen|console_screen|daq_screen|control_monitor|cnc_screen)",
+   "color": [
+    0.08,
+    0.2,
+    0.38
+   ],
+   "emissive": [
+    0.15,
+    0.4,
+    0.75
+   ],
+   "roughness": 0.2,
+   "castShadow": false
+  },
+  {
+   "match": "^rocket_tank_line_dashboard_bar",
+   "emissive": [
+    0.3,
+    0.6,
+    0.3
+   ],
+   "castShadow": false
+  },
+  {
+   "match": "^rocket_tank_line_.*sig_on_green",
+   "emissive": [
+    0.1,
+    1.0,
+    0.25
+   ],
+   "castShadow": false
+  },
+  {
+   "match": "^rocket_tank_line_.*sig_on_amber",
+   "emissive": [
+    1.0,
+    0.55,
+    0.05
+   ],
+   "castShadow": false
+  },
+  {
+   "match": "^rocket_tank_line_.*sig_on_red",
+   "emissive": [
+    1.0,
+    0.08,
+    0.05
+   ],
+   "castShadow": false
+  },
+  {
+   "match": "^rocket_tank_line_.*cnc_light_green",
+   "emissive": [
+    0.1,
+    1.0,
+    0.25
+   ],
+   "castShadow": false
+  },
+  {
+   "match": "^rocket_tank_line_.*(laser_spark|curtain_glow)",
+   "emissive": [
+    1.0,
+    0.3,
+    0.75
+   ],
+   "castShadow": false
+  },
+  {
+   "match": "^rocket_tank_line_.*towerA_arc",
+   "emissive": [
+    0.8,
+    0.9,
+    1.0
+   ],
+   "castShadow": false
+  },
+  {
+   "match": "^rocket_tank_line_.*agv_light",
+   "emissive": [
+    0.2,
+    0.6,
+    1.0
+   ],
+   "castShadow": false
+  },
+  {
+   "match": "^rocket_tank_line_.*(glass|lathe_guard)",
+   "opacity": 0.35,
+   "roughness": 0.1,
+   "castShadow": false
+  },
+  {
+   "match": "^rocket_tank_line_cage_mesh",
+   "opacity": 0.45,
+   "metalness": 0.6,
+   "roughness": 0.5,
+   "castShadow": false
+  },
+  {
+   "match": "^rocket_tank_line_col_",
+   "metalness": 0.2,
+   "roughness": 0.5,
+   "envIntensity": 0.6
+  },
+  {
+   "match": "^rocket_tank_line_.*(white|_band$)",
+   "metalness": 0.1,
+   "roughness": 0.45,
+   "envIntensity": 0.8
+  },
+  {
+   "match": "^rocket_tank_line_.*(barrel|tank|dome|coil_body|sheet|blank|tail|lathe_part)",
+   "metalness": 0.9,
+   "roughness": 0.28,
+   "envIntensity": 1.2
+  },
+  {
+   "match": "^rocket_tank_line_.*seam",
+   "metalness": 0.7,
+   "roughness": 0.55
+  },
+  {
+   "match": "^rocket_tank_line_.*(housing|frame|bridge|gantry|column|arm|crown|press_col|carriage|deck|tower|header|leg|mast|weld)",
+   "metalness": 0.3,
+   "roughness": 0.5,
+   "envIntensity": 0.8
+  },
+  {
+   "match": "^rocket_tank_line_.*(roll|mandrel|nozzle|tool|chuck|ram|way|boss|die|spreader)",
+   "metalness": 0.85,
+   "roughness": 0.35,
+   "envIntensity": 1.0
+  }
+ ],
+ "workers": [
+  {
+   "id": "decoil_op",
+   "collider": "rocket_tank_line_worker_decoil_op",
+   "qpos": {
+    "virtual_base_x": -44.81067045956898,
+    "virtual_base_y": -3.130201988515108,
+    "virtual_base_yaw": 3.141592653589793,
+    "Slider 2": 0.0,
+    "Revolute 4": -0.1,
+    "Revolute 5": -0.8435688850576195,
+    "Revolute 7": 0.13007302001322799,
+    "Revolute 9": -0.037266627234871556,
+    "Revolute 11": 0.11175933005919425,
+    "Revolute 26": 0.04631465485566424,
+    "Revolute 6": 1.0682010076324473,
+    "Revolute 8": -0.09429935980488664,
+    "Revolute 10": -0.09452135561096399,
+    "Revolute 12": 0.28936552553339734,
+    "Revolute 27": -0.368384663375725
+   }
+  },
+  {
+   "id": "laser_op",
+   "collider": "rocket_tank_line_worker_laser_op",
+   "qpos": {
+    "virtual_base_x": -29.81067045956898,
+    "virtual_base_y": -4.430201988515107,
+    "virtual_base_yaw": 3.141592653589793,
+    "Slider 2": 0.0,
+    "Revolute 4": -0.1,
+    "Revolute 5": -1.1365178660070074,
+    "Revolute 7": 0.07707327829069224,
+    "Revolute 9": -0.07343907806527986,
+    "Revolute 11": -0.4002391018946753,
+    "Revolute 26": 0.060726921764893145,
+    "Revolute 6": 0.7050251305654303,
+    "Revolute 8": -0.08501937619097194,
+    "Revolute 10": 0.018439450700688555,
+    "Revolute 12": -0.35138683632622575,
+    "Revolute 27": -0.02223421515739414
+   }
+  },
+  {
+   "id": "scrap",
+   "collider": "rocket_tank_line_worker_scrap",
+   "qpos": {
+    "virtual_base_x": -25.829329540431022,
+    "virtual_base_y": 5.030201988515108,
+    "virtual_base_yaw": 0.0,
+    "Slider 2": 0.0,
+    "Revolute 4": -0.35,
+    "Revolute 5": -1.0245565417165654,
+    "Revolute 7": 0.0,
+    "Revolute 9": 1.3112327483211168,
+    "Revolute 11": 0.24230189725348333,
+    "Revolute 26": -1.0272650749675047,
+    "Revolute 6": 1.104579267116795,
+    "Revolute 8": -0.12284366378031569,
+    "Revolute 10": -0.8457361435098172,
+    "Revolute 12": 0.18010556816051493,
+    "Revolute 27": -1.466769732906966
+   }
+  },
+  {
+   "id": "roller_op",
+   "collider": "rocket_tank_line_worker_roller_op",
+   "qpos": {
+    "virtual_base_x": -11.81067045956898,
+    "virtual_base_y": -3.830201988515108,
+    "virtual_base_yaw": 3.141592653589793,
+    "Slider 2": 0.0,
+    "Revolute 4": -0.1,
+    "Revolute 5": -1.1365178660070063,
+    "Revolute 7": 0.07707327829068426,
+    "Revolute 9": -0.07343907806528861,
+    "Revolute 11": -0.4002391018946715,
+    "Revolute 26": 0.060726921764889044,
+    "Revolute 6": 0.7050251305654284,
+    "Revolute 8": -0.08501937619096339,
+    "Revolute 10": 0.01843945070068784,
+    "Revolute 12": -0.35138683632623174,
+    "Revolute 27": -0.0222342151574016
+   }
+  },
+  {
+   "id": "roller_assist",
+   "collider": "rocket_tank_line_worker_roller_assist",
+   "qpos": {
+    "virtual_base_x": -10.741809492914701,
+    "virtual_base_y": 2.925942910920713,
+    "virtual_base_yaw": -0.7853981633974483,
+    "Slider 2": 0.0,
+    "Revolute 4": -0.3,
+    "Revolute 5": -1.9545505571623882,
+    "Revolute 7": 0.2292679043300799,
+    "Revolute 9": -0.2024669996468576,
+    "Revolute 11": -1.085069774621796,
+    "Revolute 26": 0.019055862665285046,
+    "Revolute 6": 0.6501773057182988,
+    "Revolute 8": -0.30318620362375404,
+    "Revolute 10": -0.03614443656162406,
+    "Revolute 12": -1.055238033462614,
+    "Revolute 27": -0.03900051296456145
+   }
+  },
+  {
+   "id": "outfeed_check",
+   "collider": "rocket_tank_line_worker_outfeed_check",
+   "qpos": {
+    "virtual_base_x": -7.310670459568979,
+    "virtual_base_y": -3.130201988515108,
+    "virtual_base_yaw": 3.141592653589793,
+    "Slider 2": 0.0,
+    "Revolute 4": -0.15,
+    "Revolute 5": -1.4986511813877577,
+    "Revolute 7": 0.17601992046075857,
+    "Revolute 9": -0.10820748563970949,
+    "Revolute 11": -0.68102214507794,
+    "Revolute 26": 0.04502465145122703,
+    "Revolute 6": 0.7215060648940774,
+    "Revolute 8": -0.1963856565057642,
+    "Revolute 10": -0.001653908638598603,
+    "Revolute 12": -0.6384566771002774,
+    "Revolute 27": -0.02825395402827773
+   }
+  },
+  {
+   "id": "fsw_op",
+   "collider": "rocket_tank_line_worker_fsw_op",
+   "qpos": {
+    "virtual_base_x": 4.221439192521746,
+    "virtual_base_y": -2.538657382608607,
+    "virtual_base_yaw": 4.014257279586958,
+    "Slider 2": 0.0,
+    "Revolute 4": -0.1,
+    "Revolute 5": -1.214338744446933,
+    "Revolute 7": 0.12652758008201512,
+    "Revolute 9": -0.07646040231860092,
+    "Revolute 11": -0.4120188214175361,
+    "Revolute 26": 0.0585920754862671,
+    "Revolute 6": 0.7680155442897361,
+    "Revolute 8": -0.13164211862643996,
+    "Revolute 10": 0.012152892856168137,
+    "Revolute 12": -0.35763328033339903,
+    "Revolute 27": -0.025627991896906593
+   }
+  },
+  {
+   "id": "fsw_assist",
+   "collider": "rocket_tank_line_worker_fsw_assist",
+   "qpos": {
+    "virtual_base_x": -1.1290651859576508,
+    "virtual_base_y": 2.9180934594618226,
+    "virtual_base_yaw": 0.5235987755982988,
+    "Slider 2": 0.0,
+    "Revolute 4": -0.2,
+    "Revolute 5": -1.5930893811930429,
+    "Revolute 7": 0.23488339794246452,
+    "Revolute 9": -0.12573781744541973,
+    "Revolute 11": -0.7918729259561701,
+    "Revolute 26": 0.03462982387709478,
+    "Revolute 6": 0.6681402160530364,
+    "Revolute 8": -0.25753398656092485,
+    "Revolute 10": -0.01855203132902881,
+    "Revolute 12": -0.7504900441233661,
+    "Revolute 27": -0.03344984443893862
+   }
+  },
+  {
+   "id": "agv_escort",
+   "collider": "rocket_tank_line_worker_agv_escort",
+   "qpos": {
+    "virtual_base_x": 13.029065185957652,
+    "virtual_base_y": -10.618093459461823,
+    "virtual_base_yaw": 3.6651914291880923,
+    "Slider 2": 0.0,
+    "Revolute 4": -0.1,
+    "Revolute 5": -0.6191393854428945,
+    "Revolute 7": 0.0,
+    "Revolute 9": 0.26116869163816153,
+    "Revolute 11": 0.281533680934821,
+    "Revolute 26": -0.7209466935618957,
+    "Revolute 6": 0.9558032633604658,
+    "Revolute 8": -0.03151594383788283,
+    "Revolute 10": -0.7434127005330434,
+    "Revolute 12": 0.204947911817549,
+    "Revolute 27": -1.3536751298283671
+   }
+  },
+  {
+   "id": "towerA_op",
+   "collider": "rocket_tank_line_worker_towerA_op",
+   "qpos": {
+    "virtual_base_x": 17.861342617391394,
+    "virtual_base_y": -2.821439192521746,
+    "virtual_base_yaw": 2.443460952792061,
+    "Slider 2": 0.0,
+    "Revolute 4": -0.15,
+    "Revolute 5": -1.4986511813877659,
+    "Revolute 7": 0.1760199204607523,
+    "Revolute 9": -0.10820748563970961,
+    "Revolute 11": -0.68102214507796,
+    "Revolute 26": 0.045024651451225896,
+    "Revolute 6": 0.7215060648940705,
+    "Revolute 8": -0.19638565650576087,
+    "Revolute 10": -0.001653908638596861,
+    "Revolute 12": -0.6384566771002885,
+    "Revolute 27": -0.02825395402827769
+   }
+  },
+  {
+   "id": "towerB_inspect",
+   "collider": "rocket_tank_line_worker_towerB_inspect",
+   "qpos": {
+    "virtual_base_x": 35.428727067339516,
+    "virtual_base_y": -2.5780418270483327,
+    "virtual_base_yaw": 3.839724354387525,
+    "Slider 2": 0.0,
+    "Revolute 4": -0.25,
+    "Revolute 5": -0.8070196364573738,
+    "Revolute 7": 0.09822948527578752,
+    "Revolute 9": 0.0212865903653796,
+    "Revolute 11": 0.3113168013075014,
+    "Revolute 26": -0.170269682241605,
+    "Revolute 6": 1.151402250819195,
+    "Revolute 8": -0.07083096586805143,
+    "Revolute 10": -0.3110464970963923,
+    "Revolute 12": 0.2816127457212421,
+    "Revolute 27": -0.7927991818195312
+   }
+  },
+  {
+   "id": "finished_check",
+   "collider": "rocket_tank_line_worker_finished_check",
+   "qpos": {
+    "virtual_base_x": 48.18932954043102,
+    "virtual_base_y": 0.8697980114848922,
+    "virtual_base_yaw": 3.141592653589793,
+    "Slider 2": 0.0,
+    "Revolute 4": -0.0,
+    "Revolute 5": -1.6546089571232647,
+    "Revolute 7": 0.2253615946468677,
+    "Revolute 9": -0.12158379588724846,
+    "Revolute 11": -0.5915794394797114,
+    "Revolute 26": 0.050569269054383977,
+    "Revolute 6": 0.9871563605664828,
+    "Revolute 8": -0.24064240859552624,
+    "Revolute 10": 0.0017376597299945474,
+    "Revolute 12": -0.5209090160828697,
+    "Revolute 27": -0.02793278782170444
+   }
+  },
+  {
+   "id": "test_op",
+   "collider": "rocket_tank_line_worker_test_op",
+   "qpos": {
+    "virtual_base_x": 50.77093481404235,
+    "virtual_base_y": -14.581906540538176,
+    "virtual_base_yaw": 0.5235987755982988,
+    "Slider 2": 0.0,
+    "Revolute 4": -0.15,
+    "Revolute 5": -1.151420116844442,
+    "Revolute 7": 0.07585997665992247,
+    "Revolute 9": -0.0757936652848403,
+    "Revolute 11": -0.44612230377023465,
+    "Revolute 26": 0.05852677004665503,
+    "Revolute 6": 0.6642407288857642,
+    "Revolute 8": -0.08657579097269905,
+    "Revolute 10": 0.01732132632860058,
+    "Revolute 12": -0.40307871050809935,
+    "Revolute 27": -0.02161850082631244
+   }
+  },
+  {
+   "id": "press_op",
+   "collider": "rocket_tank_line_worker_press_op",
+   "qpos": {
+    "virtual_base_x": 2.9180934594618226,
+    "virtual_base_y": -17.07093481404235,
+    "virtual_base_yaw": -1.0471975511965976,
+    "Slider 2": 0.0,
+    "Revolute 4": -0.1,
+    "Revolute 5": -0.8879517298932909,
+    "Revolute 7": 0.08530295563701261,
+    "Revolute 9": -0.04592464020805553,
+    "Revolute 11": 0.03832357031497696,
+    "Revolute 26": 0.059201243882505104,
+    "Revolute 6": 1.0613340232132553,
+    "Revolute 8": -0.0570988329204572,
+    "Revolute 10": -0.04416106225347171,
+    "Revolute 12": 0.28188214012623336,
+    "Revolute 27": -0.25007269068429266
+   }
+  },
+  {
+   "id": "insert_op",
+   "collider": "rocket_tank_line_worker_insert_op",
+   "qpos": {
+    "virtual_base_x": 10.546207687360091,
+    "virtual_base_y": -17.822738766646726,
+    "virtual_base_yaw": 4.625122517784973,
+    "Slider 2": 0.0,
+    "Revolute 4": -0.2,
+    "Revolute 5": -1.806570541645035,
+    "Revolute 7": 0.16999102001367047,
+    "Revolute 9": -0.16283250788465797,
+    "Revolute 11": -1.0065447302737773,
+    "Revolute 26": 0.028337000215002454,
+    "Revolute 6": 0.6249363300891269,
+    "Revolute 8": -0.22996566740766133,
+    "Revolute 10": -0.017384344030939813,
+    "Revolute 12": -0.9755890469443731,
+    "Revolute 27": -0.03328813672187423
+   }
+  },
+  {
+   "id": "kit_runner",
+   "collider": "rocket_tank_line_worker_kit_runner",
+   "qpos": {
+    "virtual_base_x": -17.130201988515108,
+    "virtual_base_y": -14.78932954043102,
+    "virtual_base_yaw": 1.5707963267948966,
+    "Slider 2": 0.0,
+    "Revolute 4": -0.2,
+    "Revolute 5": -0.7468042735522857,
+    "Revolute 7": 0.10047693892397723,
+    "Revolute 9": 0.01961665622285956,
+    "Revolute 11": 0.30930710335238404,
+    "Revolute 26": -0.1513505425518318,
+    "Revolute 6": 1.0901297687337448,
+    "Revolute 8": -0.07198764195115497,
+    "Revolute 10": -0.2943693068026933,
+    "Revolute 12": 0.2833960606388519,
+    "Revolute 27": -0.7640884681443754
+   }
+  },
+  {
+   "id": "cnc_op_a",
+   "collider": "rocket_tank_line_worker_cnc_op_a",
+   "qpos": {
+    "virtual_base_x": -45.81067045956898,
+    "virtual_base_y": 17.869798011484892,
+    "virtual_base_yaw": 3.141592653589793,
+    "Slider 2": 0.0,
+    "Revolute 4": -0.15,
+    "Revolute 5": -1.2901626010074947,
+    "Revolute 7": 0.12521999925467003,
+    "Revolute 9": -0.08346700217797913,
+    "Revolute 11": -0.46663105651182585,
+    "Revolute 26": 0.05768580290506037,
+    "Revolute 6": 0.7823137473617159,
+    "Revolute 8": -0.13427384911511936,
+    "Revolute 10": 0.012673564687089712,
+    "Revolute 12": -0.40792491171004885,
+    "Revolute 27": -0.02474544122607867
+   }
+  },
+  {
+   "id": "cnc_op_b",
+   "collider": "rocket_tank_line_worker_cnc_op_b",
+   "qpos": {
+    "virtual_base_x": -27.81067045956898,
+    "virtual_base_y": 17.869798011484892,
+    "virtual_base_yaw": 3.141592653589793,
+    "Slider 2": 0.0,
+    "Revolute 4": -0.15,
+    "Revolute 5": -1.2901626010074885,
+    "Revolute 7": 0.12521999925465685,
+    "Revolute 9": -0.08346700217798861,
+    "Revolute 11": -0.4666310565118121,
+    "Revolute 26": 0.057685802905068785,
+    "Revolute 6": 0.7823137473617128,
+    "Revolute 8": -0.13427384911512186,
+    "Revolute 10": 0.012673564687085317,
+    "Revolute 12": -0.4079249117100517,
+    "Revolute 27": -0.024745441226073923
+   }
+  },
+  {
+   "id": "lathe_op",
+   "collider": "rocket_tank_line_worker_lathe_op",
+   "qpos": {
+    "virtual_base_x": -36.21067045956898,
+    "virtual_base_y": 14.169798011484893,
+    "virtual_base_yaw": 3.141592653589793,
+    "Slider 2": 0.0,
+    "Revolute 4": -0.2,
+    "Revolute 5": -1.1734476765212274,
+    "Revolute 7": 0.07801924852885811,
+    "Revolute 9": -0.07436295094561121,
+    "Revolute 11": -0.3561648030395219,
+    "Revolute 26": 0.06426828082350752,
+    "Revolute 6": 0.7983239567687709,
+    "Revolute 8": -0.08380813708381142,
+    "Revolute 10": 0.02130278448776718,
+    "Revolute 12": -0.29473738290375,
+    "Revolute 27": -0.02300343676994571
+   }
+  },
+  {
+   "id": "supervisor",
+   "collider": "rocket_tank_line_worker_supervisor",
+   "qpos": {
+    "virtual_base_x": 40.18932954043102,
+    "virtual_base_y": 14.819798011484892,
+    "virtual_base_yaw": 3.141592653589793,
+    "Slider 2": 0.0,
+    "Revolute 4": -0.15,
+    "Revolute 5": -1.0777301086878568,
+    "Revolute 7": 0.0,
+    "Revolute 9": 1.5708,
+    "Revolute 11": 0.2083768702927682,
+    "Revolute 26": -1.311290810348585,
+    "Revolute 6": 1.0822213574541286,
+    "Revolute 8": -0.06163828469653365,
+    "Revolute 10": -1.1182102433776941,
+    "Revolute 12": 0.13214595104365567,
+    "Revolute 27": -1.5708
+   }
+  }
+ ]
+}
