@@ -1,0 +1,1663 @@
+{
+ "assets": [
+  {
+   "asset": "conveyor_belt_a08",
+   "glb": "simready/conveyor_belt_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr00_conveyor_belt_a08",
+     "node": 13
+    }
+   ],
+   "root": "battery_plant_sr00_conveyor_belt_a08"
+  },
+  {
+   "asset": "conveyor_belt_a08",
+   "glb": "simready/conveyor_belt_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr01_conveyor_belt_a08",
+     "node": 13
+    }
+   ],
+   "root": "battery_plant_sr01_conveyor_belt_a08"
+  },
+  {
+   "asset": "conveyor_belt_a08",
+   "glb": "simready/conveyor_belt_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr02_conveyor_belt_a08",
+     "node": 13
+    }
+   ],
+   "root": "battery_plant_sr02_conveyor_belt_a08"
+  },
+  {
+   "asset": "conveyor_belt_a08",
+   "glb": "simready/conveyor_belt_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr03_conveyor_belt_a08",
+     "node": 13
+    }
+   ],
+   "root": "battery_plant_sr03_conveyor_belt_a08"
+  },
+  {
+   "asset": "conveyor_belt_a08",
+   "glb": "simready/conveyor_belt_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr04_conveyor_belt_a08",
+     "node": 13
+    }
+   ],
+   "root": "battery_plant_sr04_conveyor_belt_a08"
+  },
+  {
+   "asset": "conveyor_belt_a08",
+   "glb": "simready/conveyor_belt_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr05_conveyor_belt_a08",
+     "node": 13
+    }
+   ],
+   "root": "battery_plant_sr05_conveyor_belt_a08"
+  },
+  {
+   "asset": "conveyor_belt_a08",
+   "glb": "simready/conveyor_belt_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr06_conveyor_belt_a08",
+     "node": 13
+    }
+   ],
+   "root": "battery_plant_sr06_conveyor_belt_a08"
+  },
+  {
+   "asset": "conveyor_belt_a08",
+   "glb": "simready/conveyor_belt_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr07_conveyor_belt_a08",
+     "node": 13
+    }
+   ],
+   "root": "battery_plant_sr07_conveyor_belt_a08"
+  },
+  {
+   "asset": "conveyor_belt_a08",
+   "glb": "simready/conveyor_belt_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr08_conveyor_belt_a08",
+     "node": 13
+    }
+   ],
+   "root": "battery_plant_sr08_conveyor_belt_a08"
+  },
+  {
+   "asset": "conveyor_belt_a08",
+   "glb": "simready/conveyor_belt_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr09_conveyor_belt_a08",
+     "node": 13
+    }
+   ],
+   "root": "battery_plant_sr09_conveyor_belt_a08"
+  },
+  {
+   "asset": "conveyor_belt_a08",
+   "glb": "simready/conveyor_belt_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr10_conveyor_belt_a08",
+     "node": 13
+    }
+   ],
+   "root": "battery_plant_sr10_conveyor_belt_a08"
+  },
+  {
+   "asset": "conveyor_belt_a08",
+   "glb": "simready/conveyor_belt_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr11_conveyor_belt_a08",
+     "node": 13
+    }
+   ],
+   "root": "battery_plant_sr11_conveyor_belt_a08"
+  },
+  {
+   "asset": "conveyor_belt_a08",
+   "glb": "simready/conveyor_belt_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr12_conveyor_belt_a08",
+     "node": 13
+    }
+   ],
+   "root": "battery_plant_sr12_conveyor_belt_a08"
+  },
+  {
+   "asset": "conveyor_belt_a08",
+   "glb": "simready/conveyor_belt_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr13_conveyor_belt_a08",
+     "node": 13
+    }
+   ],
+   "root": "battery_plant_sr13_conveyor_belt_a08"
+  },
+  {
+   "asset": "conveyor_belt_a08",
+   "glb": "simready/conveyor_belt_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr14_conveyor_belt_a08",
+     "node": 13
+    }
+   ],
+   "root": "battery_plant_sr14_conveyor_belt_a08"
+  },
+  {
+   "asset": "conveyor_belt_a08",
+   "glb": "simready/conveyor_belt_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr15_conveyor_belt_a08",
+     "node": 13
+    }
+   ],
+   "root": "battery_plant_sr15_conveyor_belt_a08"
+  },
+  {
+   "asset": "conveyor_belt_a08",
+   "glb": "simready/conveyor_belt_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr16_conveyor_belt_a08",
+     "node": 13
+    }
+   ],
+   "root": "battery_plant_sr16_conveyor_belt_a08"
+  },
+  {
+   "asset": "conveyor_belt_a08",
+   "glb": "simready/conveyor_belt_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr17_conveyor_belt_a08",
+     "node": 13
+    }
+   ],
+   "root": "battery_plant_sr17_conveyor_belt_a08"
+  },
+  {
+   "asset": "conveyor_belt_a47",
+   "glb": "simready/conveyor_belt_a47.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr18_conveyor_belt_a47",
+     "node": 5
+    }
+   ],
+   "root": "battery_plant_sr18_conveyor_belt_a47"
+  },
+  {
+   "asset": "conveyor_belt_a47",
+   "glb": "simready/conveyor_belt_a47.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr19_conveyor_belt_a47",
+     "node": 5
+    }
+   ],
+   "root": "battery_plant_sr19_conveyor_belt_a47"
+  },
+  {
+   "asset": "electricalSystem_battery_d01",
+   "glb": "simready/electricalSystem_battery_d01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr20_electricalsystem_battery_d01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr20_electricalsystem_battery_d01"
+  },
+  {
+   "asset": "electricalSystem_battery_d01",
+   "glb": "simready/electricalSystem_battery_d01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr21_electricalsystem_battery_d01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr21_electricalsystem_battery_d01"
+  },
+  {
+   "asset": "electricalSystem_battery_d01",
+   "glb": "simready/electricalSystem_battery_d01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr22_electricalsystem_battery_d01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr22_electricalsystem_battery_d01"
+  },
+  {
+   "asset": "electricalSystem_battery_d01",
+   "glb": "simready/electricalSystem_battery_d01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr23_electricalsystem_battery_d01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr23_electricalsystem_battery_d01"
+  },
+  {
+   "asset": "electricalSystem_battery_d01",
+   "glb": "simready/electricalSystem_battery_d01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr24_electricalsystem_battery_d01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr24_electricalsystem_battery_d01"
+  },
+  {
+   "asset": "electricalSystem_battery_d01",
+   "glb": "simready/electricalSystem_battery_d01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr25_electricalsystem_battery_d01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr25_electricalsystem_battery_d01"
+  },
+  {
+   "asset": "electricalSystem_battery_d01",
+   "glb": "simready/electricalSystem_battery_d01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr26_electricalsystem_battery_d01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr26_electricalsystem_battery_d01"
+  },
+  {
+   "asset": "electricalSystem_battery_d01",
+   "glb": "simready/electricalSystem_battery_d01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr27_electricalsystem_battery_d01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr27_electricalsystem_battery_d01"
+  },
+  {
+   "asset": "electricalSystem_battery_d01",
+   "glb": "simready/electricalSystem_battery_d01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr28_electricalsystem_battery_d01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr28_electricalsystem_battery_d01"
+  },
+  {
+   "asset": "electricalSystem_battery_d01",
+   "glb": "simready/electricalSystem_battery_d01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr29_electricalsystem_battery_d01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr29_electricalsystem_battery_d01"
+  },
+  {
+   "asset": "electricalSystem_battery_d01",
+   "glb": "simready/electricalSystem_battery_d01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr30_electricalsystem_battery_d01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr30_electricalsystem_battery_d01"
+  },
+  {
+   "asset": "electricalSystem_battery_d01",
+   "glb": "simready/electricalSystem_battery_d01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr31_electricalsystem_battery_d01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr31_electricalsystem_battery_d01"
+  },
+  {
+   "asset": "electricalSystem_battery_d01",
+   "glb": "simready/electricalSystem_battery_d01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr32_electricalsystem_battery_d01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr32_electricalsystem_battery_d01"
+  },
+  {
+   "asset": "electricalSystem_battery_d01",
+   "glb": "simready/electricalSystem_battery_d01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr33_electricalsystem_battery_d01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr33_electricalsystem_battery_d01"
+  },
+  {
+   "asset": "electricalSystem_battery_d01",
+   "glb": "simready/electricalSystem_battery_d01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr34_electricalsystem_battery_d01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr34_electricalsystem_battery_d01"
+  },
+  {
+   "asset": "electricalSystem_battery_d01",
+   "glb": "simready/electricalSystem_battery_d01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr35_electricalsystem_battery_d01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr35_electricalsystem_battery_d01"
+  },
+  {
+   "asset": "electricalSystem_battery_d01",
+   "glb": "simready/electricalSystem_battery_d01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr36_electricalsystem_battery_d01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr36_electricalsystem_battery_d01"
+  },
+  {
+   "asset": "electricalSystem_battery_d01",
+   "glb": "simready/electricalSystem_battery_d01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr37_electricalsystem_battery_d01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr37_electricalsystem_battery_d01"
+  },
+  {
+   "asset": "electricalSystem_battery_d01",
+   "glb": "simready/electricalSystem_battery_d01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr38_electricalsystem_battery_d01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr38_electricalsystem_battery_d01"
+  },
+  {
+   "asset": "electricalSystem_battery_d01",
+   "glb": "simready/electricalSystem_battery_d01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr39_electricalsystem_battery_d01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr39_electricalsystem_battery_d01"
+  },
+  {
+   "asset": "electricalSystem_battery_d01",
+   "glb": "simready/electricalSystem_battery_d01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr40_electricalsystem_battery_d01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr40_electricalsystem_battery_d01"
+  },
+  {
+   "asset": "testingTool_battery_analyzer_c01",
+   "glb": "simready/testingTool_battery_analyzer_c01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr41_testingtool_battery_analyzer_c01",
+     "node": 8
+    },
+    {
+     "body": "battery_plant_sr41_testingtool_battery_analyzer_c01__screen_01",
+     "node": 6
+    },
+    {
+     "body": "battery_plant_sr41_testingtool_battery_analyzer_c01__button_02",
+     "node": 4
+    },
+    {
+     "body": "battery_plant_sr41_testingtool_battery_analyzer_c01__button_01",
+     "node": 2
+    }
+   ],
+   "root": "battery_plant_sr41_testingtool_battery_analyzer_c01"
+  },
+  {
+   "asset": "table_packing_heavyduty_c01",
+   "glb": "simready/table_packing_heavyduty_c01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr42_table_packing_heavyduty_c01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr42_table_packing_heavyduty_c01"
+  },
+  {
+   "asset": "table_packing_heavyduty_c01",
+   "glb": "simready/table_packing_heavyduty_c01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr43_table_packing_heavyduty_c01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr43_table_packing_heavyduty_c01"
+  },
+  {
+   "asset": "table_packing_heavyduty_c01",
+   "glb": "simready/table_packing_heavyduty_c01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr44_table_packing_heavyduty_c01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr44_table_packing_heavyduty_c01"
+  },
+  {
+   "asset": "electricalSystem_battery_d01",
+   "glb": "simready/electricalSystem_battery_d01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr45_electricalsystem_battery_d01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr45_electricalsystem_battery_d01"
+  },
+  {
+   "asset": "electricalSystem_battery_d01",
+   "glb": "simready/electricalSystem_battery_d01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr46_electricalsystem_battery_d01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr46_electricalsystem_battery_d01"
+  },
+  {
+   "asset": "electricalSystem_battery_d01",
+   "glb": "simready/electricalSystem_battery_d01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr47_electricalsystem_battery_d01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr47_electricalsystem_battery_d01"
+  },
+  {
+   "asset": "crate_gray_a08",
+   "glb": "simready/crate_gray_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr48_crate_gray_a08",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr48_crate_gray_a08"
+  },
+  {
+   "asset": "rack_large_empty_a02",
+   "glb": "simready/rack_large_empty_a02.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr49_rack_large_empty_a02",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr49_rack_large_empty_a02"
+  },
+  {
+   "asset": "pallet_a01",
+   "glb": "simready/pallet_a01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr50_pallet_a01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr50_pallet_a01"
+  },
+  {
+   "asset": "pallet_a01",
+   "glb": "simready/pallet_a01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr51_pallet_a01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr51_pallet_a01"
+  },
+  {
+   "asset": "crate_gray_a08",
+   "glb": "simready/crate_gray_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr52_crate_gray_a08",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr52_crate_gray_a08"
+  },
+  {
+   "asset": "crate_gray_a08",
+   "glb": "simready/crate_gray_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr53_crate_gray_a08",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr53_crate_gray_a08"
+  },
+  {
+   "asset": "crate_gray_a08",
+   "glb": "simready/crate_gray_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr54_crate_gray_a08",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr54_crate_gray_a08"
+  },
+  {
+   "asset": "crate_gray_a08",
+   "glb": "simready/crate_gray_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr55_crate_gray_a08",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr55_crate_gray_a08"
+  },
+  {
+   "asset": "rack_large_empty_a02",
+   "glb": "simready/rack_large_empty_a02.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr56_rack_large_empty_a02",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr56_rack_large_empty_a02"
+  },
+  {
+   "asset": "pallet_a01",
+   "glb": "simready/pallet_a01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr57_pallet_a01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr57_pallet_a01"
+  },
+  {
+   "asset": "pallet_a01",
+   "glb": "simready/pallet_a01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr58_pallet_a01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr58_pallet_a01"
+  },
+  {
+   "asset": "crate_gray_a08",
+   "glb": "simready/crate_gray_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr59_crate_gray_a08",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr59_crate_gray_a08"
+  },
+  {
+   "asset": "crate_gray_a08",
+   "glb": "simready/crate_gray_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr60_crate_gray_a08",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr60_crate_gray_a08"
+  },
+  {
+   "asset": "crate_gray_a08",
+   "glb": "simready/crate_gray_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr61_crate_gray_a08",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr61_crate_gray_a08"
+  },
+  {
+   "asset": "crate_gray_a08",
+   "glb": "simready/crate_gray_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr62_crate_gray_a08",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr62_crate_gray_a08"
+  },
+  {
+   "asset": "rack_large_empty_a02",
+   "glb": "simready/rack_large_empty_a02.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr63_rack_large_empty_a02",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr63_rack_large_empty_a02"
+  },
+  {
+   "asset": "pallet_a01",
+   "glb": "simready/pallet_a01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr64_pallet_a01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr64_pallet_a01"
+  },
+  {
+   "asset": "pallet_a01",
+   "glb": "simready/pallet_a01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr65_pallet_a01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr65_pallet_a01"
+  },
+  {
+   "asset": "crate_gray_a08",
+   "glb": "simready/crate_gray_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr66_crate_gray_a08",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr66_crate_gray_a08"
+  },
+  {
+   "asset": "crate_gray_a08",
+   "glb": "simready/crate_gray_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr67_crate_gray_a08",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr67_crate_gray_a08"
+  },
+  {
+   "asset": "crate_gray_a08",
+   "glb": "simready/crate_gray_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr68_crate_gray_a08",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr68_crate_gray_a08"
+  },
+  {
+   "asset": "crate_gray_a08",
+   "glb": "simready/crate_gray_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr69_crate_gray_a08",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr69_crate_gray_a08"
+  },
+  {
+   "asset": "rack_large_empty_a02",
+   "glb": "simready/rack_large_empty_a02.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr70_rack_large_empty_a02",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr70_rack_large_empty_a02"
+  },
+  {
+   "asset": "pallet_a01",
+   "glb": "simready/pallet_a01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr71_pallet_a01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr71_pallet_a01"
+  },
+  {
+   "asset": "pallet_a01",
+   "glb": "simready/pallet_a01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr72_pallet_a01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr72_pallet_a01"
+  },
+  {
+   "asset": "crate_gray_a08",
+   "glb": "simready/crate_gray_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr73_crate_gray_a08",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr73_crate_gray_a08"
+  },
+  {
+   "asset": "crate_gray_a08",
+   "glb": "simready/crate_gray_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr74_crate_gray_a08",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr74_crate_gray_a08"
+  },
+  {
+   "asset": "crate_gray_a08",
+   "glb": "simready/crate_gray_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr75_crate_gray_a08",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr75_crate_gray_a08"
+  },
+  {
+   "asset": "crate_gray_a08",
+   "glb": "simready/crate_gray_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr76_crate_gray_a08",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr76_crate_gray_a08"
+  },
+  {
+   "asset": "rack_large_empty_a02",
+   "glb": "simready/rack_large_empty_a02.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr77_rack_large_empty_a02",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr77_rack_large_empty_a02"
+  },
+  {
+   "asset": "pallet_a01",
+   "glb": "simready/pallet_a01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr78_pallet_a01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr78_pallet_a01"
+  },
+  {
+   "asset": "pallet_a01",
+   "glb": "simready/pallet_a01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr79_pallet_a01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr79_pallet_a01"
+  },
+  {
+   "asset": "crate_gray_a08",
+   "glb": "simready/crate_gray_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr80_crate_gray_a08",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr80_crate_gray_a08"
+  },
+  {
+   "asset": "crate_gray_a08",
+   "glb": "simready/crate_gray_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr81_crate_gray_a08",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr81_crate_gray_a08"
+  },
+  {
+   "asset": "crate_gray_a08",
+   "glb": "simready/crate_gray_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr82_crate_gray_a08",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr82_crate_gray_a08"
+  },
+  {
+   "asset": "crate_gray_a08",
+   "glb": "simready/crate_gray_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr83_crate_gray_a08",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr83_crate_gray_a08"
+  },
+  {
+   "asset": "rack_large_empty_a02",
+   "glb": "simready/rack_large_empty_a02.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr84_rack_large_empty_a02",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr84_rack_large_empty_a02"
+  },
+  {
+   "asset": "pallet_a01",
+   "glb": "simready/pallet_a01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr85_pallet_a01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr85_pallet_a01"
+  },
+  {
+   "asset": "pallet_a01",
+   "glb": "simready/pallet_a01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr86_pallet_a01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr86_pallet_a01"
+  },
+  {
+   "asset": "crate_gray_a08",
+   "glb": "simready/crate_gray_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr87_crate_gray_a08",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr87_crate_gray_a08"
+  },
+  {
+   "asset": "crate_gray_a08",
+   "glb": "simready/crate_gray_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr88_crate_gray_a08",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr88_crate_gray_a08"
+  },
+  {
+   "asset": "crate_gray_a08",
+   "glb": "simready/crate_gray_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr89_crate_gray_a08",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr89_crate_gray_a08"
+  },
+  {
+   "asset": "crate_gray_a08",
+   "glb": "simready/crate_gray_a08.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr90_crate_gray_a08",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr90_crate_gray_a08"
+  },
+  {
+   "asset": "storageSystem_rack_heavyDuty_d01",
+   "glb": "simready/storageSystem_rack_heavyDuty_d01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr91_storagesystem_rack_heavyduty_d01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr91_storagesystem_rack_heavyduty_d01"
+  },
+  {
+   "asset": "storageSystem_rack_heavyDuty_d01",
+   "glb": "simready/storageSystem_rack_heavyDuty_d01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr92_storagesystem_rack_heavyduty_d01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr92_storagesystem_rack_heavyduty_d01"
+  },
+  {
+   "asset": "table_packing_heavyduty_c01",
+   "glb": "simready/table_packing_heavyduty_c01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr93_table_packing_heavyduty_c01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr93_table_packing_heavyduty_c01"
+  },
+  {
+   "asset": "electricalSystem_battery_d01",
+   "glb": "simready/electricalSystem_battery_d01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr94_electricalsystem_battery_d01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr94_electricalsystem_battery_d01"
+  },
+  {
+   "asset": "electricalSystem_battery_d01",
+   "glb": "simready/electricalSystem_battery_d01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr95_electricalsystem_battery_d01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr95_electricalsystem_battery_d01"
+  },
+  {
+   "asset": "pallet_a01",
+   "glb": "simready/pallet_a01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr96_pallet_a01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr96_pallet_a01"
+  },
+  {
+   "asset": "pallet_a01",
+   "glb": "simready/pallet_a01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr97_pallet_a01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr97_pallet_a01"
+  },
+  {
+   "asset": "pallet_a01",
+   "glb": "simready/pallet_a01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr98_pallet_a01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr98_pallet_a01"
+  },
+  {
+   "asset": "pallet_a01",
+   "glb": "simready/pallet_a01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr99_pallet_a01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr99_pallet_a01"
+  },
+  {
+   "asset": "vehicle_forklift_orange_a01",
+   "glb": "simready/vehicle_forklift_orange_a01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr100_vehicle_forklift_orange_a01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr100_vehicle_forklift_orange_a01"
+  },
+  {
+   "asset": "vehicle_forklift_orange_a01",
+   "glb": "simready/vehicle_forklift_orange_a01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr101_vehicle_forklift_orange_a01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr101_vehicle_forklift_orange_a01"
+  },
+  {
+   "asset": "equipment_robot_charger_a01",
+   "glb": "simready/equipment_robot_charger_a01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr102_equipment_robot_charger_a01",
+     "node": 19
+    }
+   ],
+   "root": "battery_plant_sr102_equipment_robot_charger_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr103_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr103_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr104_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr104_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr105_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr105_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr106_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr106_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr107_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr107_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr108_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr108_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr109_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr109_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr110_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr110_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr111_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr111_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr112_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr112_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr113_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr113_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr114_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr114_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr115_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr115_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr116_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr116_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr117_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr117_lighting_overheadled_rectangularframe_a01"
+  },
+  {
+   "asset": "lighting_overheadLed_rectangularFrame_a01",
+   "glb": "simready/lighting_overheadLed_rectangularFrame_a01.glb",
+   "bodies": [
+    {
+     "body": "battery_plant_sr118_lighting_overheadled_rectangularframe_a01",
+     "node": 1
+    }
+   ],
+   "root": "battery_plant_sr118_lighting_overheadled_rectangularframe_a01"
+  }
+ ],
+ "surfaces": {
+  "floor": {
+   "tile": 4.0,
+   "maps": {
+    "color": "textures/concrete_floor_worn_001/color_1k.jpg",
+    "normal": "textures/concrete_floor_worn_001/normal_1k.jpg",
+    "arm": "textures/concrete_floor_worn_001/arm_1k.jpg"
+   }
+  },
+  "walls": {
+   "tile": 3.0,
+   "maps": {
+    "color": "textures/concrete_wall_004/color_1k.jpg",
+    "normal": "textures/concrete_wall_004/normal_1k.jpg",
+    "arm": "textures/concrete_wall_004/arm_1k.jpg"
+   }
+  }
+ },
+ "materials": [
+  {
+   "match": "^battery_plant_(skylight|window)",
+   "color": [
+    0.85,
+    0.92,
+    1.0
+   ],
+   "emissive": [
+    0.75,
+    0.82,
+    0.9
+   ],
+   "castShadow": false
+  },
+  {
+   "match": "^battery_plant_(truss|purlin|roof|cladding|wainscot)",
+   "castShadow": false,
+   "metalness": 0.4,
+   "roughness": 0.55
+  },
+  {
+   "match": "^battery_plant_dashboard_screen",
+   "color": [
+    0.08,
+    0.2,
+    0.38
+   ],
+   "emissive": [
+    0.15,
+    0.4,
+    0.75
+   ],
+   "roughness": 0.2
+  },
+  {
+   "match": "^battery_plant_dock_light",
+   "emissive": [
+    0.15,
+    0.9,
+    0.25
+   ],
+   "castShadow": false
+  },
+  {
+   "match": "^battery_plant_.*_bms_board",
+   "emissive": [
+    0.02,
+    0.15,
+    0.05
+   ]
+  },
+  {
+   "match": "^battery_plant_col_",
+   "metalness": 0.2,
+   "roughness": 0.5,
+   "envIntensity": 0.6
+  },
+  {
+   "match": "^battery_plant_.*(tray|dock_door_\\d)",
+   "metalness": 0.8,
+   "roughness": 0.35,
+   "envIntensity": 1.0
+  },
+  {
+   "match": "^battery_plant_.*(lid|carrier|bms$)",
+   "metalness": 0.3,
+   "roughness": 0.45,
+   "envIntensity": 0.9
+  },
+  {
+   "match": "^battery_plant_.*busbar",
+   "metalness": 0.9,
+   "roughness": 0.3
+  }
+ ],
+ "workers": [
+  {
+   "id": "tray",
+   "collider": "battery_plant_worker_tray",
+   "qpos": {
+    "virtual_base_x": -10.18932954043102,
+    "virtual_base_y": 2.5802019885151077,
+    "virtual_base_yaw": 0.0,
+    "Slider 2": 0.0,
+    "Revolute 4": -0.35,
+    "Revolute 5": -0.9729627699177298,
+    "Revolute 7": 0.004614729487722152,
+    "Revolute 9": 1.1384139354563403,
+    "Revolute 11": 0.39689450161044115,
+    "Revolute 26": -0.9810738173301307,
+    "Revolute 6": 1.1316260154757039,
+    "Revolute 8": -0.25017187090682264,
+    "Revolute 10": -0.761990779978126,
+    "Revolute 12": 0.20128296137149304,
+    "Revolute 27": -1.369151701098562
+   }
+  },
+  {
+   "id": "modules_a1",
+   "collider": "battery_plant_worker_modules_a1",
+   "qpos": {
+    "virtual_base_x": -5.889329540431021,
+    "virtual_base_y": 2.5802019885151077,
+    "virtual_base_yaw": 0.0,
+    "Slider 2": 0.0,
+    "Revolute 4": -0.2,
+    "Revolute 5": -0.9524924580578925,
+    "Revolute 7": 0.12744100890391705,
+    "Revolute 9": 0.9000846295739439,
+    "Revolute 11": 0.3713183365730717,
+    "Revolute 26": -0.8722685652938514,
+    "Revolute 6": 1.1883400873172107,
+    "Revolute 8": -0.34023815737728524,
+    "Revolute 10": -0.7103346453782192,
+    "Revolute 12": 0.2137410852860244,
+    "Revolute 27": -1.3061532718323743
+   }
+  },
+  {
+   "id": "modules_a2",
+   "collider": "battery_plant_worker_modules_a2",
+   "qpos": {
+    "virtual_base_x": -6.410670459568979,
+    "virtual_base_y": 0.41979801148489226,
+    "virtual_base_yaw": 3.141592653589793,
+    "Slider 2": 0.0,
+    "Revolute 4": -0.35,
+    "Revolute 5": -0.9975754127263234,
+    "Revolute 7": 0.0,
+    "Revolute 9": -0.12126178861020856,
+    "Revolute 11": -0.20092506986296096,
+    "Revolute 26": 0.47343986847878444,
+    "Revolute 6": 0.9387941194981795,
+    "Revolute 8": 0.0,
+    "Revolute 10": 0.39177687509277204,
+    "Revolute 12": 0.042830993132840875,
+    "Revolute 27": 0.20894777086838792
+   }
+  },
+  {
+   "id": "modules_b1",
+   "collider": "battery_plant_worker_modules_b1",
+   "qpos": {
+    "virtual_base_x": -1.2893295404310208,
+    "virtual_base_y": 2.5802019885151077,
+    "virtual_base_yaw": 0.0,
+    "Slider 2": 0.0,
+    "Revolute 4": -0.2,
+    "Revolute 5": -0.9524924580578769,
+    "Revolute 7": 0.12744100890392307,
+    "Revolute 9": 0.9000846295738911,
+    "Revolute 11": 0.3713183365730666,
+    "Revolute 26": -0.8722685652938308,
+    "Revolute 6": 1.1883400873172094,
+    "Revolute 8": -0.3402381573772862,
+    "Revolute 10": -0.7103346453782221,
+    "Revolute 12": 0.21374108528602315,
+    "Revolute 27": -1.3061532718323772
+   }
+  },
+  {
+   "id": "modules_b2",
+   "collider": "battery_plant_worker_modules_b2",
+   "qpos": {
+    "virtual_base_x": -2.110670459568979,
+    "virtual_base_y": 0.41979801148489226,
+    "virtual_base_yaw": 3.141592653589793,
+    "Slider 2": 0.0,
+    "Revolute 4": -0.35,
+    "Revolute 5": -0.9975754127263223,
+    "Revolute 7": 0.0,
+    "Revolute 9": -0.12126178861021362,
+    "Revolute 11": -0.20092506986295927,
+    "Revolute 26": 0.4734398684787878,
+    "Revolute 6": 0.9387941194981809,
+    "Revolute 8": 0.0,
+    "Revolute 10": 0.39177687509276443,
+    "Revolute 12": 0.04283099313284318,
+    "Revolute 27": 0.20894777086838656
+   }
+  },
+  {
+   "id": "bms",
+   "collider": "battery_plant_worker_bms",
+   "qpos": {
+    "virtual_base_x": 3.0106704595689795,
+    "virtual_base_y": 2.5802019885151077,
+    "virtual_base_yaw": 0.0,
+    "Slider 2": 0.0,
+    "Revolute 4": -0.35,
+    "Revolute 5": -1.2566434595531837,
+    "Revolute 7": 0.0,
+    "Revolute 9": 0.4678556435510864,
+    "Revolute 11": -0.4815192331260624,
+    "Revolute 26": 0.3620782114297168,
+    "Revolute 6": 0.8368122821380083,
+    "Revolute 8": 0.0,
+    "Revolute 10": 0.3617171446297487,
+    "Revolute 12": -0.3134172184985732,
+    "Revolute 27": 0.07157596564168095
+   }
+  },
+  {
+   "id": "lid_n",
+   "collider": "battery_plant_worker_lid_n",
+   "qpos": {
+    "virtual_base_x": 5.810670459568979,
+    "virtual_base_y": 2.5802019885151077,
+    "virtual_base_yaw": 0.0,
+    "Slider 2": 0.0,
+    "Revolute 4": -0.15,
+    "Revolute 5": -0.9853621868306203,
+    "Revolute 7": 0.3188881042173539,
+    "Revolute 9": -0.041170554547378654,
+    "Revolute 11": -0.049582512052257624,
+    "Revolute 26": 0.0455034725450947,
+    "Revolute 6": 1.0181892520744666,
+    "Revolute 8": -0.29853601723017004,
+    "Revolute 10": -0.023251090666269,
+    "Revolute 12": 0.11577671013794974,
+    "Revolute 27": -0.08264051733307767
+   }
+  },
+  {
+   "id": "lid_s",
+   "collider": "battery_plant_worker_lid_s",
+   "qpos": {
+    "virtual_base_x": 6.189329540431021,
+    "virtual_base_y": 0.41979801148489226,
+    "virtual_base_yaw": 3.141592653589793,
+    "Slider 2": 0.0,
+    "Revolute 4": -0.15,
+    "Revolute 5": -0.9853621868306192,
+    "Revolute 7": 0.31888810421735253,
+    "Revolute 9": -0.041170554547377884,
+    "Revolute 11": -0.049582512052255404,
+    "Revolute 26": 0.04550347254509446,
+    "Revolute 6": 1.018189252074469,
+    "Revolute 8": -0.2985360172301713,
+    "Revolute 10": -0.023251090666270225,
+    "Revolute 12": 0.11577671013795497,
+    "Revolute 27": -0.08264051733307874
+   }
+  },
+  {
+   "id": "test",
+   "collider": "battery_plant_worker_test",
+   "qpos": {
+    "virtual_base_x": 10.71067045956898,
+    "virtual_base_y": 2.5802019885151077,
+    "virtual_base_yaw": 0.0,
+    "Slider 2": 0.0,
+    "Revolute 4": -0.3,
+    "Revolute 5": -1.2894535274871797,
+    "Revolute 7": 0.0,
+    "Revolute 9": 0.44128878864271903,
+    "Revolute 11": -0.5047499710683221,
+    "Revolute 26": 0.3364796289936619,
+    "Revolute 6": 0.8359158813425197,
+    "Revolute 8": 0.0,
+    "Revolute 10": 0.3433258445492958,
+    "Revolute 12": -0.34239627216044777,
+    "Revolute 27": 0.0648360749881503
+   }
+  },
+  {
+   "id": "runner_storage",
+   "collider": "battery_plant_worker_runner_storage",
+   "qpos": {
+    "virtual_base_x": -16.630201988515108,
+    "virtual_base_y": 5.310670459568979,
+    "virtual_base_yaw": 1.5707963267948966,
+    "Slider 2": 0.0,
+    "Revolute 4": -0.2,
+    "Revolute 5": -0.8512302305975193,
+    "Revolute 7": 0.3125052830066086,
+    "Revolute 9": -0.025863506864435254,
+    "Revolute 11": 0.10517015296525735,
+    "Revolute 26": 0.030782907715893988,
+    "Revolute 6": 1.0906896898506384,
+    "Revolute 8": -0.2729305172215521,
+    "Revolute 10": -0.1563637795088392,
+    "Revolute 12": 0.29092117766510556,
+    "Revolute 27": -0.46796202584074914
+   }
+  },
+  {
+   "id": "runner_dock",
+   "collider": "battery_plant_worker_runner_dock",
+   "qpos": {
+    "virtual_base_x": 16.630201988515108,
+    "virtual_base_y": -5.0106704595689795,
+    "virtual_base_yaw": 4.71238898038469,
+    "Slider 2": 0.0,
+    "Revolute 4": -0.3,
+    "Revolute 5": -0.7865731269601214,
+    "Revolute 7": 0.08423092569169784,
+    "Revolute 9": -0.03664345193551581,
+    "Revolute 11": 0.12691137792643586,
+    "Revolute 26": 0.04574829960111093,
+    "Revolute 6": 1.0218729532365738,
+    "Revolute 8": -0.04845727843714078,
+    "Revolute 10": -0.0940425800107683,
+    "Revolute 12": 0.2896838906601058,
+    "Revolute 27": -0.3764518574214711
+   }
+  },
+  {
+   "id": "charging",
+   "collider": "battery_plant_worker_charging",
+   "qpos": {
+    "virtual_base_x": -12.31067045956898,
+    "virtual_base_y": -12.730201988515107,
+    "virtual_base_yaw": 3.141592653589793,
+    "Slider 2": 0.0,
+    "Revolute 4": -0.0
+   }
+  }
+ ]
+}
