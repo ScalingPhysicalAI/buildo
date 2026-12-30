@@ -32,6 +32,7 @@ import math
 import pathlib
 import shutil
 import struct
+import subprocess
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -43,6 +44,7 @@ CACHE_DIR = ROOT / "environments" / ".cache" / "simready"
 OUTPUT_GLB_DIR = OUTPUT_DIR / "simready"
 OVERRIDES_PATH = ROOT / "props" / "simready.json"
 EXTENSION = "KHR_physics_rigid_bodies"
+GLTF_TRANSFORM = ["corepack", "pnpm", "dlx", "@gltf-transform/cli@4.5.1"]
 
 MOVABLE_BITS = 'contype="8" conaffinity="15"'
 STATIC_BITS = 'contype="1" conaffinity="1"'
@@ -371,9 +373,12 @@ class SimReadyAsset:
         """P: asset-local MuJoCo frame -> world, including the recentering offset."""
         return _translate(pos) @ _rot_z(yaw_deg) @ _translate(self.offset)
 
-    def emit(self, name: str, pos, yaw_deg: float = 0.0, movable: bool = False, mass: float | None = None, indent: str = "  "):
+    def emit(self, name: str, pos, yaw_deg: float = 0.0, movable: bool = False, mass: float | None = None,
+             weld: bool = False, indent: str = "  "):
         """(asset lines, body lines, contact lines, visual record) for one placement. `mass`
-        rescales the whole asset (some SimReady masses are density guesses, e.g. a 48 kg wet-floor sign)."""
+        rescales the whole asset (some SimReady masses are density guesses, e.g. a 48 kg wet-floor sign).
+        `weld` keeps only the root body: every part is drawn with it and only the root's
+        colliders remain (long conveyor runs, whose rollers would add ~50 bodies each)."""
         name = _safe(name)
         mass = mass or self.override.get("mass")
         self._mass_scale = mass / self.mass if mass and self.mass > 0 else 1.0
@@ -383,9 +388,10 @@ class SimReadyAsset:
         extra_boxes = self.override.get("extra_colliders", [])
         p = self.placement_matrix(pos, yaw_deg)
         children: dict[int, list[_Edge]] = {}
-        for e in self.edges:
+        for e in [] if weld else self.edges:
             children.setdefault(e.parent, []).append(e)
-        names = {n: name if n == self.root else f"{name}__{b.label}" for n, b in self.bodies.items()}
+        kept = [self.root] if weld else list(self.bodies)
+        names = {n: name if n == self.root else f"{name}__{self.bodies[n].label}" for n in kept}
         assets: list[str] = []
         bits = MOVABLE_BITS if movable else STATIC_BITS
 
@@ -431,6 +437,15 @@ class SimReadyAsset:
                     f'{inner}<geom name="{mesh}" type="mesh" mesh="{mesh}" group="3" rgba="0.5 0.5 0.5 0.3" '
                     f'{part_bits} friction="{friction:g} 0.005 0.0001"{extra}/>'
                 )
+            if weld and edge is None:
+                welded = self._welded_bounds()
+                if welded is not None:
+                    lo, hi = welded
+                    out.append(
+                        f'{inner}<geom name="{names[n]}_welded" type="box" pos="{fmt((lo + hi) / 2)}" '
+                        f'size="{fmt((hi - lo) / 2)}" group="3" rgba="0.5 0.5 0.5 0.3" {part_bits} '
+                        f'friction="{DEFAULT_FRICTION:g} 0.005 0.0001"/>'
+                    )
             for e in children.get(n, []):
                 out += body_lines(e.child, e, inner)
             out.append(f"{depth}</body>")
@@ -451,10 +466,23 @@ class SimReadyAsset:
         visual = {
             "asset": self.id,
             "glb": f"simready/{self.id}.glb",
-            "bodies": [{"body": names[n], "node": n} for n in self.bodies],
+            "bodies": [{"body": names[n], "node": n} for n in kept],
             "root": names[self.root],
         }
         return assets, bodies, contacts, visual
+
+    def _welded_bounds(self):
+        """Root-frame (MuJoCo) bounds of every non-root body's hulls: a welded placement's one
+        stand-in collider for its parts (for a conveyor, the roller bed)."""
+        inv_root = np.linalg.inv(self.bodies[self.root].frame)
+        pts = [
+            (C3 @ (inv_root @ b.frame)[:3, :3] @ h.T).T + C3 @ (inv_root @ b.frame)[:3, 3]
+            for n, b in self.bodies.items() if n != self.root for h, _ in b.hulls
+        ]
+        if not pts:
+            return None
+        stacked = np.vstack(pts)
+        return stacked.min(axis=0), stacked.max(axis=0)
 
     def _joint_xml(self, name: str, body: _Body, edge: _Edge) -> str:
         j = edge.joint
@@ -525,9 +553,28 @@ class SimReadyAsset:
     def export_glb(self) -> pathlib.Path:
         OUTPUT_GLB_DIR.mkdir(parents=True, exist_ok=True)
         dest = OUTPUT_GLB_DIR / f"{self.id}.glb"
-        if not dest.exists() or dest.stat().st_size != self.path.stat().st_size:
-            shutil.copyfile(self.path, dest)
+        error = self.override.get("simplify")
+        source = _simplified_glb(self.path, self.id, error) if error else self.path
+        if not dest.exists() or dest.stat().st_size != source.stat().st_size:
+            shutil.copyfile(source, dest)
         return dest
+
+
+def _simplified_glb(path: pathlib.Path, asset_id: str, error: float) -> pathlib.Path:
+    """The render glb decimated (meshoptimizer, via gltf-transform) until it would deviate more
+    than `error` x the mesh's size, then meshopt-compressed again. Node order is kept, which
+    visuals.json's body -> node mapping relies on. Cached by error bound."""
+    dest = CACHE_DIR / "simplified" / f"{asset_id}-{error:g}.glb"
+    if dest.exists():
+        return dest
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_suffix(".tmp.glb")
+    print(f"  simplifying {asset_id} (error {error:g})")
+    subprocess.run([*GLTF_TRANSFORM, "simplify", str(path), str(tmp), "--ratio", "0", "--error", f"{error:g}"],
+                   check=True, capture_output=True)
+    subprocess.run([*GLTF_TRANSFORM, "meshopt", str(tmp), str(dest)], check=True, capture_output=True)
+    tmp.unlink()
+    return dest
 
 
 def _joint_kind(definition: dict) -> tuple[str, int | None, float | None, float | None]:

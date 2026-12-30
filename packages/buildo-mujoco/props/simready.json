@@ -1,5 +1,5 @@
 {
-  "_comment": "Per-asset overrides for NVIDIA SimReady assets (scripts/simready.py). `colliders` replace the root body's convex hulls where they're too coarse (open racking/shelving, conveyor frames whose hulls bury the rollers come out as solid blocks); jointed parts keep their own hulls: boxes from/to corners in meters, in the asset's recentered local frame (footprint centered on the origin, bottom at z=0, MuJoCo axes) -- measure with `scripts/simready_check.py --geometry <asset>`. `extra_colliders` (same box format) are added alongside the hulls instead, to patch seams between them. `mass` (kg) replaces density-guessed source masses.",
+  "_comment": "Per-asset overrides for NVIDIA SimReady assets (scripts/simready.py). `colliders` replace the root body's convex hulls where they're too coarse (open racking/shelving, conveyor frames whose hulls bury the rollers come out as solid blocks); jointed parts keep their own hulls: boxes from/to corners in meters, in the asset's recentered local frame (footprint centered on the origin, bottom at z=0, MuJoCo axes) -- measure with `scripts/simready_check.py --geometry <asset>`. `extra_colliders` (same box format) are added alongside the hulls instead, to patch seams between them. `mass` (kg) replaces density-guessed source masses. `simplify` decimates the rendered model (not the colliders) until it would deviate by more than that fraction of the mesh's size -- CAD-dense assets run to 400k-1M triangles each, which a big room repeating them can't draw.",
 
   "rack_long_empty_a01": {
     "colliders": [
@@ -30,8 +30,17 @@
       { "from": [-0.57, -1.35, 0.0], "to": [-0.45, 1.35, 0.8] },
       { "from": [0.45, -1.35, 0.0], "to": [0.57, 1.35, 0.8] },
       { "from": [-0.45, -1.3, 0.55], "to": [0.45, 1.3, 0.6] }
-    ]
+    ],
+    "simplify": 0.002
   },
+  "conveyor_belt_a47": { "simplify": 0.002 },
+  "electricalSystem_battery_d01": { "simplify": 0.002 },
+  "crate_gray_a08": { "simplify": 0.002 },
+  "equipment_robot_charger_a01": { "simplify": 0.002 },
+  "storageSystem_rack_heavyDuty_d01": { "simplify": 0.002 },
+  "vehicle_forklift_orange_a01": { "simplify": 0.002 },
+  "testingTool_battery_analyzer_c01": { "simplify": 0.002 },
+  "rack_large_empty_a02": { "simplify": 0.002 },
   "conveyor_belt_a05": {
     "colliders": [
       { "from": [-0.57, -1.0, 0.0], "to": [-0.45, 1.0, 0.8] },
@@ -57,5 +66,11 @@
   },
   "trashCan_office_gray_a03": { "mass": 2 },
   "barrier_fence_metal_a02": { "mass": 18 },
-  "table_packing_heavyduty_c01": { "mass": 80 }
+  "table_packing_heavyduty_c01": { "mass": 80, "simplify": 0.002 },
+  "robotic_system_arm_b01": { "simplify": 0.002 },
+  "powerTool_welding_station_c01": { "simplify": 0.002 },
+  "furniture_workbench_standard_e01": { "simplify": 0.002 },
+  "equipment_rolling_tool_cabinet_a01": { "simplify": 0.002 },
+  "lighting_overheadLed_rectangularFrame_a01": { "simplify": 0.002 },
+  "cart_mobile_b01": { "simplify": 0.002 }
 }

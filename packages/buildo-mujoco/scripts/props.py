@@ -563,18 +563,28 @@ def settle_heights(placements: list[Placement], static_boxes) -> None:
 
 
 def expand_repeats(entries: list[dict]) -> list[dict]:
-    """Layout entries may carry "repeat": {"count": n, "step": [dx, dy]} to place a row."""
+    """Layout entries may carry "repeat": {"count": n, "step": [dx, dy]} to place a row, stepping
+    `pos` (or a block's `center`); a list of repeats makes a grid. A `name` gets the index appended."""
     out = []
     for entry in entries:
-        rep = entry.get("repeat")
-        if not rep:
+        reps = entry.get("repeat")
+        if not reps:
             out.append(entry)
             continue
-        for k in range(rep["count"]):
-            e = {key: val for key, val in entry.items() if key != "repeat"}
-            e["pos"] = [entry["pos"][0] + rep["step"][0] * k, entry["pos"][1] + rep["step"][1] * k]
-            out.append(e)
+        rows = [{key: val for key, val in entry.items() if key != "repeat"}]
+        for rep in reps if isinstance(reps, list) else [reps]:
+            rows = [_step(e, rep, k) for e in rows for k in range(rep["count"])]
+        out += rows
     return out
+
+
+def _step(entry: dict, rep: dict, k: int) -> dict:
+    e = dict(entry)
+    key = "pos" if "pos" in e else "center"
+    e[key] = [e[key][0] + rep["step"][0] * k, e[key][1] + rep["step"][1] * k, *e[key][2:]]
+    if "name" in e:
+        e["name"] = f"{e['name']}_{k}"
+    return e
 
 
 def placements_from_layout(env_id: str, entries: list[dict]) -> list[Placement]:
