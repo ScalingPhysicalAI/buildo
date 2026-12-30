@@ -1,0 +1,4 @@
+<mujoco model="buildo_battery_plant">
+  <include file="humanoid.xml"/>
+  <include file="environments/battery_plant/scene.xml"/>
+</mujoco>
